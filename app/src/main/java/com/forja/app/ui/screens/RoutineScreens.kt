@@ -129,7 +129,7 @@ fun RoutineScreen(nav: NavController) {
                 Tag("Semana ${p.week}", Fx.Gold)
                 Tag("${p.days.size} días", Fx.Ember)
             }
-            if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Por qué así")
+            if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
             p.days.forEachIndexed { i, d ->
                 DayCard(d, expanded == i, onToggle = { expanded = if (expanded == i) -1 else i }, onStart = { nav.navigate("workout/$i") }, onExercise = { nav.navigate("exercise/$it") })
             }
@@ -138,6 +138,17 @@ fun RoutineScreen(nav: NavController) {
                     scope.launch { reasons = repo.evolveRoutine() }
                 }
                 SecondaryButton("Nueva rutina", Modifier.weight(1f), icon = Icons.Rounded.Refresh) { confirmNew = true }
+            }
+            val advice = remember(profile) { com.forja.app.domain.Coaching.advise(profile) }
+            if (advice.isNotEmpty()) SectionTitle("Consejos de tu coach")
+            advice.forEach { a ->
+                com.forja.app.ui.components.AdviceCard(a) { day ->
+                    scope.launch {
+                        val np = com.forja.app.domain.Coaching.withExtraDay(profile, day)
+                        repo.settings.saveProfile(np)
+                        repo.generateRoutine(np)
+                    }
+                }
             }
             SectionTitle("Para que funcione")
             p.notes.forEach { n -> InfoBox(n, color = if (n.startsWith("Siempre")) Fx.Danger else Fx.Blue) }
@@ -200,7 +211,8 @@ private fun BlockList(title: String, list: List<PlannedExercise>, onExercise: (S
         ) {
             Column(Modifier.weight(1f)) {
                 Text(ex.name, style = MaterialTheme.typography.titleSmall)
-                if (pe.note.isNotBlank()) Text(pe.note, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                if (pe.note.isNotBlank()) Text(pe.note, style = MaterialTheme.typography.bodySmall, color = Fx.Gold)
+                if (pe.reason.isNotBlank()) Text(pe.reason, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
             Text(dose(pe), style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
             TextButton({ onExercise(ex.id) }) { Text("Ver", color = Fx.Ember) }
@@ -297,6 +309,7 @@ private fun WorkView(step: Step, set: Int, onDone: () -> Unit) {
         Text(step.ex.name, style = MaterialTheme.typography.displayMedium)
         Text(if (step.pe.sets > 1) "Serie $set de ${step.pe.sets}" else "Una sola vez", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
         if (step.pe.note.isNotBlank()) Text(step.pe.note, style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
+        if (step.pe.reason.isNotBlank()) InfoBox(step.pe.reason, color = Fx.Lime, title = "Por qué está en tu rutina")
 
         if (step.pe.seconds > 0) {
             TimerBlock(step.pe.seconds, onDone)

@@ -135,6 +135,7 @@ data class PlannedExercise(
     val seconds: Int = 0,     // si es por tiempo
     val restSeconds: Int = 60,
     val note: String = "",
+    val reason: String = "",   // por qué está este ejercicio en tu rutina
 )
 
 @Serializable

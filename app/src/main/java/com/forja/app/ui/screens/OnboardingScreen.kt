@@ -151,7 +151,7 @@ fun OnboardingScreen() {
         ) { s ->
             when (s) {
                 0 -> Intro(pager)
-                STEPS + 1 -> PlanPreview(p, onAdjust = { step = 2 })
+                STEPS + 1 -> PlanPreview(p, onAdjust = { step = 2 }, onProfileChange = { p = it })
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ProfileStep(s, p) { p = it }
                     Spacer(Modifier.height(8.dp))
@@ -206,13 +206,14 @@ private fun Intro(pager: PagerState) {
 
 /** La rutina se arma en vivo, día por día, explicando el porqué; el usuario la aprueba. */
 @Composable
-private fun PlanPreview(p: Profile, onAdjust: () -> Unit) {
+private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Profile) -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     var plan by remember { mutableStateOf<com.forja.app.data.RoutinePlan?>(null) }
     var shown by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     LaunchedEffect(p) {
+        shown = 0
         val generated = repo.previewRoutine(p)
         plan = generated
         for (i in 1..generated.days.size) { delay(550); shown = i }
@@ -229,7 +230,10 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit) {
         val pl = plan
         AnimatedVisibility(pl != null && shown > pl.days.size, enter = fadeIn() + expandVertically()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pl != null) InfoBox(pl.summary, color = Fx.Lime, title = "Por qué así")
+                if (pl != null) InfoBox(pl.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
+                val advice = remember(p) { com.forja.app.domain.Coaching.advise(p) }
+                if (advice.isNotEmpty()) Text("Consejos de tu coach", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
+                advice.forEach { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
                 InfoBox("Forja te orienta, pero no reemplaza a un profesional de salud. Ante dolor en el pecho, mareo o dolor agudo, detente y consulta.", color = Fx.Danger)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Ajustar", onClick = onAdjust)
