@@ -13,6 +13,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -113,6 +115,16 @@ private fun AppNav() {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
+        composable("exercises") {
+            Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding()) {
+                com.forja.app.ui.components.TopBar("Ejercicios", { nav.popBackStack() })
+                com.forja.app.ui.screens.ExercisesScreen(nav)
+            }
+        }
+        composable("friend/{id}") {
+            com.forja.app.ui.screens.FriendProfileScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+        }
+        composable("profile_social") { com.forja.app.ui.screens.SocialProfileEditScreen(onBack = { nav.popBackStack() }) }
         composable("widgets") { WidgetsScreen(onBack = { nav.popBackStack() }) }
         composable("profile") { ProfileScreen(onBack = { nav.popBackStack() }) }
     }

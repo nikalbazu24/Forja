@@ -108,6 +108,7 @@ fun RoutineScreen(nav: NavController) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(12.dp))
+        SecondaryButton("Biblioteca de ejercicios (${ExerciseLibrary.all.size})", Modifier.fillMaxWidth(), icon = Icons.Rounded.AutoGraph) { nav.navigate("exercises") }
         val p = plan
         if (p == null) {
             Text("Tu plan a medida", style = MaterialTheme.typography.headlineLarge)

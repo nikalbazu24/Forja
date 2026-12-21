@@ -91,6 +91,15 @@ interface ForjaDao {
     @Query("SELECT COUNT(*) FROM sessions WHERE epochDay = :day")
     suspend fun sessionCount(day: Long): Int
 
+    @Query("SELECT COUNT(*) FROM days WHERE trained = 1")
+    suspend fun activeDaysCount(): Int
+
+    @Query("SELECT COUNT(*) FROM days WHERE trained = 1 AND ateWell = 1")
+    suspend fun perfectDaysCount(): Int
+
+    @Query("SELECT * FROM sessions WHERE epochDay = :day ORDER BY createdAt DESC LIMIT 1")
+    suspend fun lastSessionOn(day: Long): SessionEntry?
+
     @Query("SELECT * FROM routines WHERE active = 1 ORDER BY createdAt DESC LIMIT 1")
     fun activeRoutineFlow(): Flow<RoutineEntry?>
 

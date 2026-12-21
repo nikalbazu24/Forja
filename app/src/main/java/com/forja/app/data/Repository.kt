@@ -28,6 +28,13 @@ class ForjaRepository(
 ) {
     private val dao get() = db.dao()
 
+    /** Se llama cada vez que cambian rachas o marcas del día (la app lo usa para sincronizar con amigos). */
+    var onChanged: (() -> Unit)? = null
+
+    suspend fun activeDaysCount() = dao.activeDaysCount()
+    suspend fun perfectDaysCount() = dao.perfectDaysCount()
+    suspend fun lastSessionToday() = dao.lastSessionOn(today().toEpochDay())
+
     fun today(): LocalDate = LocalDate.now()
 
     val profile: Flow<Profile> = settings.profile
@@ -249,5 +256,6 @@ class ForjaRepository(
             settings.setLastAward(s.train)
         }
         if (updateWidgets) WidgetUpdater.updateAll(context)
+        onChanged?.invoke()
     }
 }
