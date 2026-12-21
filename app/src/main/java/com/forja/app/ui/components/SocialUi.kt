@@ -74,12 +74,16 @@ fun encodePhoto(context: Context, uri: Uri): String? = runCatching {
     var sample = 1
     while (bounds.outWidth / (sample * 2) >= 512 && bounds.outHeight / (sample * 2) >= 512) sample *= 2
     val src = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
-    val side = minOf(src.width, src.height)
-    val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
-    val small = Bitmap.createScaledBitmap(square, 256, 256, true)
-    val out = ByteArrayOutputStream()
-    small.compress(Bitmap.CompressFormat.JPEG, 72, out)
-    Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    val rotation = context.contentResolver.openInputStream(uri)?.use {
+        when (androidx.exifinterface.media.ExifInterface(it).getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1)) {
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+    } ?: 0f
+    val upright = if (rotation == 0f) src else Bitmap.createBitmap(src, 0, 0, src.width, src.height, android.graphics.Matrix().apply { postRotate(rotation) }, true)
+    com.forja.app.ui.components.encodeBitmap(upright)
 }.getOrNull()
 
 @Composable

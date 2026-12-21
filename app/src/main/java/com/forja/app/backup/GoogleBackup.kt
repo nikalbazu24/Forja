@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -80,20 +84,39 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         if (!enabled) throw BackupException("El inicio con Google aún no está configurado.")
         val raw = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val hashed = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
-        val option = GetGoogleIdOption.Builder()
+        // 1º el botón "Acceder con Google" (muestra todas las cuentas); si falla, el selector clásico.
+        val cm = CredentialManager.create(activityContext)
+        val signIn = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).setNonce(hashed).build()
+        val classic = GetGoogleIdOption.Builder()
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
             .setNonce(hashed)
             .build()
-        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-        val result = CredentialManager.create(activityContext).getCredential(activityContext, request)
+        val result = try {
+            cm.getCredential(activityContext, GetCredentialRequest.Builder().addCredentialOption(signIn).build())
+        } catch (e: GetCredentialCancellationException) {
+            throw BackupException("Cancelaste el inicio de sesión.")
+        } catch (e: GetCredentialException) {
+            try {
+                cm.getCredential(activityContext, GetCredentialRequest.Builder().addCredentialOption(classic).build())
+            } catch (e2: GetCredentialCancellationException) {
+                throw BackupException("Cancelaste el inicio de sesión.")
+            } catch (e2: GetCredentialException) {
+                throw BackupException(explain(e2))
+            }
+        }
         val cred = result.credential
-        if (cred !is CustomCredential || cred.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) throw BackupException("No se pudo leer tu cuenta de Google.")
+        if (cred !is CustomCredential || cred.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) throw BackupException("No se pudo leer tu cuenta de Google (${cred.type}).")
         val idToken = GoogleIdTokenCredential.createFrom(cred.data).idToken
         val body = buildJsonObject { put("provider", "google"); put("id_token", idToken); put("nonce", raw) }
         val res = http("POST", "/auth/v1/token?grant_type=id_token", body.toString(), null)
         return saveSession(res)
+    }
+
+    private fun explain(e: GetCredentialException): String = when (e) {
+        is NoCredentialException -> "Google no encontró una cuenta disponible. Revisa que tu Gmail esté como usuario de prueba y que el cliente Android tenga el paquete com.forja.app y la huella SHA-1 correcta. [${e.type}]"
+        else -> "Google respondió: ${e.message ?: e.type} [${e.javaClass.simpleName}]"
     }
 
     private suspend fun saveSession(res: String): String {
@@ -192,7 +215,7 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         val code = conn.responseCode
         val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
         if (code !in 200..299) throw BackupException(when (code) {
-            400, 422 -> "Google rechazó el inicio de sesión. Revisa la configuración. ($code)"
+            400, 422 -> "El servidor rechazó la cuenta de Google ($code): ${text.take(160)}"
             401, 403 -> "Tu sesión expiró. Vuelve a iniciar con Google."
             else -> "No se pudo conectar con el respaldo ($code)."
         })
