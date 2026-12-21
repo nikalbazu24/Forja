@@ -29,7 +29,11 @@ class LocalRoutineEngine : RoutineEngine {
     override suspend fun generate(profile: Profile): RoutinePlan {
         val pool = ExerciseLibrary.available(profile)
         val days = profile.daysPerWeek.coerceIn(2, 6)
-        val templates = templatesFor(profile.goal, days)
+        val secondary = profile.allGoals.drop(1)
+        val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
+        val templates = templatesFor(profile.goal, days).map { t ->
+            if (wantsCardio && t.cardioMinutes == 0) t.copy(cardioMinutes = 10) else t
+        }
         val weekdays = scheduleDays(profile, days)
         val dose = doseFor(profile)
         val notes = mutableListOf<String>()
@@ -75,17 +79,18 @@ class LocalRoutineEngine : RoutineEngine {
         if (profile.noImpact && !profile.gentleOnly) notes += "Rutina sin impacto (sin saltos) para cuidar rodillas y tobillos."
         profile.conditions.forEach { notes += "${it.label}: ${it.advice}" }
         if (profile.bmi() >= 30f) notes += "Partimos con cardio de bajo impacto y fuerza: es la combinación más efectiva y segura."
-        when (profile.goal) {
+        if (profile.allGoals.size > 1) notes += "Combinamos tus objetivos: la base es «${profile.goal.label}» y sumamos lo necesario para ${secondary.joinToString(" y ") { "«" + it.label.lowercase() + "»" }}."
+        profile.allGoals.forEach { g -> when (g) {
             Goal.LOSE_WEIGHT -> notes += "Bajar de peso depende más de la alimentación que del ejercicio: marca tus días de comida sana."
             Goal.MUSCLE -> notes += "Para ganar músculo: proteína en cada comida y 7–9 horas de sueño."
             Goal.TONE -> notes += "Tonificar = ganar algo de músculo y bajar algo de grasa: fuerza constante y comida sana."
             Goal.ENDURANCE -> notes += "Sube el tiempo de cardio de a poco: no más de un 10% por semana."
             Goal.HEALTH -> notes += "La constancia vale más que la intensidad: 3 días por semana ya cambian tu salud."
-        }
+        } }
         notes += "Siempre: si sientes dolor agudo, mareo, dolor en el pecho o falta de aire anormal, detente y consulta."
 
         return RoutinePlan(
-            name = "${profile.goal.label} · ${days} días",
+            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${days} días",
             goal = profile.goal,
             days = plannedDays,
             notes = notes,
@@ -130,13 +135,18 @@ class LocalRoutineEngine : RoutineEngine {
     private data class Dose(val sets: Int, val reps: Int, val holdSeconds: Int, val rest: Int)
 
     private fun doseFor(p: Profile): Dose {
-        var d = when (p.goal) {
+        fun base(g: Goal) = when (g) {
             Goal.MUSCLE -> Dose(4, 10, 40, 90)
             Goal.TONE -> Dose(3, 12, 35, 60)
             Goal.LOSE_WEIGHT -> Dose(3, 14, 30, 45)
             Goal.ENDURANCE -> Dose(3, 18, 40, 30)
             Goal.HEALTH -> Dose(2, 12, 30, 60)
         }
+        // Objetivo principal pesa el doble que los secundarios
+        val weighted = p.allGoals.mapIndexed { i, g -> base(g) to if (i == 0) 2 else 1 }
+        val total = weighted.sumOf { it.second }
+        fun avg(f: (Dose) -> Int) = (weighted.sumOf { f(it.first) * it.second }.toDouble() / total).let { Math.round(it).toInt() }
+        var d = Dose(avg { it.sets }, avg { it.reps }, avg { it.holdSeconds }, avg { it.rest })
         d = when (p.level) {
             Level.BEGINNER -> d.copy(sets = (d.sets - 1).coerceAtLeast(2), holdSeconds = (d.holdSeconds - 10).coerceAtLeast(20), rest = d.rest + 15)
             Level.INTERMEDIATE -> d

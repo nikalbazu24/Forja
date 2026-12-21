@@ -114,7 +114,7 @@ fun RoutineScreen(nav: NavController) {
             ForjaCard {
                 Text("Con lo que me contaste:", style = MaterialTheme.typography.titleSmall, color = Fx.Gold)
                 Spacer(Modifier.height(6.dp))
-                Text("• Objetivo: ${profile.goal.label}\n• Nivel: ${profile.level.label}\n• ${profile.daysPerWeek} días por semana, ~${profile.minutesPerSession} min\n• Equipamiento: ${profile.equipment.joinToString { it.label }}" +
+                Text("• Objetivos: ${profile.allGoals.joinToString { it.label }}\n• Nivel: ${profile.level.label}\n• ${profile.daysPerWeek} días por semana, ~${profile.minutesPerSession} min\n• Equipamiento: ${profile.equipment.joinToString { it.label }}" +
                     if (profile.conditions.isNotEmpty()) "\n• Cuidados: ${profile.conditions.joinToString { it.label }}" else "",
                     style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
             }

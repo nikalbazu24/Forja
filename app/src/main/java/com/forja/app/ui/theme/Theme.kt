@@ -1,9 +1,11 @@
 package com.forja.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -79,6 +81,7 @@ fun ForjaTheme(content: @Composable () -> Unit) {
             outline = Fx.Line, error = Fx.Danger,
         ),
         typography = typography,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Fx.Text, content = content)
+    }
 }

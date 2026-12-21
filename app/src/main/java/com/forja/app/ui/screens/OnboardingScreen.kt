@@ -99,7 +99,7 @@ fun OnboardingScreen() {
             PrimaryButton(
                 when (step) { 0 -> "Empezar"; STEPS -> "Crear mi plan"; else -> "Siguiente" },
                 Modifier.weight(1f),
-                enabled = step != 1 || p.name.isNotBlank(),
+                enabled = (step != 1 || p.name.isNotBlank()) && (step != 2 || p.goals.isNotEmpty()),
             ) {
                 if (step < STEPS) step++ else scope.launch {
                     // Primero la rutina: al guardar el perfil esta pantalla se cierra.
@@ -140,8 +140,12 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             Text("Tu peso y estatura solo se guardan en tu teléfono.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         2 -> {
-            Title("¿Qué quieres lograr?", "Puedes cambiarlo cuando quieras.")
-            Goal.entries.forEach { g -> ChoiceCard(g.label, g.sub, p.goal == g, Modifier.fillMaxWidth()) { onChange(p.copy(goal = g)) } }
+            Title("¿Qué quieres lograr?", "Puedes elegir varios. El primero que marques será el principal.")
+            val chosen = if (p.goals.isEmpty()) emptyList() else p.allGoals
+            Goal.entries.forEach { g ->
+                val tag = when (chosen.indexOf(g)) { -1 -> null; 0 -> "Principal"; else -> "También" }
+                ChoiceCard(if (tag != null) "${g.label} · $tag" else g.label, g.sub, g in chosen, Modifier.fillMaxWidth()) { onChange(p.toggleGoal(g)) }
+            }
         }
         3 -> {
             Title("Tu nivel actual", "Sé honesto: empezar suave es la forma más rápida de avanzar sin lesiones.")
@@ -194,7 +198,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
         else -> {
             Title("Todo listo", "Revisa que esté bien.")
             InfoBox(
-                "${p.name}, ${p.age} años\nObjetivo: ${p.goal.label} · Nivel: ${p.level.label}\n${p.trainingDays.size} días por semana, ${p.minutesPerSession} min\n" +
+                "${p.name}, ${p.age} años\nObjetivos: ${p.allGoals.joinToString { it.label }} · Nivel: ${p.level.label}\n${p.trainingDays.size} días por semana, ${p.minutesPerSession} min\n" +
                     "Equipamiento: ${p.equipment.joinToString { it.label }}" +
                     (if (p.conditions.isNotEmpty()) "\nCuidados: ${p.conditions.joinToString { it.label }}" else ""),
                 color = Fx.Gold, title = "Tu perfil",
