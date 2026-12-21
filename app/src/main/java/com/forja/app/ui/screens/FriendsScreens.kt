@@ -134,6 +134,7 @@ private fun JoinView() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Entrena con tus amigos", style = MaterialTheme.typography.headlineLarge)
+        com.forja.app.Invite.code?.let { InfoBox("Te invitaron con el código $it. Crea tu perfil y lo agregamos al tiro.", color = Fx.Lime, title = "Invitación") }
         Text("Crea tu perfil, agrega amigos con un código y cargan la barra juntos cada día.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
         Barbell(listOf(ProfileColors[0] to true, ProfileColors[1] to true, ProfileColors[2] to true, ProfileColors[3] to false))
         if (!recovering) {
@@ -186,6 +187,10 @@ private fun TeamHome(nav: NavController) {
     LaunchedEffect(Unit) {
         runCatching { social.pushStats(); social.refreshAll() }.onFailure { error = it.message }
     }
+    var invited by remember { mutableStateOf("") }
+    LaunchedEffect(com.forja.app.Invite.code) {
+        com.forja.app.Invite.code?.let { invited = it; com.forja.app.Invite.code = null; showAdd = true }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Amigos", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
@@ -209,7 +214,7 @@ private fun TeamHome(nav: NavController) {
             }
         }
     }
-    if (showAdd) AddFriendDialog(me?.code.orEmpty()) { showAdd = false }
+    if (showAdd) AddFriendDialog(me?.code.orEmpty(), initial = invited) { showAdd = false; invited = "" }
 }
 
 @Composable
@@ -361,12 +366,12 @@ private fun MyProfileTab(me: FriendProfile, nav: NavController) {
 }
 
 @Composable
-private fun AddFriendDialog(myCode: String, onClose: () -> Unit) {
+private fun AddFriendDialog(myCode: String, initial: String = "", onClose: () -> Unit) {
     val social = social()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf(initial) }
+    var msg by remember { mutableStateOf<String?>(if (initial.isNotBlank()) "Te invitaron con este código. Toca Agregar." else null) }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -377,12 +382,12 @@ private fun AddFriendDialog(myCode: String, onClose: () -> Unit) {
                     QrCode(myCode, 150.dp)
                     Text(myCode, style = MaterialTheme.typography.headlineMedium, color = Fx.Ember)
                     SecondaryButton("Compartir mi código", icon = Icons.Rounded.Share) {
-                        val text = "¡Entrena conmigo en Forja! Mi código de amigo es $myCode. Descarga la app aquí: https://github.com/nikalbazu24/Forja/releases/latest"
+                        val text = com.forja.app.Invite.shareText(myCode)
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartir código"))
                     }
                 }
                 OutlinedTextField(code, { code = it.uppercase().take(12) }, label = { Text("Código de tu amigo (FORJA-XXXX)") }, singleLine = true, colors = fieldColors)
-                msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("¡")) Fx.Lime else Fx.Danger) }
+                msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("¡") || it.startsWith("Te invitaron")) Fx.Lime else Fx.Danger) }
             }
         },
         confirmButton = {

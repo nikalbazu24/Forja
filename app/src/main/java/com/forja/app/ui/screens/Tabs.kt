@@ -61,6 +61,7 @@ private val tabs = listOf(
 @Composable
 fun MainTabs(nav: NavController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(com.forja.app.Invite.code) { if (com.forja.app.Invite.code != null) tab = 2 }
     Column(Modifier.fillMaxSize().background(Fx.Bg)) {
         Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
             AnimatedContent(

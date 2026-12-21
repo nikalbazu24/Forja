@@ -91,8 +91,8 @@ class ForjaRepository(
         WidgetUpdater.updateAll(context)
     }
 
-    suspend fun logSession(type: SessionType, title: String, minutes: Int, effort: Int, notes: String, date: LocalDate = today()) {
-        dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes))
+    suspend fun logSession(type: SessionType, title: String, minutes: Int, effort: Int, notes: String, date: LocalDate = today(), feel: List<String> = emptyList()) {
+        dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes, feel = feel.joinToString(",")))
         dao.upsertDay(dayOrNew(date).copy(trained = true))
         afterChange()
     }
@@ -128,6 +128,34 @@ class ForjaRepository(
     suspend fun approvePlan(plan: RoutinePlan, p: Profile) {
         saveRoutine(plan)
         settings.saveProfile(p)
+    }
+
+    /** Días de la semana actual (lunes a domingo). */
+    fun weekFlow(): Flow<List<DayEntry>> {
+        val t = today(); val mon = t.minusDays((t.dayOfWeek.value - 1).toLong())
+        return dao.daysFlow(mon.toEpochDay(), mon.plusDays(6).toEpochDay())
+    }
+
+    /** Cambia un ejercicio por otro parecido que puedas hacer. Devuelve el nombre del nuevo, o null si no hay alternativa. */
+    suspend fun swapExercise(dayIndex: Int, block: Int, pos: Int): String? {
+        val plan = activeRoutine.first() ?: return null
+        val p = settings.profile.first()
+        val day = plan.days.getOrNull(dayIndex) ?: return null
+        val blocks = listOf(day.warmup, day.main, day.cooldown)
+        val pe = blocks.getOrNull(block)?.getOrNull(pos) ?: return null
+        val cur = ExerciseLibrary.get(pe.exerciseId) ?: return null
+        val used = blocks.flatten().map { it.exerciseId }.toSet()
+        val pool = ExerciseLibrary.available(p).filter { it.id !in used && it.kind == cur.kind }
+        val alt = (pool.filter { it.pattern == cur.pattern }.ifEmpty { pool.filter { e -> e.primary.any { it in cur.primary } } }).randomOrNull() ?: return null
+        val npe = pe.copy(
+            exerciseId = alt.id,
+            reps = if (alt.timed) 0 else pe.reps.takeIf { it > 0 } ?: 12,
+            seconds = if (alt.timed) pe.seconds.takeIf { it > 0 } ?: 30 else 0,
+        )
+        fun rep(l: List<PlannedExercise>, b: Int) = if (b == block) l.mapIndexed { i, x -> if (i == pos) npe else x } else l
+        val nd = day.copy(warmup = rep(day.warmup, 0), main = rep(day.main, 1), cooldown = rep(day.cooldown, 2))
+        saveRoutine(plan.copy(days = plan.days.mapIndexed { i, d -> if (i == dayIndex) nd else d }))
+        return alt.name
     }
 
     private suspend fun saveRoutine(plan: RoutinePlan) {

@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val repo = (application as ForjaApp).repo
+        Invite.parse(intent?.data)?.let { Invite.code = it }
         setContent {
             ForjaTheme {
                 CompositionLocalProvider(LocalRepo provides repo) {
@@ -59,6 +60,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        Invite.parse(intent.data)?.let { Invite.code = it }
     }
 }
 

@@ -49,6 +49,7 @@ data class SessionEntry(
     val effort: Int,          // 1..10 (qué tan duro se sintió)
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    val feel: String = "",    // cómo se sintió (etiquetas separadas por coma, opcional)
 )
 
 @Entity(tableName = "routines")
@@ -113,13 +114,20 @@ interface ForjaDao {
     suspend fun insertRoutine(r: RoutineEntry): Long
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 3, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 4, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+
+        /** v4: cómo se sintió cada sesión. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN feel TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         /** v3: ánimo del día y adaptación elegida. */
         val MIGRATION_2_3 = object : Migration(2, 3) {
