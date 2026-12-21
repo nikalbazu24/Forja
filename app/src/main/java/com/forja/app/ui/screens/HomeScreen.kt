@@ -102,6 +102,9 @@ import java.util.Locale
 
 private val es = Locale("es", "CL")
 
+/** Recuerda cosas solo mientras la app está abierta. */
+object SessionFlags { var askedNotifications = false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
@@ -120,7 +123,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && !SessionFlags.askedNotifications) {
+            SessionFlags.askedNotifications = true
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     val date = repo.today()

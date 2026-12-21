@@ -102,8 +102,9 @@ fun OnboardingScreen() {
                 enabled = step != 1 || p.name.isNotBlank(),
             ) {
                 if (step < STEPS) step++ else scope.launch {
+                    // Primero la rutina: al guardar el perfil esta pantalla se cierra.
+                    repo.generateRoutine(p)
                     repo.settings.saveProfile(p)
-                    repo.generateRoutine()
                 }
             }
         }
@@ -242,8 +243,8 @@ fun ProfileScreen(onBack: () -> Unit) {
         }
         PrimaryButton("Guardar", Modifier.fillMaxWidth().padding(20.dp), enabled = p.name.isNotBlank()) {
             scope.launch {
+                if (regenerate) repo.generateRoutine(p)
                 repo.settings.saveProfile(p)
-                if (regenerate) repo.generateRoutine()
                 onBack()
             }
         }

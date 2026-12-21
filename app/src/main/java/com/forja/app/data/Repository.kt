@@ -98,8 +98,8 @@ class ForjaRepository(
         afterChange()
     }
 
-    suspend fun generateRoutine(): RoutinePlan {
-        val p = settings.profile.first()
+    suspend fun generateRoutine(forProfile: Profile? = null): RoutinePlan {
+        val p = forProfile ?: settings.profile.first()
         val plan = routineEngine.generate(p)
         saveRoutine(plan)
         return plan
