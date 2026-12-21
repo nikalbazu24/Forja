@@ -163,8 +163,34 @@ class ForjaRepository(
         afterChange()
     }
 
+    /** Lo que toca hoy, resumido para los widgets. */
+    data class TodayInfo(val title: String, val detail: String, val kind: String)
+
+    suspend fun todayInfo(): TodayInfo {
+        val p = settings.profile.first()
+        val t = today()
+        val d = dao.day(t.toEpochDay())
+        val plan = activeRoutine.first()
+        p.sportOn(t.dayOfWeek.value)?.let { if (d?.swappedRest != true) return TodayInfo(it.sport.label, "Tu deporte · ${it.minutes} min", "sport") }
+        if (d?.swappedRest == true) return TodayInfo("Descanso", "Cambiaste hoy por descanso", "rest")
+        val idx = if ((d?.routineOverride ?: -1) >= 0) d!!.routineOverride else plan?.days?.indexOfFirst { it.weekday == t.dayOfWeek.value && it.sport == null } ?: -1
+        val day = plan?.days?.getOrNull(idx) ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
+            else TodayInfo("Día libre", "Cualquier actividad cuenta", "free")
+        val adapt = d?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
+        val a = com.forja.app.domain.MoodRules.apply(day, adapt)
+        val names = a.main.mapNotNull { ExerciseLibrary.get(it.exerciseId)?.name }.take(3).joinToString(", ")
+        return TodayInfo("${a.title} · ${a.estimatedMinutes} min", names, "gym")
+    }
+
+    suspend fun toggleTrainedToday() {
+        val d = dayOrNew(today())
+        dao.upsertDay(d.copy(trained = !d.trained))
+        afterChange()
+    }
+
     suspend fun setMood(mood: Int) {
         dao.upsertDay(dayOrNew(today()).copy(mood = mood, adaptation = ""))
+        WidgetUpdater.updateAll(context)
     }
 
     suspend fun setAdaptation(a: com.forja.app.domain.Adaptation) {

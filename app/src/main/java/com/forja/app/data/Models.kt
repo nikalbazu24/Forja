@@ -170,7 +170,33 @@ data class RoutinePlan(
 
 @Serializable
 data class WidgetStyle(
-    val accent: Long = 0xFFFF6A2B,
-    val light: Boolean = false,
+    val accent: Long = 0xFFFF6A2B,   // (antiguo)
+    val light: Boolean = false,      // (antiguo)
     val showFood: Boolean = true,
+    val theme: Int = 0,              // 0 Brasa · 1 Océano · 2 Lima · 3 Violeta · 4 Mono
+    val background: Int = 0,         // 0 Oscuro · 1 Claro · 2 Vidrio · 3 Degradado
 )
+
+/** Temas de color para los widgets (también se usan en la vista previa de la app). */
+data class WidgetTheme(val name: String, val accent: Long, val gradient: List<Long>)
+
+val WidgetThemes = listOf(
+    WidgetTheme("Brasa", 0xFFFF6A2B, listOf(0xFFFFB23F, 0xFFFF5A3C, 0xFFE0307A)),
+    WidgetTheme("Océano", 0xFF5DA9FF, listOf(0xFF5DE0FF, 0xFF5DA9FF, 0xFF7B5CFF)),
+    WidgetTheme("Lima", 0xFF9BE15D, listOf(0xFFD8F25D, 0xFF9BE15D, 0xFF2EC4B6)),
+    WidgetTheme("Violeta", 0xFFB78CFF, listOf(0xFFFF8AD8, 0xFFB78CFF, 0xFF6A5CFF)),
+    WidgetTheme("Mono", 0xFFF4F1EC, listOf(0xFFFFFFFF, 0xFFA7A39C)),
+)
+val WidgetBackgrounds = listOf("Oscuro", "Claro", "Vidrio", "Degradado")
+
+/** Nivel de la llama según la racha. */
+enum class FlameLevel(val label: String, val colors: List<Long>) {
+    NONE("Sin racha", listOf(0xFF5A5650, 0xFF3A3E46)),
+    SPARK("Chispa", listOf(0xFFFFB23F, 0xFFFF6A2B)),
+    FIRE("Fuego", listOf(0xFFFFE38A, 0xFFFF5A3C)),
+    LEGEND("Fuego legendario", listOf(0xFFFFB23F, 0xFFE0307A));
+
+    companion object {
+        fun of(streak: Int) = when { streak <= 0 -> NONE; streak < 7 -> SPARK; streak < 30 -> FIRE; else -> LEGEND }
+    }
+}
