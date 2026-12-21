@@ -70,7 +70,7 @@ ni rendimiento de un modelo de lenguaje y no publican APK.
 ## Fase 2: inferencia real, limitada y verificable
 
 - Motor nativo llama.cpp v1.2.0, commit 7b923e60af99239b876f33c192b736623ab573cf.
-  Código upstream MIT: https://github.com/ggml-org/llama.cpp/blob/v1.2.0/LICENSE .
+  Código upstream MIT: https://github.com/ggml-org/llama.cpp/blob/v1.2.0/LICENSE . El aviso de licencia MIT se incorpora al APK, junto con las atribuciones de los pesos opcionales.
   Compilación CPU, contexto capped, timeout y gramática cerrada; JNI directo, sin HTTP.
 - Pesos de Qwen publicados con Apache-2.0, español/multilingüe:
   [ligero 0.5B Q4_K_M (491 MB)](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF)
@@ -84,7 +84,7 @@ ni rendimiento de un modelo de lenguaje y no publican APK.
 - Routing: mensaje -> filtro de seguridad -> modelo local opcional ->
   CoachTopic exacto -> respuesta curada de LocalCoach. La gramática del modelo
   admite 14 etiquetas y no puede emitir texto arbitrario, recetas, diagnósticos,
-  datos inventados ni operaciones de escritura. Un fallo vuelve a Forja Lite.
+  datos inventados ni operaciones de escritura. Un fallo vuelve a Forja Lite. Si el proceso se interrumpe durante una llamada JNI, el siguiente inicio desactiva el modelo para evitar repetir un posible bloqueo.
 - Esta fase **no es todavía un LLM conversacional de texto libre**: la IA
   aporta interpretación semántica; la app produce las respuestas con su
   contexto real. El historial conversacional no se persiste.

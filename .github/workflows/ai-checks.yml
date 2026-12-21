@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: forja-ai-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   lite:
@@ -28,7 +28,7 @@ jobs:
           ./gradlew -PforjaNativeAi=false testDebugUnitTest assembleDebug --no-daemon --stacktrace
 
   android-native:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,8 +36,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install pinned SDK native tools
-        run: sdkmanager "ndk;29.0.14206865" "cmake;3.31.6"
+      - name: Check native tools preinstalled on Ubuntu 24.04 runner
+        run: |
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake"
       - name: Build ARM64 experimental APK
         run: |
           chmod +x gradlew

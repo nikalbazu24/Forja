@@ -73,7 +73,14 @@ class LocalModelManager(context: Context) {
         val selected = ForjaModel.entries.firstOrNull { it.name == prefs.getString("active", null) && it in installed }
         return ModelState(NativeLocalAi.available, installed, selected, busy, percent, notice)
     }
-    private val mutableState = MutableStateFlow(snapshot())
+    // Native process termination cannot be caught as a Kotlin exception. On a
+    // following launch, disable the selected model after an interrupted native call.
+    private val previousInterrupted = prefs.getBoolean("native_inference_pending", false).also {
+        if (it) prefs.edit().remove("active").remove("native_inference_pending").apply()
+    }
+    private val mutableState = MutableStateFlow(snapshot(
+        if (previousInterrupted) "La inferencia anterior quedó interrumpida. Forja Lite se activó por seguridad." else null
+    ))
     val state: StateFlow<ModelState> = mutableState.asStateFlow()
 
     private fun update(notice: String? = null, busy: Boolean = false, percent: Int? = null) {
@@ -230,7 +237,17 @@ class LocalModelManager(context: Context) {
                     verified.add(active)
                 }
                 update("Procesando en el teléfono…", true)
-                val result = NativeLocalAi.classify(file(active).absolutePath, systemPrompt, message)
+                // Commit before entering JNI. A native abort/kill leaves the marker
+                // and prevents automatic reuse after a process restart.
+                if (!prefs.edit().putBoolean("native_inference_pending", true).commit()) {
+                    update("No se pudo preparar la inferencia segura. Respuesta de Forja Lite.")
+                    return@withLock null
+                }
+                val result = try {
+                    NativeLocalAi.classify(file(active).absolutePath, systemPrompt, message)
+                } finally {
+                    prefs.edit().remove("native_inference_pending").commit()
+                }
                 if (result == null) {
                     update("No se completó la inferencia local; respuesta de Forja Lite.")
                 } else {
