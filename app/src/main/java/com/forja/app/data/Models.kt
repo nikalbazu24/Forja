@@ -11,7 +11,6 @@ enum class Goal(val label: String, val sub: String) {
     HEALTH("Salud general", "Moverte mejor y sentirte bien"),
 }
 
-@Serializable
 /** Forma de repartir los músculos en la semana. */
 @Serializable
 enum class Split(val label: String, val sub: String) {
@@ -22,6 +21,7 @@ enum class Split(val label: String, val sub: String) {
     GROUPS("Por grupos musculares", "Pecho y tríceps, espalda y bíceps, piernas, hombros. Más volumen por músculo."),
 }
 
+@Serializable
 enum class Level(val label: String, val sub: String, val rank: Int) {
     BEGINNER("Principiante", "Nunca o casi nunca entreno", 1),
     INTERMEDIATE("Intermedio", "Entreno hace algunos meses", 2),
