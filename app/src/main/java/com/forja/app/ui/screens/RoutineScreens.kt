@@ -108,6 +108,7 @@ fun RoutineScreen(nav: NavController) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(12.dp))
+        SecondaryButton("Biblioteca de ejercicios (${ExerciseLibrary.all.size})", Modifier.fillMaxWidth(), icon = Icons.Rounded.AutoGraph) { nav.navigate("exercises") }
         val p = plan
         if (p == null) {
             Text("Tu plan a medida", style = MaterialTheme.typography.headlineLarge)
@@ -122,13 +123,14 @@ fun RoutineScreen(nav: NavController) {
                 busy = true; scope.launch { repo.generateRoutine(); busy = false }
             }
             SecondaryButton("Cambiar mis datos u objetivo", Modifier.fillMaxWidth()) { nav.navigate("profile") }
-            InfoBox("Las rutinas se crean sin conexión a partir de tu perfil y del catálogo de ejercicios disponible.", title = "¿Cómo se crean?")
+            InfoBox("Por ahora las rutinas se arman con reglas de entrenamiento probadas. Cuando conectemos la IA, podrás pedir cambios conversando con tu coach.", title = "¿Cómo se crean?")
         } else {
             Text(p.name, style = MaterialTheme.typography.headlineLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tag("Semana ${p.week}", Fx.Gold)
                 Tag("${p.days.size} días", Fx.Ember)
             }
+            if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
             p.days.forEachIndexed { i, d ->
                 DayCard(d, expanded == i, onToggle = { expanded = if (expanded == i) -1 else i }, onStart = { nav.navigate("workout/$i") }, onExercise = { nav.navigate("exercise/$it") })
             }
@@ -138,7 +140,16 @@ fun RoutineScreen(nav: NavController) {
                 }
                 SecondaryButton("Nueva rutina", Modifier.weight(1f), icon = Icons.Rounded.Refresh) { confirmNew = true }
             }
-            if (p.days.isEmpty()) SecondaryButton("Revisar mi perfil", Modifier.fillMaxWidth()) { nav.navigate("profile") }
+            val checkin by repo.dayFlow().collectAsState(initial = null)
+            val advice = remember(profile, checkin) { com.forja.app.domain.Coaching.advise(profile, checkin) }
+            if (advice.isNotEmpty()) SectionTitle("Consejos de tu coach")
+            advice.forEach { a ->
+                com.forja.app.ui.components.AdviceCard(a) { day ->
+                    scope.launch {
+                        reasons = repo.applyExtraDay(day)
+                    }
+                }
+            }
             SectionTitle("Para que funcione")
             p.notes.forEach { n -> InfoBox(n, color = if (n.startsWith("Siempre")) Fx.Danger else Fx.Blue) }
         }
@@ -171,10 +182,11 @@ private fun DayCard(d: RoutineDay, open: Boolean, onToggle: () -> Unit, onStart:
             Column(Modifier.weight(1f)) {
                 Text(dayName, style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
                 Text(d.title, style = MaterialTheme.typography.titleLarge)
-                Text("${d.focus} · ~${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text(if (d.sport != null) "Tu deporte · ~${d.estimatedMinutes} min" else "${d.focus} · ~${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                if (d.why.isNotBlank()) Text(d.why, style = MaterialTheme.typography.bodySmall, color = if (d.sport != null) Fx.Ember else Fx.Soft)
             }
         }
-        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        AnimatedVisibility(open && d.sport == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BlockList("Calentamiento", d.warmup, onExercise)
                 BlockList("Principal", d.main, onExercise)
@@ -199,7 +211,8 @@ private fun BlockList(title: String, list: List<PlannedExercise>, onExercise: (S
         ) {
             Column(Modifier.weight(1f)) {
                 Text(ex.name, style = MaterialTheme.typography.titleSmall)
-                if (pe.note.isNotBlank()) Text(pe.note, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                if (pe.note.isNotBlank()) Text(pe.note, style = MaterialTheme.typography.bodySmall, color = Fx.Gold)
+                if (pe.reason.isNotBlank()) Text(pe.reason, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
             Text(dose(pe), style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
             TextButton({ onExercise(ex.id) }) { Text("Ver", color = Fx.Ember) }
@@ -214,25 +227,28 @@ private data class Step(val pe: PlannedExercise, val ex: Exercise, val block: St
 private enum class Phase { WORK, REST, DONE }
 
 @Composable
-fun WorkoutScreen(dayIndex: Int, onExit: () -> Unit) {
+fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExit: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val plan by repo.activeRoutine.collectAsState(initial = null)
-    val day = plan?.days?.getOrNull(dayIndex)
+    val checkin by repo.dayFlow().collectAsState(initial = null)
+    val profile by repo.profile.collectAsState(initial = Profile())
+    val resolved = com.forja.app.domain.MoodRules.resolve(adaptation, checkin)
+    val day = plan?.days?.getOrNull(dayIndex)?.let { com.forja.app.domain.MoodRules.apply(it, resolved) }
     if (day == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return
     }
-    var safetyChecked by remember(plan) { mutableStateOf(false) }
-    var safetyReason by remember(plan) { mutableStateOf<String?>(null) }
-    LaunchedEffect(plan) {
+    var safetyChecked by remember(plan, profile, checkin, resolved) { mutableStateOf(false) }
+    var safetyReason by remember(plan, profile, checkin, resolved) { mutableStateOf<String?>(null) }
+    LaunchedEffect(plan, profile, checkin, resolved) {
         val current = plan ?: return@LaunchedEffect
-        safetyReason = repo.trainingBlockReason(current)
+        safetyReason = repo.trainingBlockReason(current, dayIndex, resolved)
         safetyChecked = true
     }
-    if (!safetyChecked || safetyReason != null) {
+    if (!safetyChecked || safetyReason != null || day.main.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-            Text(safetyReason ?: "Revisando tu perfil y rutina…", color = Fx.Text)
+            Text(safetyReason ?: if (safetyChecked) "No hay ejercicios guiados para este día." else "Revisando tu perfil y rutina…", color = Fx.Text)
             if (safetyChecked) SecondaryButton("Volver", Modifier.fillMaxWidth()) { onExit() }
         }
         return
@@ -310,6 +326,7 @@ private fun WorkView(step: Step, set: Int, onDone: () -> Unit) {
         Text(step.ex.name, style = MaterialTheme.typography.displayMedium)
         Text(if (step.pe.sets > 1) "Serie $set de ${step.pe.sets}" else "Una sola vez", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
         if (step.pe.note.isNotBlank()) Text(step.pe.note, style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
+        if (step.pe.reason.isNotBlank()) InfoBox(step.pe.reason, color = Fx.Lime, title = "Por qué está en tu rutina")
 
         if (step.pe.seconds > 0) {
             TimerBlock(step.pe.seconds, onDone)

@@ -1,0 +1,358 @@
+package com.forja.app.data
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.forja.app.BuildConfig
+import com.forja.app.ForjaApp
+import com.forja.app.MainActivity
+import com.forja.app.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+
+// ─────────────────────────── Modelos ───────────────────────────
+
+@Serializable
+data class Likes(
+    val schedule: String = "",
+    val music: String = "",
+    val exercise: String = "",
+    val food: String = "",
+)
+
+@Serializable
+data class FriendProfile(
+    val id: String,
+    val code: String = "",
+    val name: String = "",
+    val motto: String = "",
+    val color: String = "#FF6A2B",
+    val photo: String = "",
+    val sports: List<String> = emptyList(),
+    val likes: Likes = Likes(),
+    val streak: Int = 0,
+    val best: Int = 0,
+    val food: Int = 0,
+    @SerialName("active_total") val activeTotal: Int = 0,
+    @SerialName("perfect_total") val perfectTotal: Int = 0,
+    val week: List<Boolean> = emptyList(),
+    @SerialName("trained_today") val trainedToday: Boolean = false,
+    @SerialName("perfect_today") val perfectToday: Boolean = false,
+) {
+    val weekActive: Int get() = week.count { it }
+}
+
+@Serializable
+data class FeedEvent(
+    val id: Long,
+    @SerialName("profile_id") val profileId: String,
+    val kind: String,
+    val text: String,
+    @SerialName("created_at") val createdAt: String,
+    val vamos: Int = 0,
+    val punos: Int = 0,
+    val fuego: Int = 0,
+    val mine: List<String> = emptyList(),
+)
+
+@Serializable
+data class Nudge(val id: Long, val from: String, @SerialName("from_id") val fromId: String, val kind: String)
+
+data class Account(val id: String, val secret: String, val code: String) {
+    /** Código para recuperar la cuenta en otro teléfono. */
+    val recovery: String get() = "$id:$secret"
+}
+
+data class Badge(val name: String, val earned: Boolean, val color: Long, val icon: String)
+
+/** Insignias calculadas desde las estadísticas públicas del perfil. */
+fun badgesFor(p: FriendProfile): List<Badge> = listOf(
+    Badge("Primera semana", p.best >= 7, 0xFFFF6A2B, "check"),
+    Badge("30 días", p.best >= 30, 0xFFE0307A, "flame"),
+    Badge("10 días perfectos", p.perfectTotal >= 10, 0xFF9BE15D, "star"),
+    Badge("50 días activos", p.activeTotal >= 50, 0xFF5DA9FF, "bolt"),
+)
+
+class SocialException(message: String) : Exception(message)
+
+// ─────────────────────────── Servidor ───────────────────────────
+
+object SocialApi {
+    val enabled: Boolean get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank()
+
+    suspend fun rpc(fn: String, body: JsonObject): String = withContext(Dispatchers.IO) {
+        val conn = (URL("${BuildConfig.SUPABASE_URL}/rest/v1/rpc/$fn").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true
+            connectTimeout = 12_000; readTimeout = 20_000
+            setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+            setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_KEY}")
+            setRequestProperty("Content-Type", "application/json")
+        }
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            val msg = runCatching { ForjaJson.parseToJsonElement(text).jsonObject["message"]?.jsonPrimitive?.content }.getOrNull()
+            throw SocialException(friendly(msg ?: "Error $code"))
+        }
+        text
+    }
+
+    private fun friendly(msg: String) = when {
+        "codigo no encontrado" in msg -> "No encontramos ese código. Revísalo e intenta de nuevo."
+        "propio codigo" in msg -> "Ese es tu propio código."
+        "no autorizado" in msg -> "Tu cuenta no es válida en este teléfono. Usa tu código de recuperación."
+        else -> "No se pudo conectar. Revisa tu internet."
+    }
+}
+
+// ─────────────────────────── Repositorio de amigos ───────────────────────────
+
+private val Context.socialStore by preferencesDataStore(name = "forja_social")
+
+class SocialRepository(private val context: Context, private val repo: ForjaRepository) {
+    private object K {
+        val id = stringPreferencesKey("id")
+        val secret = stringPreferencesKey("secret")
+        val code = stringPreferencesKey("code")
+        val me = stringPreferencesKey("me_cache")
+        val friends = stringPreferencesKey("friends_cache")
+        val lastLevel = stringPreferencesKey("last_level")
+    }
+
+    val account: Flow<Account?> = context.socialStore.data.map { p ->
+        val id = p[K.id]; val secret = p[K.secret]
+        if (id != null && secret != null) Account(id, secret, p[K.code].orEmpty()) else null
+    }
+
+    private val _friends = MutableStateFlow<List<FriendProfile>>(emptyList())
+    val friends: StateFlow<List<FriendProfile>> = _friends
+    private val _me = MutableStateFlow<FriendProfile?>(null)
+    val me: StateFlow<FriendProfile?> = _me
+    private val _feed = MutableStateFlow<List<FeedEvent>>(emptyList())
+    val feed: StateFlow<List<FeedEvent>> = _feed
+    private val _duels = MutableStateFlow<Set<String>>(emptySet())
+    val duels: StateFlow<Set<String>> = _duels
+
+    private suspend fun acc(): Account = account.first() ?: throw SocialException("Primero crea tu perfil.")
+
+    private fun auth(a: Account) = buildJsonObject { put("p_id", a.id); put("p_secret", a.secret) }
+    private fun JsonObject.withArgs(vararg pairs: Pair<String, kotlinx.serialization.json.JsonElement>) =
+        JsonObject(this + pairs.toMap())
+
+    suspend fun loadCache() {
+        val p = context.socialStore.data.first()
+        p[K.me]?.let { runCatching { _me.value = ForjaJson.decodeFromString(FriendProfile.serializer(), it) } }
+        p[K.friends]?.let { runCatching { _friends.value = ForjaJson.decodeFromString(ListSerializer(FriendProfile.serializer()), it) } }
+    }
+
+    suspend fun register(name: String, color: String) {
+        val res = SocialApi.rpc("forja_register", buildJsonObject { put("p_name", name); put("p_color", color) })
+        val o = ForjaJson.parseToJsonElement(res).jsonObject
+        context.socialStore.edit {
+            it[K.id] = o["id"]!!.jsonPrimitive.content
+            it[K.secret] = o["secret"]!!.jsonPrimitive.content
+            it[K.code] = o["code"]!!.jsonPrimitive.content
+        }
+        pushStats()
+        refreshMe()
+    }
+
+    suspend fun recover(recovery: String) {
+        val parts = recovery.trim().split(":")
+        if (parts.size != 2) throw SocialException("El código de recuperación no es válido.")
+        val res = SocialApi.rpc("forja_me", buildJsonObject { put("p_id", parts[0]); put("p_secret", parts[1]) })
+        val me = ForjaJson.decodeFromString(FriendProfile.serializer(), res)
+        context.socialStore.edit { it[K.id] = parts[0]; it[K.secret] = parts[1]; it[K.code] = me.code }
+        _me.value = me
+        refreshAll()
+    }
+
+    suspend fun refreshMe() {
+        val res = SocialApi.rpc("forja_me", auth(acc()))
+        val me = ForjaJson.decodeFromString(FriendProfile.serializer(), res)
+        _me.value = me
+        context.socialStore.edit { it[K.me] = res }
+    }
+
+    suspend fun refreshAll() {
+        val a = acc()
+        runCatching { refreshMe() }
+        val f = SocialApi.rpc("forja_friends", auth(a))
+        _friends.value = ForjaJson.decodeFromString(ListSerializer(FriendProfile.serializer()), f)
+        context.socialStore.edit { it[K.friends] = f }
+        val feed = SocialApi.rpc("forja_feed", auth(a))
+        _feed.value = ForjaJson.decodeFromString(ListSerializer(FeedEvent.serializer()), feed)
+        val d = SocialApi.rpc("forja_duels", auth(a))
+        _duels.value = ForjaJson.parseToJsonElement(d).let { (it as? JsonArray)?.map { e -> e.jsonPrimitive.content }?.toSet() ?: emptySet() }
+    }
+
+    suspend fun updateProfile(name: String, motto: String, color: String, photo: String?, sports: List<String>, likes: Likes) {
+        val profile = buildJsonObject {
+            put("name", name); put("motto", motto); put("color", color)
+            if (photo != null) put("photo", photo)
+            put("sports", buildJsonArray { sports.forEach { add(JsonPrimitive(it)) } })
+            put("likes", ForjaJson.encodeToJsonElement(Likes.serializer(), likes))
+        }
+        SocialApi.rpc("forja_update_profile", auth(acc()).withArgs("p_profile" to profile))
+        refreshMe()
+    }
+
+    suspend fun addFriend(code: String): FriendProfile {
+        val res = SocialApi.rpc("forja_add_friend", auth(acc()).withArgs("p_code" to JsonPrimitive(code)))
+        val f = ForjaJson.decodeFromString(FriendProfile.serializer(), res)
+        refreshAll()
+        return f
+    }
+
+    suspend fun removeFriend(id: String) {
+        SocialApi.rpc("forja_remove_friend", auth(acc()).withArgs("p_friend" to JsonPrimitive(id)))
+        refreshAll()
+    }
+
+    suspend fun react(eventId: Long, kind: String) {
+        SocialApi.rpc("forja_react", auth(acc()).withArgs("p_event" to JsonPrimitive(eventId), "p_kind" to JsonPrimitive(kind)))
+        val feed = SocialApi.rpc("forja_feed", auth(acc()))
+        _feed.value = ForjaJson.decodeFromString(ListSerializer(FeedEvent.serializer()), feed)
+    }
+
+    suspend fun nudge(to: String, kind: String) {
+        SocialApi.rpc("forja_nudge", auth(acc()).withArgs("p_to" to JsonPrimitive(to), "p_kind" to JsonPrimitive(kind)))
+        if (kind == "duelo") _duels.value = _duels.value + to
+    }
+
+    suspend fun inbox(): List<Nudge> {
+        val a = account.first() ?: return emptyList()
+        val res = SocialApi.rpc("forja_inbox", auth(a))
+        return ForjaJson.decodeFromString(ListSerializer(Nudge.serializer()), res)
+    }
+
+    /** Sube tus estadísticas públicas y, si corresponde, una "chispa" para tus amigos. */
+    suspend fun pushStats() {
+        val a = account.first() ?: return
+        if (!SocialApi.enabled) return
+        val s = repo.currentStreaks()
+        val day = repo.dayFlow().first()
+        val trained = day?.trained == true
+        val perfect = trained && day?.ateWell == true
+        val stats = buildJsonObject {
+            put("streak", s.train); put("best", s.bestTrain); put("food", s.food)
+            put("active_total", repo.activeDaysCount()); put("perfect_total", repo.perfectDaysCount())
+            put("week", buildJsonArray { s.week.forEach { add(JsonPrimitive(it.trained)) } })
+            put("trained_today", trained); put("perfect_today", perfect)
+        }
+        val events = mutableListOf<Pair<String, String>>()
+        if (trained) {
+            val last = repo.lastSessionToday()
+            events += "train" to when {
+                last == null -> "marcó su entrenamiento de hoy."
+                last.type == SessionType.SPORT_TEAM.name || last.type == SessionType.SPORT_SOLO.name -> "jugó ${last.title.lowercase()} · ${last.minutes} min."
+                else -> "completó ${last.title} · ${last.minutes} min."
+            }
+        }
+        if (perfect) events += "perfect" to "cerró un día perfecto: entrenó y comió sano."
+        val level = FlameLevel.of(s.train)
+        val lastLevel = context.socialStore.data.first()[K.lastLevel]
+        if (level != FlameLevel.NONE && level != FlameLevel.SPARK && lastLevel != level.name) {
+            events += "level" to "llegó a ${level.label}: ${s.train} días seguidos."
+            context.socialStore.edit { it[K.lastLevel] = level.name }
+        }
+        if (events.isEmpty()) {
+            SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to stats))
+        } else events.forEach { (kind, text) ->
+            SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to stats, "p_event_kind" to JsonPrimitive(kind), "p_event_text" to JsonPrimitive(text)))
+        }
+    }
+
+    private var pushJob: Job? = null
+
+    /** Sincroniza unos segundos después del último cambio, para no enviar de más. */
+    fun pushSoon(scope: CoroutineScope) {
+        pushJob?.cancel()
+        pushJob = scope.launch { delay(2500); runCatching { pushStats() } }
+    }
+
+    companion object {
+        private const val CHANNEL = "forja_amigos"
+
+        fun notifyNudges(context: Context, nudges: List<Nudge>) {
+            if (nudges.isEmpty()) return
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) return
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
+            val pi = PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            nudges.forEach { n ->
+                val text = if (n.kind == "duelo") "${n.from} te retó a un duelo: ¿quién suma más días activos esta semana?"
+                else "${n.from} te manda ánimo: ¡vamos, que tu racha te espera!"
+                val notification = NotificationCompat.Builder(context, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_launcher_mono)
+                    .setContentTitle(if (n.kind == "duelo") "¡Duelo!" else "¡Ánimo!")
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setContentIntent(pi).setAutoCancel(true).build()
+                runCatching { NotificationManagerCompat.from(context).notify(100 + (n.id % 1000).toInt(), notification) }
+            }
+        }
+
+        fun schedule(context: Context) {
+            val req = PeriodicWorkRequestBuilder<SocialWorker>(30, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("forja_social", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+}
+
+/** Cada 30 minutos: sube tus rachas y revisa si un amigo te mandó ánimo o un duelo. */
+class SocialWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if (!SocialApi.enabled) return Result.success()
+        val social = (applicationContext as ForjaApp).social
+        runCatching { social.pushStats() }
+        runCatching { SocialRepository.notifyNudges(applicationContext, social.inbox()) }
+        return Result.success()
+    }
+}

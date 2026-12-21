@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Forja</string>
-    <string name="widget_streak_name">Forja · Racha</string>
-    <string name="widget_dual_name">Forja · Rachas y semana</string>
+    <string name="widget_streak_name">Forja · Llama</string>
+    <string name="widget_dual_name">Forja · Hoy</string>
     <string name="widget_streak_desc">Tu racha de entrenamiento</string>
-    <string name="widget_dual_desc">Racha de entreno, de comida sana y tu semana</string>
+    <string name="widget_dual_desc">Lo que toca hoy con botones Entrené y Comí sano</string>
+    <string name="widget_doble_name">Forja · Doble racha</string>
+    <string name="widget_doble_desc">Racha de entreno y de comida sana; se marcan tocando</string>
+    <string name="widget_semana_name">Forja · Semana</string>
+    <string name="widget_semana_desc">Tu racha y los 7 días de la semana</string>
+    <string name="widget_agua_name">Forja · Agua</string>
+    <string name="widget_agua_desc">Vasos de agua del día con botón +1</string>
+    <string name="widget_mini_name">Forja · Mini</string>
+    <string name="widget_mini_desc">Logo con tu racha y el progreso del día</string>
+    <string name="widget_animo_name">Forja · Ánimo</string>
+    <string name="widget_animo_desc">Elige tu ánimo del día sin abrir la app</string>
+    <string name="widget_coach_name">Forja · Coach</string>
+    <string name="widget_coach_desc">La frase de tu coach según tu ánimo</string>
+    <string name="widget_panel_name">Forja · Panel completo</string>
+    <string name="widget_panel_desc">Rachas, lo que toca hoy, agua y semana</string>
 </resources>

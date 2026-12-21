@@ -13,12 +13,17 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +66,7 @@ class MainActivity : ComponentActivity() {
 private fun ForjaRoot() {
     val repo = LocalRepo.current
     val onboarded: Boolean? by repo.settings.onboarded.collectAsState(initial = null)
-    LaunchedEffect(Unit) { repo.settleStreaks() }
+    LaunchedEffect(Unit) { repo.refreshAge(); repo.settleStreaks() }
 
     AnimatedContent(
         targetState = onboarded,
@@ -79,6 +84,12 @@ private fun ForjaRoot() {
 @Composable
 private fun AppNav() {
     val nav = rememberNavController()
+    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val info = com.forja.app.update.Updater.check()
+        if (info != null && info.tag != com.forja.app.ui.screens.UpdateSession.postponed) update = info
+    }
+    update?.let { com.forja.app.ui.screens.UpdateDialog(it) { update = null } }
     val enter = slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(320))
     val exit = slideOutHorizontally(tween(320)) { -it / 5 } + fadeOut(tween(200))
     val popEnter = slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))
@@ -89,13 +100,31 @@ private fun AppNav() {
         popEnterTransition = { popEnter }, popExitTransition = { popExit },
     ) {
         composable("tabs") { MainTabs(nav) }
-        composable("workout/{day}", arguments = listOf(navArgument("day") { type = NavType.IntType })) {
-            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, onExit = { nav.popBackStack() })
+        composable(
+            "workout/{day}?adapt={adapt}",
+            arguments = listOf(
+                navArgument("day") { type = NavType.IntType },
+                navArgument("adapt") { type = NavType.StringType; defaultValue = "NORMAL" },
+            ),
+        ) {
+            val adapt = runCatching { com.forja.app.domain.Adaptation.valueOf(it.arguments?.getString("adapt") ?: "NORMAL") }
+                .getOrDefault(com.forja.app.domain.Adaptation.NORMAL)
+            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExit = { nav.popBackStack() })
         }
         composable("exercise/{id}") {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
+        composable("exercises") {
+            Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding()) {
+                com.forja.app.ui.components.TopBar("Ejercicios", { nav.popBackStack() })
+                com.forja.app.ui.screens.ExercisesScreen(nav)
+            }
+        }
+        composable("friend/{id}") {
+            com.forja.app.ui.screens.FriendProfileScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+        }
+        composable("profile_social") { com.forja.app.ui.screens.SocialProfileEditScreen(onBack = { nav.popBackStack() }) }
         composable("widgets") { WidgetsScreen(onBack = { nav.popBackStack() }) }
         composable("profile") { ProfileScreen(onBack = { nav.popBackStack() }) }
     }

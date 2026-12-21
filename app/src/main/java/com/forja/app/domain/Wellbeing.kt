@@ -9,7 +9,7 @@ import com.forja.app.data.ExerciseLibrary
 enum class Readiness(val label: String, val advice: String) {
     GO("Listo para entrenar", "Haz tu rutina normal. ¡A forjar!"),
     EASY("Hoy, versión suave", "Haz una serie menos por ejercicio, usa las versiones más fáciles y no busques récords."),
-    REST("Hoy toca recuperar", "Descanso activo: camina 20 minutos suave y estira. Tu racha no se rompe en un día de descanso planificado."),
+    REST("Hoy toca recuperar", "Recupera hoy; el movimiento suave es opcional. No necesitas compensar el descanso."),
     STOP("Para y consulta", "Detén la actividad y consulta a un profesional de salud. Ante síntomas graves, busca atención urgente."),
 }
 
@@ -64,7 +64,7 @@ class LocalCoach : CoachEngine {
         val checkin = SafetyEngine.assessCheckin(context.checkin)
         if (checkin.level != SafetyLevel.NONE) return checkin.message
         val m = message.lowercase()
-        val topic = context.topic ?: fallbackTopic(m)
+        val topic = context.topic ?: contextualTopic(message, context.previousTopic) ?: fallbackTopic(m)
         val profileRisk = SafetyEngine.assessProfile(context.profile)
         val base = when (topic) {
             CoachTopic.SAFETY_URGENT -> return "Detén la actividad ahora. Si estás experimentando síntomas graves, busca atención médica urgente o contacta al servicio de emergencias de tu localidad."
@@ -78,12 +78,31 @@ class LocalCoach : CoachEngine {
                 else -> "La recuperación es individual. Registra sueño, energía y molestias en tu chequeo diario antes de decidir la intensidad."
             }
             CoachTopic.PROGRESS ->
-                "Tienes ${context.recentRoutineCount} sesiones de rutina registradas en los últimos 14 días. Aún faltan registros por ejercicio para calcular aumentos de carga. Mantén el plan hasta confirmar técnica, esfuerzo y recuperación."
+                "Últimos 14 días: ${context.recentSessionCount} sesiones, ${context.recentTrainingDays} días con registros, ${context.recentMinutes} minutos, ${context.recentRoutineCount} rutinas y ${context.recentSportCount} deportes. Aún faltan registros comparables por ejercicio para aumentar cargas."
+            CoachTopic.TODAY -> {
+                if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
+                if (context.todayTitle.isBlank()) "Revisa Inicio para ver los detalles del día."
+                else "Hoy: ${context.todayTitle}. ${context.todayDetail} Puedes revisar el detalle en Inicio."
+            }
+            CoachTopic.SPORT -> {
+                val sports = context.profile.sportPlans
+                if (sports.isEmpty()) "No tienes deportes configurados. Puedes agregarlos en Perfil."
+                else "Tienes ${sports.joinToString("; ") { "${it.sport.label}: ${it.days.size} días, ${it.minutes} min por sesión" }}. El plan cuenta estos días en lugar de gimnasio. En los últimos 14 días registraste ${context.recentSportCount} sesiones deportivas."
+            }
+            CoachTopic.ADAPTATION -> {
+                if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
+                val rec = MoodRules.recommend(context.checkin?.mood ?: 0, context.checkin)
+                val stored = context.checkin?.adaptation?.let { runCatching { Adaptation.valueOf(it) }.getOrNull() }
+                val selected = MoodRules.resolve(stored ?: rec, context.checkin)
+                "En Inicio puedes elegir «${selected.label}». ${selected.sub} El ánimo no basta para aumentar cargas. Si necesitas descansar, no tienes que compensar."
+            }
+            CoachTopic.SOCIAL -> "En Amigos puedes revisar perfiles y desafíos cuando el servicio esté conectado. Las comparaciones son opcionales; no necesitas entrenar más para superar a otra persona."
+            CoachTopic.WIDGETS -> "Forja ofrece widgets de rachas, ánimo, entrenamiento y otros datos del día. Puedes añadirlos desde la pantalla de inicio de Android y personalizarlos en la app."
             CoachTopic.ROUTINE -> {
                 if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
                 val plan = context.activePlan
                 if (plan != null && plan.days.isNotEmpty()) {
-                    "Tu plan activo es «${plan.name}», con ${plan.days.size} días por semana. Revísalo en Rutina. Esta versión no aplica cambios directamente mediante conversación."
+                    "Tu plan activo es «${plan.name}», con ${plan.days.map { it.weekday }.distinct().size} días activos (${plan.days.count { it.sport == null }} de rutina y ${plan.days.count { it.sport != null }} sesiones de deporte). Revísalo en Rutina. Esta versión no aplica cambios directamente mediante conversación."
                 } else "Puedes generar tu plan sin conexión en Rutina, con tu perfil y catálogo local."
             }
             CoachTopic.TECHNIQUE -> {
@@ -99,9 +118,9 @@ class LocalCoach : CoachEngine {
             CoachTopic.SCHEDULE -> {
                 if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
                 val plan = context.activePlan
-                val days = plan?.days?.map { java.time.DayOfWeek.of(it.weekday).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "CL")) }
+                val days = plan?.days?.filter { it.weekday in 1..7 }?.distinctBy { it.weekday }?.map { java.time.DayOfWeek.of(it.weekday).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "CL")) }
                 if (days.isNullOrEmpty()) "Primero revisa tus días disponibles en Perfil y genera una rutina."
-                else "Tu plan registra sesiones los ${days.joinToString(", ")}. Puedes reorganizar tu disponibilidad desde Perfil; no necesitas compensar días perdidos."
+                else "Tu plan registra sesiones los ${days.joinToString(", ")}. Puedes mover la sesión de hoy desde Inicio o reorganizar tu disponibilidad en Perfil; no necesitas compensar días perdidos."
             }
             CoachTopic.RESTART -> {
                 if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
@@ -125,14 +144,30 @@ class LocalCoach : CoachEngine {
         return prefix + base
     }
 
-    private fun fallbackTopic(m: String): CoachTopic {
+    companion object {
+    fun contextualTopic(message: String, previous: CoachTopic? = null): CoachTopic? {
+        val m = java.text.Normalizer.normalize(message.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").trim().trim('¿', '?', '.', '!')
+        return when {
+            m in setOf("y eso", "y como", "que mas", "y que mas", "cuentame mas", "explicame mas") -> previous
+            listOf("que toca hoy", "que me toca hoy", "rutina de hoy", "entrenamiento de hoy", "y hoy", "que hago hoy").any { it in m } -> CoachTopic.TODAY
+            listOf("widget", "pantalla de inicio").any { it in m } -> CoachTopic.WIDGETS
+            listOf("amigos", "duelo", "ranking", "clasificacion social").any { it in m } -> CoachTopic.SOCIAL
+            listOf("modo a tope", "express", "version suave", "adaptacion", "descanso activo", "animo de hoy", "adapto").any { it in m } -> CoachTopic.ADAPTATION
+            listOf("mis deportes", "mi deporte", "que deporte", "dias de deporte", "deporte registrado", "sesiones deportivas").any { it in m } -> CoachTopic.SPORT
+            listOf("cambiar dia", "cambiar lo de hoy", "mover rutina", "mover el entrenamiento").any { it in m } -> CoachTopic.SCHEDULE
+            else -> null
+        }
+    }
+
+    fun fallbackTopic(m: String): CoachTopic {
         fun has(vararg words: String) = words.any { it in m }
         return when {
             has("racha", "constancia", "asistencia") -> CoachTopic.STREAK
             has("volver a entren", "retomar", "tiempo sin entren") -> CoachTopic.RESTART
             has("qué día", "que dia", "horario", "agenda", "organizar") -> CoachTopic.SCHEDULE
             has("descanso", "cansad", "sueño", "dormí", "dormi", "agotad", "fatiga") -> CoachTopic.RECOVERY
-            has("progres", "evoluc", "mejorando", "récord", "record") -> CoachTopic.PROGRESS
+            has("progres", "evoluc", "mejorando", "récord", "record", "cuántas sesiones", "cuantas sesiones", "cuántos minutos") -> CoachTopic.PROGRESS
             has("técnica", "tecnica", "cómo hago", "como hago", "cómo se hace", "como se hace") -> CoachTopic.TECHNIQUE
             has("aliment", "comida", "comer", "nutri", "hambre", "proteína", "proteina", "dieta", "peso", "calor") -> CoachTopic.NUTRITION
             has("motiv", "flojera", "ganas", "ánimo", "animo") -> CoachTopic.MOTIVATION
@@ -140,5 +175,6 @@ class LocalCoach : CoachEngine {
             m.trim() in setOf("hola", "buenas", "buenos días", "buenos dias", "buenas tardes") -> CoachTopic.GREETING
             else -> CoachTopic.OUT_OF_SCOPE
         }
+    }
     }
 }

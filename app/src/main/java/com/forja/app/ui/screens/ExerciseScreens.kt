@@ -75,7 +75,6 @@ fun ExercisesScreen(nav: NavController) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Text("Ejercicios", style = MaterialTheme.typography.headlineLarge) }
         item {
             Text("Cada uno explicado paso a paso, para que puedas hacerlo aunque nunca hayas entrenado.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         }

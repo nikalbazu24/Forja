@@ -30,7 +30,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +53,7 @@ private data class TabItem(val label: String, val icon: ImageVector)
 private val tabs = listOf(
     TabItem("Inicio", Icons.Rounded.LocalFireDepartment),
     TabItem("Rutina", Icons.Rounded.FitnessCenter),
-    TabItem("Ejercicios", Icons.Rounded.MenuBook),
+    TabItem("Amigos", Icons.Rounded.Groups),
     TabItem("Coach", Icons.Rounded.ChatBubble),
     TabItem("Más", Icons.Rounded.GridView),
 )
@@ -75,7 +75,7 @@ fun MainTabs(nav: NavController) {
                 when (t) {
                     0 -> HomeScreen(nav, goToTab = { tab = it })
                     1 -> RoutineScreen(nav)
-                    2 -> ExercisesScreen(nav)
+                    2 -> FriendsScreen(nav)
                     3 -> CoachScreen()
                     else -> MoreScreen(nav)
                 }

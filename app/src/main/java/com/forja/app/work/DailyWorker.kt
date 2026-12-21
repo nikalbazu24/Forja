@@ -36,7 +36,7 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val today = repo.today()
         val day = repo.dayFlow(today).first()
         val streak = repo.currentStreaks()
-        val needsTrain = !StreakRules.isRestDay(today, profile.trainingDays) && day?.trained != true
+        val needsTrain = !StreakRules.isRestDay(today, profile.activeDays, day) && day?.trained != true
         val needsFood = day?.ateWell != true
         val text = when {
             needsTrain && streak.train > 0 -> "Tu racha de ${streak.train} días te espera. Aún estás a tiempo de entrenar hoy."

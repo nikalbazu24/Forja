@@ -92,7 +92,7 @@ fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier) 
 fun Wordmark(fontSize: Int = 30, modifier: Modifier = Modifier) {
     Text(
         "FORJA", modifier = modifier,
-        style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = fontSize.sp, letterSpacing = (fontSize / 10f).sp, brush = Fx.brandH),
+        style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = fontSize.sp, letterSpacing = (fontSize / 8f).sp, brush = Fx.brandH),
     )
 }
 
@@ -294,3 +294,22 @@ fun InfoBox(text: String, color: Color = Fx.Blue, title: String? = null, modifie
     }
 }
 
+
+/** Consejo del coach con acción opcional (por ejemplo, sumar un día al plan). */
+@Composable
+fun AdviceCard(advice: com.forja.app.domain.Advice, onAddDay: ((Int) -> Unit)? = null) {
+    val color = if (advice.important) Fx.Danger else if (advice.addDay != null) Fx.Ember else Fx.Gold
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(advice.title, style = MaterialTheme.typography.titleSmall, color = color)
+        Text(advice.text, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+        val day = advice.addDay
+        if (day != null && onAddDay != null) {
+            val name = java.time.DayOfWeek.of(day).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "CL"))
+            PrimaryButton("Sí, sumar el $name", Modifier.fillMaxWidth().padding(top = 4.dp)) { onAddDay(day) }
+        }
+    }
+}

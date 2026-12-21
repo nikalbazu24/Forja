@@ -102,7 +102,7 @@ fun CoachScreen() {
                         Spacer(Modifier.size(12.dp))
                         Column {
                             Text("Tu coach", style = MaterialTheme.typography.headlineLarge)
-                            Text("Entrenamiento, comida, descanso y rachas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                            Text("Entrenamiento, deportes, ánimo y progreso.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                         }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,6 +119,8 @@ fun CoachScreen() {
                         else "El coach funciona sin modelos ni internet. Instala pesos oficiales para mejorar la comprensión de tus mensajes.",
                         title = mode
                     )
+                    Text("Puedes preguntar: ¿Qué toca hoy?, ¿cuántas sesiones llevo?, ¿qué deportes tengo?, ¿cómo adapto mi rutina?", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    TextButton(enabled = !typing, onClick = { messages.clear(); input = ""; repo.resetCoachContext() }) { Text("Nueva conversación") }
                     if (modelState.nativeAvailable) {
                         if (modelState.busy && modelState.percent != null) {
                             LinearProgressIndicator(progress = (modelState.percent ?: 0) / 100f, modifier = Modifier.fillMaxWidth())

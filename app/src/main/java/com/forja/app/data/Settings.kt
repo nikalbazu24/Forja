@@ -33,6 +33,7 @@ class Settings(private val context: Context) {
         val bestTrain = intPreferencesKey("best_train")
         val bestFood = intPreferencesKey("best_food")
         val reminders = booleanPreferencesKey("reminders")
+        val tourDone = booleanPreferencesKey("tour_done")
     }
 
     private val ds get() = context.dataStore
@@ -51,6 +52,8 @@ class Settings(private val context: Context) {
     val bestTrain: Flow<Int> = ds.data.map { it[K.bestTrain] ?: 0 }
     val bestFood: Flow<Int> = ds.data.map { it[K.bestFood] ?: 0 }
     val reminders: Flow<Boolean> = ds.data.map { it[K.reminders] ?: true }
+    val tourDone: Flow<Boolean> = ds.data.map { it[K.tourDone] ?: false }
+    suspend fun setTourDone() = ds.edit { it[K.tourDone] = true }
 
     suspend fun saveProfile(p: Profile) = ds.edit {
         it[K.profile] = ForjaJson.encodeToString(p)

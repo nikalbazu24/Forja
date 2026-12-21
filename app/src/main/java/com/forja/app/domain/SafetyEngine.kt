@@ -52,9 +52,9 @@ object SafetyEngine {
 
     /** MVP: personalized plans are limited to adults without declared restrictions. */
     fun assessProfile(profile: Profile): SafetyDecision = when {
-        profile.name.isBlank() || profile.age !in 1..120 ->
+        profile.name.isBlank() || (profile.birthDate != null && runCatching { java.time.LocalDate.parse(profile.birthDate) }.isFailure) || profile.currentAge() !in 1..120 ->
             SafetyDecision(SafetyLevel.REVIEW, "Completa y revisa los datos de tu perfil antes de generar una rutina.")
-        profile.age < 18 ->
+        profile.currentAge() < 18 ->
             SafetyDecision(SafetyLevel.REVIEW, "Esta versión no genera planes personalizados para menores. Puedes registrar actividad y solicitar orientación a un adulto y profesional de educación física.")
         !profile.healthScreeningConfirmed || profile.medicationStatus == MedicationStatus.UNKNOWN ->
             SafetyDecision(SafetyLevel.REVIEW, "Completa el chequeo de salud en tu perfil antes de crear o iniciar una rutina personalizada.")

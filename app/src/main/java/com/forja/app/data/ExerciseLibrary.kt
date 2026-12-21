@@ -663,7 +663,7 @@ object ExerciseLibrary {
             easier = "Menos giro.",
             harder = "Más tiempo.",
         ),
-    )
+    ) + ExtraExercises.list
 
     private val byId = all.associateBy { it.id }
     fun get(id: String): Exercise? = byId[id]

@@ -47,11 +47,12 @@ enum class MedicationStatus { UNKNOWN, NONE, RELEVANT_OR_UNSURE }
 data class Profile(
     val name: String = "",
     val age: Int = 30,
+    val birthDate: String? = null,   // AAAA-MM-DD; si existe, la edad se calcula desde aquí
     val weightKg: Float? = null,
     val heightCm: Int? = null,
     val level: Level = Level.BEGINNER,
-    val goal: Goal = Goal.HEALTH,
-    val goals: List<Goal> = emptyList(),
+    val goal: Goal = Goal.HEALTH,          // objetivo principal (el primero elegido)
+    val goals: List<Goal> = emptyList(),   // todos los objetivos elegidos, en orden
     val daysPerWeek: Int = 3,
     val minutesPerSession: Int = 40,
     val trainingDays: List<Int> = listOf(1, 3, 5), // 1 = lunes … 7 = domingo
@@ -59,21 +60,35 @@ data class Profile(
     val conditions: Set<Condition> = emptySet(),
     val medicalRestriction: Boolean = false,
     val sleepHours: Float = 7f,
-    val sports: List<String> = emptyList(),
+    val sports: List<String> = emptyList(),          // (antiguo, sin uso)
+    val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
     val healthScreeningConfirmed: Boolean = false,
     val medicationStatus: MedicationStatus = MedicationStatus.UNKNOWN,
     val otherHealthConcern: Boolean = false,
 ) {
+    val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
+    /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */
+    val gymDays: List<Int> get() = (trainingDays - sportDays.toSet()).distinct().sorted()
+    /** Días activos (gimnasio + deporte): los demás son descanso y no rompen la racha. */
+    val activeDays: List<Int> get() = (trainingDays + sportDays).distinct().sorted()
+    fun sportOn(weekday: Int): SportPlan? = sportPlans.firstOrNull { weekday in it.days }
+
     val gentleOnly: Boolean
         get() = medicalRestriction || Condition.HEART in conditions || Condition.PREGNANCY in conditions
     val noImpact: Boolean
-        get() = gentleOnly || age >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
+        get() = gentleOnly || currentAge() >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
             (weightKg != null && heightCm != null && bmi() >= 32f)
+
+    /** Edad real calculada desde la fecha de nacimiento (o la guardada si no hay fecha). */
+    fun currentAge(today: java.time.LocalDate = java.time.LocalDate.now()): Int =
+        birthDate?.let { runCatching { java.time.Period.between(java.time.LocalDate.parse(it), today).years }.getOrNull() } ?: age
+
+    fun withBirthDate(date: java.time.LocalDate): Profile = copy(healthScreeningConfirmed = false, birthDate = date.toString(), age = java.time.Period.between(date, java.time.LocalDate.now()).years)
 
     val allGoals: List<Goal>
         get() = (listOf(goal) + goals).distinct()
 
-    /** Marca o desmarca un objetivo; el primero queda como principal. */
+    /** Marca o desmarca un objetivo; el primero de la lista queda como principal. */
     fun toggleGoal(g: Goal): Profile {
         val list = if (goals.isEmpty()) mutableListOf() else allGoals.toMutableList()
         if (g in list) { if (list.size > 1) list.remove(g) } else list.add(g)
@@ -87,6 +102,25 @@ data class Profile(
         return w / (h * h)
     }
 }
+
+@Serializable
+enum class Sport(val label: String, val team: Boolean, val legHeavy: Boolean, val upperHeavy: Boolean) {
+    BASKETBALL("Básquetbol", true, true, false),
+    FOOTBALL("Fútbol", true, true, false),
+    VOLLEYBALL("Vóleibol", true, true, true),
+    RUNNING("Running", false, true, false),
+    SWIMMING("Natación", false, false, true),
+    CYCLING("Ciclismo", false, true, false),
+    TENNIS("Tenis / pádel", false, true, true),
+    MARTIAL("Artes marciales", false, true, true),
+    DANCE("Baile", false, true, false),
+    YOGA("Yoga / pilates", false, false, false),
+    CLIMBING("Escalada", false, false, true),
+    HIKING("Trekking", false, true, false),
+}
+
+@Serializable
+data class SportPlan(val sport: Sport, val days: List<Int>, val minutes: Int = 60)
 
 @Serializable
 enum class SessionType(val label: String) {
@@ -114,6 +148,7 @@ data class PlannedExercise(
     val seconds: Int = 0,     // si es por tiempo
     val restSeconds: Int = 60,
     val note: String = "",
+    val reason: String = "",   // por qué está este ejercicio en tu rutina
 )
 
 @Serializable
@@ -125,6 +160,8 @@ data class RoutineDay(
     val main: List<PlannedExercise>,
     val cooldown: List<PlannedExercise>,
     val estimatedMinutes: Int,
+    val why: String = "",
+    val sport: Sport? = null,
 )
 
 @Serializable
@@ -134,11 +171,38 @@ data class RoutinePlan(
     val days: List<RoutineDay>,
     val notes: List<String>,
     val week: Int = 1,
+    val summary: String = "",
 )
 
 @Serializable
 data class WidgetStyle(
-    val accent: Long = 0xFFFF6A2B,
-    val light: Boolean = false,
+    val accent: Long = 0xFFFF6A2B,   // (antiguo)
+    val light: Boolean = false,      // (antiguo)
     val showFood: Boolean = true,
+    val theme: Int = 0,              // 0 Brasa · 1 Océano · 2 Lima · 3 Violeta · 4 Mono
+    val background: Int = 0,         // 0 Oscuro · 1 Claro · 2 Vidrio · 3 Degradado
 )
+
+/** Temas de color para los widgets (también se usan en la vista previa de la app). */
+data class WidgetTheme(val name: String, val accent: Long, val gradient: List<Long>)
+
+val WidgetThemes = listOf(
+    WidgetTheme("Brasa", 0xFFFF6A2B, listOf(0xFFFFB23F, 0xFFFF5A3C, 0xFFE0307A)),
+    WidgetTheme("Océano", 0xFF5DA9FF, listOf(0xFF5DE0FF, 0xFF5DA9FF, 0xFF7B5CFF)),
+    WidgetTheme("Lima", 0xFF9BE15D, listOf(0xFFD8F25D, 0xFF9BE15D, 0xFF2EC4B6)),
+    WidgetTheme("Violeta", 0xFFB78CFF, listOf(0xFFFF8AD8, 0xFFB78CFF, 0xFF6A5CFF)),
+    WidgetTheme("Mono", 0xFFF4F1EC, listOf(0xFFFFFFFF, 0xFFA7A39C)),
+)
+val WidgetBackgrounds = listOf("Oscuro", "Claro", "Vidrio", "Degradado")
+
+/** Nivel de la llama según la racha. */
+enum class FlameLevel(val label: String, val colors: List<Long>) {
+    NONE("Sin racha", listOf(0xFF5A5650, 0xFF3A3E46)),
+    SPARK("Chispa", listOf(0xFFFFB23F, 0xFFFF6A2B)),
+    FIRE("Fuego", listOf(0xFFFFE38A, 0xFFFF5A3C)),
+    LEGEND("Fuego legendario", listOf(0xFFFFB23F, 0xFFE0307A));
+
+    companion object {
+        fun of(streak: Int) = when { streak <= 0 -> NONE; streak < 7 -> SPARK; streak < 30 -> FIRE; else -> LEGEND }
+    }
+}

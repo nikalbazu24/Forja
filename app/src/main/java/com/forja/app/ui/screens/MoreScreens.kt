@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +47,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,8 +82,6 @@ import com.forja.app.ui.components.TopBar
 import com.forja.app.ui.components.Wordmark
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
-import com.forja.app.widget.DualWidgetReceiver
-import com.forja.app.widget.StreakWidgetReceiver
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -119,6 +119,13 @@ fun MoreScreen(nav: NavController) {
                 Switch(reminders, { scope.launch { repo.settings.setReminders(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
             }
         }
+        var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
+        var checking by remember { mutableStateOf(false) }
+        var upToDate by remember { mutableStateOf(false) }
+        MenuRow(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión actual ${BuildConfig.VERSION_NAME}") {
+            if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
+        }
+        update?.let { UpdateDialog(it) { update = null } }
         MenuRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con la información de tu teléfono") {
             val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
             val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
@@ -260,8 +267,7 @@ private fun SessionRow(s: SessionEntry, onDelete: () -> Unit) {
 
 // ─────────────────────────── Widgets ───────────────────────────
 
-private val accents = listOf(0xFFFF6A2B, 0xFFE0307A, 0xFFFFB23F, 0xFF9BE15D, 0xFF5DA9FF, 0xFFB78CFF)
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WidgetsScreen(onBack: () -> Unit) {
     val repo = LocalRepo.current
@@ -269,6 +275,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val style by repo.settings.widgetStyle.collectAsState(initial = WidgetStyle())
     val streak by repo.streaks.collectAsState(initial = StreakState())
+    val theme = com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)]
     fun save(w: WidgetStyle) = scope.launch {
         repo.settings.setWidgetStyle(w)
         com.forja.app.widget.WidgetUpdater.updateAll(context)
@@ -279,10 +286,9 @@ fun WidgetsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Vista previa
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2B1D6B), Color(0xFF1B1442))))
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(theme.gradient.first()).copy(alpha = 0.45f), Color(0xFF1B1442))))
                     .padding(18.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -292,73 +298,88 @@ fun WidgetsScreen(onBack: () -> Unit) {
             }
             SectionTitle("Color")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                accents.forEach { c ->
-                    val ring by animateColorAsState(if (style.accent == c) Fx.Text else Color.Transparent, tween(200), label = "ring")
+                com.forja.app.data.WidgetThemes.forEachIndexed { i, t ->
+                    val ring by animateColorAsState(if (style.theme == i) Fx.Text else Color.Transparent, tween(200), label = "ring")
                     Box(
-                        Modifier.size(44.dp).pressable({ save(style.copy(accent = c)) }).clip(CircleShape)
-                            .border(3.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(Color(c)),
+                        Modifier.size(46.dp).pressable({ save(style.copy(theme = i)) }).clip(CircleShape)
+                            .border(3.dp, ring, CircleShape).padding(5.dp).clip(CircleShape)
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(t.gradient.map { Color(it) }.let { if (it.size == 1) it + it else it })),
                     )
                 }
             }
+            Text(theme.name, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             SectionTitle("Fondo")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Oscuro", !style.light, Modifier.weight(1f)) { save(style.copy(light = false)) }
-                Pill("Claro", style.light, Modifier.weight(1f)) { save(style.copy(light = true)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.forja.app.data.WidgetBackgrounds.forEachIndexed { i, name -> Pill(name, style.background == i) { save(style.copy(background = i)) } }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Mostrar racha de comida", style = MaterialTheme.typography.titleSmall)
-                    Text("En el widget grande puedes tocarla para marcar \"Comí bien\" sin abrir la app.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    Text("La llama evoluciona", style = MaterialTheme.typography.titleSmall)
+                    Text("Chispa (1–6 días), Fuego (7–29) y Fuego legendario (30+). Con \"Día perfecto\" el widget lo celebra.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
-                Switch(style.showFood, { save(style.copy(showFood = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
             }
+            SectionTitle("Agrégalos a tu pantalla")
             val manager = remember { AppWidgetManager.getInstance(context) }
-            if (manager.isRequestPinAppWidgetSupported) {
-                PrimaryButton("Agregar widget de racha", Modifier.fillMaxWidth()) {
-                    manager.requestPinAppWidget(ComponentName(context, StreakWidgetReceiver::class.java), null, null)
-                }
-                SecondaryButton("Agregar widget de rachas y semana", Modifier.fillMaxWidth()) {
-                    manager.requestPinAppWidget(ComponentName(context, DualWidgetReceiver::class.java), null, null)
+            com.forja.app.widget.WidgetCatalog.forEach { w ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(w.name, style = MaterialTheme.typography.titleSmall)
+                        Text("Tamaño ${w.size}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    }
+                    if (manager.isRequestPinAppWidgetSupported) {
+                        TextButton({ manager.requestPinAppWidget(ComponentName(context, w.receiver), null, null) }) { Text("Agregar", color = Fx.Ember) }
+                    }
                 }
             }
-            InfoBox("También puedes mantener presionado un espacio vacío de tu pantalla de inicio → Widgets → Forja.", title = "Agregar a mano")
+            InfoBox("También puedes mantener presionado un espacio vacío de tu pantalla de inicio → Widgets → Forja. Android no anima los widgets: la llama se ve quieta, pero cambia de color y nivel.", title = "Bueno saber")
         }
     }
 }
 
 @Composable
+private fun widgetColors(style: WidgetStyle): Triple<Color, Color, Color> {
+    val light = style.background == 1
+    return Triple(
+        when (style.background) { 1 -> Color(0xFFF4F1EC); 2 -> Color(0x99121317); else -> Color(0xFF121317) },
+        if (light) Color(0xFF0E0F12) else Fx.Text,
+        if (light) Color(0xFF5A5650) else Fx.Sub,
+    )
+}
+
+@Composable
 private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, modifier: Modifier) {
-    val bg = if (style.light) Color(0xFFF4F1EC) else Color(0xFF121317)
-    val fg = if (style.light) Color(0xFF0E0F12) else Fx.Text
+    val (bg, fg, sub) = widgetColors(style)
     Column(
         modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Flame(30.dp)
+        Flame(30.dp, lit = s.train > 0)
         Text("${s.train}", style = MaterialTheme.typography.headlineLarge, color = fg)
-        Text("días de racha", style = MaterialTheme.typography.labelSmall, color = if (style.light) Color(0xFF5A5650) else Fx.Sub)
+        Text(com.forja.app.data.FlameLevel.of(s.train).label, style = MaterialTheme.typography.labelSmall, color = sub)
     }
 }
 
 @Composable
 private fun WidgetPreviewDual(style: WidgetStyle, s: StreakState, modifier: Modifier) {
-    val bg = if (style.light) Color(0xFFF4F1EC) else Color(0xFF121317)
-    val fg = if (style.light) Color(0xFF0E0F12) else Fx.Text
-    val sub = if (style.light) Color(0xFF5A5650) else Fx.Sub
-    val off = if (style.light) Color(0xFFD9D4CC) else Fx.Surface2
+    val (bg, fg, sub) = widgetColors(style)
+    val accent = Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, 4)].accent)
+    val off = if (style.background == 1) Color(0xFFD9D4CC) else Fx.Surface2
     Column(modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text("Entreno", style = MaterialTheme.typography.labelSmall, color = sub)
                 Text("${s.train}", style = MaterialTheme.typography.headlineMedium, color = fg)
             }
-            if (style.showFood) Column(horizontalAlignment = Alignment.End) {
-                Text("Comida", style = MaterialTheme.typography.labelSmall, color = sub)
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Sin chatarra", style = MaterialTheme.typography.labelSmall, color = sub)
                 Text("${s.food}", style = MaterialTheme.typography.headlineMedium, color = fg)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            s.week.forEach { d -> Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(if (d.trained || d.shield) Color(style.accent) else off)) }
+            s.week.forEach { d -> Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(if (d.trained || d.shield) accent else off)) }
         }
     }
 }

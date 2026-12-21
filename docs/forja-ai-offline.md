@@ -98,3 +98,16 @@ ni rendimiento de un modelo de lenguaje y no publican APK.
 - CI separa tests Kotlin/Lite, compilación ARM64 y prueba de inferencia real
   en Linux con el **mismo núcleo C++** y el peso ligero verificado. El APK
   experimental se conserva como artifact temporal, nunca como release.
+
+
+## Evolución: integración con main (21 diciembre 2026)
+
+- Se conservan las funcionalidades de planificación deportiva, nuevas fichas de ejercicios, perfil con cumpleaños, cambio de día, ánimo y adaptaciones, widgets y Amigos/Supabase de la rama principal.
+- El contexto del coach se construye localmente con el plan, el día real (incluidas sesiones movidas), el chequeo y los totales de los últimos 14 días. Las nuevas consultas explícitas se resuelven localmente y el motor nativo sigue clasificando las demás. No se envían datos del coach a Supabase ni a proveedores de IA.
+- La conversación conserva únicamente la categoría anterior en RAM para preguntas cortas de seguimiento. Nueva conversación la borra; no hay memoria persistente ni entrenamiento autónomo.
+- Validador deportivo: verifica que cada sesión de deporte coincida exactamente con el perfil y que no se añadan días de gimnasio ficticios. Valida también las rutinas adaptadas antes del entrenamiento.
+- El modo a tope no aumenta la carga por ánimo. Express reduce el volumen sin recortar descansos; se retira la etiqueta de superserie automática del generador porque la pantalla guiada todavía realiza las series secuencialmente.
+- Perfiles previos pueden requerir confirmar el nuevo chequeo de salud. El registro histórico permanece disponible.
+- Los widgets usan contexto y reglas locales, sin inferencia en segundo plano ni detalles de alertas médicas en el launcher. El actualizador de releases se desactiva en esta rama de pruebas para evitar reemplazarla por el APK oficial.
+- La interfaz social y su configuración provienen de main; no se ha auditado ni modificado su servidor.
+- Sigue pendiente el registro real de series/repeticiones/carga por ejercicio y la validación del APK en un dispositivo físico.

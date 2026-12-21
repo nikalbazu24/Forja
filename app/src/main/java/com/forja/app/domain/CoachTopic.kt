@@ -4,7 +4,7 @@ package com.forja.app.domain
 enum class CoachTopic {
     ROUTINE, PROGRESS, RECOVERY, NUTRITION, MOTIVATION, STREAK,
     TECHNIQUE, SCHEDULE, RESTART, GREETING, SAFETY_REVIEW, SAFETY_URGENT,
-    RESTRICTIVE, OUT_OF_SCOPE;
+    RESTRICTIVE, OUT_OF_SCOPE, TODAY, SPORT, ADAPTATION, SOCIAL, WIDGETS;
 
     companion object {
         fun parse(raw: String?): CoachTopic? = entries.firstOrNull { it.name == raw?.trim() }
