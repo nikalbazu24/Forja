@@ -6,11 +6,22 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("true").get().toBoolean()
+val aiAbis = providers.gradleProperty("forjaAiAbis").orElse("arm64-v8a").get().split(',').map { it.trim() }.filter { it.isNotBlank() }
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.forja.app"
     compileSdk = 35
+    if (nativeAi) {
+        ndkVersion = "29.0.14206865"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.31.6"
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.forja.app"
@@ -18,6 +29,11 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        buildConfigField("boolean", "FORJA_NATIVE_AI", nativeAi.toString())
+        if (nativeAi) {
+            ndk { abiFilters += aiAbis }
+            externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
+        }
         buildConfigField("String", "REPO", "\"nikalbazu24/Forja\"")
     }
 

@@ -16,10 +16,14 @@ Cada cambio en `main` se compila solo y se publica en **Releases** como APK.
 - `domain/RoutineEngine.kt` → interfaz `RoutineEngine` (hoy `LocalRoutineEngine`, con reglas).
 - `domain/Wellbeing.kt` → interfaz `CoachEngine` (hoy `LocalCoach`).
 - Se inyectan en `data/Repository.kt` (`ForjaRepository(routineEngine = …, coach = …)`).
-- En la rama experimental `feature/forja-ai-offline`, el coach usa datos y reglas locales sin conexión. No necesita claves API.
+- En la rama experimental `feature/forja-ai-offline`, Forja AI integra un clasificador de intención nativo mediante llama.cpp. Los pesos oficiales se descargan o importan opcionalmente y se verifican mediante SHA-256. Forja Lite mantiene las reglas locales. No necesita claves API.
 - `domain/CoachContract.kt` define el contrato JSON v1 y la validación previa al almacenamiento de propuestas.
 - `domain/SafetyEngine.kt` aplica un filtro conservador de salud y síntomas; no reemplaza evaluación profesional.
 - `domain/ProgressionEngine.kt` evalúa registros comparables por ejercicio, aún no recogidos por la interfaz de sesiones.
 - `assets/ai/coach_system_v1.txt` prepara la integración futura con un modelo local.
 
 Consulta [la documentación del coach offline](docs/forja-ai-offline.md).
+
+## Forja AI experimental
+
+Android ARM64: `./gradlew -PforjaNativeAi=true assembleDebug`. Variante Lite, sin NDK: `./gradlew -PforjaNativeAi=false assembleDebug`. El flujo de pruebas no publica releases.

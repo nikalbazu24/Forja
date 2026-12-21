@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.forja.app.domain.CoachEngine
 import com.forja.app.domain.CoachContext
+import com.forja.app.data.ai.LocalModelManager
 import com.forja.app.domain.SafetyEngine
 import com.forja.app.domain.SafetyLevel
 import com.forja.app.domain.RoutineValidator
@@ -32,6 +33,7 @@ class ForjaRepository(
     val coach: CoachEngine = LocalCoach(),
 ) {
     private val dao get() = db.dao()
+    val localModels by lazy { LocalModelManager(context.applicationContext) }
 
     fun today(): LocalDate = LocalDate.now()
 
@@ -111,7 +113,13 @@ class ForjaRepository(
             checkin = dao.day(today().toEpochDay()),
             recentRoutineCount = dao.sessionsSince(today().minusDays(14).toEpochDay()).count { it.type == "ROUTINE" },
         )
-        return coach.replyWithContext(message, personality, context)
+        // Deterministic safety checks take precedence over native inference.
+        if (SafetyEngine.assessMessage(message).level != SafetyLevel.NONE ||
+            SafetyEngine.assessCheckin(context.checkin).level != SafetyLevel.NONE) {
+            return coach.replyWithContext(message, personality, context)
+        }
+        val topic = localModels.topic(message)
+        return coach.replyWithContext(message, personality, context.copy(topic = topic))
     }
 
     suspend fun trainingBlockReason(plan: RoutinePlan): String? {

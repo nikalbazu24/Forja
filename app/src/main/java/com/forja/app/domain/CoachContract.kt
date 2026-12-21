@@ -13,7 +13,8 @@ data class CoachContext(
     val streak: Int,
     val activePlan: RoutinePlan? = null,
     val checkin: DayEntry? = null,
-    val recentRoutineCount: Int = 0
+    val recentRoutineCount: Int = 0,
+    val topic: CoachTopic? = null
 )
 
 @Serializable

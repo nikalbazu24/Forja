@@ -1,9 +1,6 @@
 # Forja AI — núcleo offline experimental (fase 1)
 
-Esta rama no depende de OpenAI, Claude, Gemini ni servicios externos para el
-coach. Tampoco incluye todavía un LLM ni pesos: el coach actual es una
-implementación determinista que usa el perfil, chequeo diario, rutina activa
-y recuento de sesiones de Room/DataStore. La personalidad afecta el estilo.
+Esta rama no depende de OpenAI, Claude, Gemini ni servicios externos para el coach. Incluye el runtime de inferencia local llama.cpp y permite instalar opcionalmente pesos Qwen verificados. El LLM clasifica intenciones en una lista cerrada; el contenido de respuesta sigue siendo determinista, utiliza datos locales y no permite prescripciones libres. La personalidad afecta el estilo. No se distribuyen pesos dentro del APK.
 
 ## Integración real existente
 
@@ -59,8 +56,7 @@ datos, derivar la técnica del catálogo, aplicar filtros y requerir confirmaci�
 1. Agregar captura real de repeticiones, carga, RIR, técnica y recuperación
    por serie; asociar cada exposición a sesión y versión de prescripción.
 2. Mostrar propuestas de cambios con motivo y aceptación explícita.
-3. Integrar y medir inferencia local (por ejemplo, llama.cpp/Android NDK),
-   selección de modelos cuantizados y comprobación de licencia de distribución.
+3. Medir latencia, RAM, batería y comprensión en Android real. Ampliar el corpus de evaluación y desarrollar generación de respuestas estructuradas bajo supervisión, sin mostrar texto de salud no validado.
 4. Incorporar memoria conversacional local optativa, borrado, exportación y
    límites; excluir datos sanitarios de diagnósticos técnicos y copias externas.
 5. Revisar pautas, accesibilidad y seguridad con profesionales; realizar
@@ -70,3 +66,35 @@ datos, derivar la técnica del catálogo, aplicar filtros y requerir confirmaci�
 
 Los tests de esta rama comprueban la lógica local; no acreditan eficacia médica
 ni rendimiento de un modelo de lenguaje y no publican APK.
+
+## Fase 2: inferencia real, limitada y verificable
+
+- Motor nativo llama.cpp v1.2.0, commit 7b923e60af99239b876f33c192b736623ab573cf.
+  Código upstream MIT: https://github.com/ggml-org/llama.cpp/blob/v1.2.0/LICENSE .
+  Compilación CPU, contexto capped, timeout y gramática cerrada; JNI directo, sin HTTP.
+- Pesos de Qwen publicados con Apache-2.0, español/multilingüe:
+  [ligero 0.5B Q4_K_M (491 MB)](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF)
+  y [estándar 1.5B Q4_K_M (1.12 GB)](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF).
+  Las huellas SHA-256 publicadas en las fichas oficiales están fijadas en ForjaModel.
+  Se descarga únicamente el archivo solicitado, o se importa por SAF desde el teléfono.
+- El usuario puede alternar Lite / AI, seleccionar peso, eliminarlo o cancelar una
+  instalación. Los pesos están en noBackupFilesDir. Se verifican al importar y
+  antes del primer uso por proceso. Los archivos arbitrarios no se entregan al
+  parser GGUF. No se suben conversaciones ni datos de perfil para inferencia.
+- Routing: mensaje -> filtro de seguridad -> modelo local opcional ->
+  CoachTopic exacto -> respuesta curada de LocalCoach. La gramática del modelo
+  admite 14 etiquetas y no puede emitir texto arbitrario, recetas, diagnósticos,
+  datos inventados ni operaciones de escritura. Un fallo vuelve a Forja Lite.
+- Esta fase **no es todavía un LLM conversacional de texto libre**: la IA
+  aporta interpretación semántica; la app produce las respuestas con su
+  contexto real. El historial conversacional no se persiste.
+- El APK nativo experimental por defecto admite arm64-v8a. Se puede elegir
+  `-PforjaAiAbis=arm64-v8a,x86_64` o compilar Lite sin NDK con
+  `-PforjaNativeAi=false`. No se garantiza rendimiento en todo dispositivo.
+- Verificar: instalar el APK experimental, ir a Coach, descargar o importar
+  un archivo oficial, activar modo avión y enviar consultas. Confirmar estado
+  de inferencia local, respuesta contextual, retorno a Lite y eliminación
+  de pesos. Probar seguridad, cancelación y casos de memoria insuficiente.
+- CI separa tests Kotlin/Lite, compilación ARM64 y prueba de inferencia real
+  en Linux con el **mismo núcleo C++** y el peso ligero verificado. El APK
+  experimental se conserva como artifact temporal, nunca como release.
