@@ -9,7 +9,7 @@ enum class Readiness(val label: String, val advice: String) {
     GO("Listo para entrenar", "Haz tu rutina normal. ¡A forjar!"),
     EASY("Hoy, versión suave", "Haz una serie menos por ejercicio, usa las versiones más fáciles y no busques récords."),
     REST("Hoy toca recuperar", "Descanso activo: camina 20 minutos suave y estira. Tu racha no se rompe en un día de descanso planificado."),
-    STOP("Para y consulta", "Con dolor agudo no entrenes esa zona. Si el dolor es fuerte, aparece con hinchazón o dura más de 48 horas, consulta a un profesional de salud."),
+    STOP("Para y consulta", "Detén la actividad y consulta a un profesional de salud. Ante síntomas graves, busca atención urgente."),
 }
 
 object WellbeingRules {
@@ -35,72 +35,68 @@ object WellbeingRules {
     }
 }
 
-/**
- * Coach. Hoy responde con reglas seguras; la IA (ChatGPT) reemplazará [LocalCoach]
- * implementando [CoachEngine], con la misma personalidad y los mismos límites.
- */
+/** Coach independent of network services; keep the existing interface for UI compatibility. */
 interface CoachEngine {
     suspend fun reply(message: String, personality: Personality, profile: Profile, streak: Int): String
+    suspend fun replyWithContext(message: String, personality: Personality, context: CoachContext): String =
+        reply(message, personality, context.profile, context.streak)
     fun dailyTip(personality: Personality, profile: Profile, streak: Int, dayOfYear: Int): String
 }
 
 class LocalCoach : CoachEngine {
-
     override fun dailyTip(personality: Personality, profile: Profile, streak: Int, dayOfYear: Int): String {
-        val name = profile.name.ifBlank { "campeón" }
         val tips = when (personality) {
-            Personality.MOTIVATOR -> listOf(
-                "¡Vas en $streak días, $name! Cada día cuenta, aunque sea poquito.",
-                "Hoy no necesitas ser perfecto, solo aparecer. ¡Tú puedes!",
-                "Un vaso de agua al despertar y ya empezaste ganando el día.",
-                "Recuerda: el músculo se construye descansando. Duerme bien hoy.",
-            )
-            Personality.SERGEANT -> listOf(
-                "Racha de $streak. No la regales hoy.",
-                "Las excusas no queman calorías. Muévete.",
-                "Técnica primero. Peso después. Sin discusión.",
-                "Agua, proteína, sueño. Cumple las tres.",
-            )
-            Personality.ZEN -> listOf(
-                "Paso a paso. $streak días de constancia ya son una forma de cuidarte.",
-                "Respira profundo antes de empezar: cuerpo y mente juntos.",
-                "Escucha a tu cuerpo: a veces avanzar es descansar.",
-                "Come despacio, sin pantallas. Tu cuerpo te dirá cuándo basta.",
-            )
-            Personality.SCIENTIST -> listOf(
-                "Dato: entrenar fuerza 2–3 veces por semana mejora la sensibilidad a la insulina y el ánimo.",
-                "Dormir menos de 6 horas reduce la recuperación muscular y aumenta el hambre al día siguiente.",
-                "Para crecer, el músculo necesita estímulo progresivo: sube reps o carga cuando se vuelva fácil.",
-                "La hidratación afecta el rendimiento: perder 2% de agua corporal ya lo reduce.",
-            )
+            Personality.MOTIVATOR -> listOf("¡Cada día cuenta! Descansar también es parte del progreso.", "Hoy no necesitas hacerlo perfecto. Avanza a tu ritmo.")
+            Personality.SERGEANT -> listOf("Técnica primero. Intensidad después. Respeta el descanso.", "Cumple tu plan cuando te sientas bien; no persigas una racha a costa de tu salud.")
+            Personality.ZEN -> listOf("Paso a paso. Escucha a tu cuerpo.", "La constancia incluye días de recuperación.")
+            Personality.SCIENTIST -> listOf("Registra tus sesiones para comparar tu evolución con datos.", "El esfuerzo, la técnica y la recuperación importan más que aumentar la carga sin criterio.")
         }
-        return tips[dayOfYear % tips.size]
+        return tips[Math.floorMod(dayOfYear, tips.size)]
     }
 
-    override suspend fun reply(message: String, personality: Personality, profile: Profile, streak: Int): String {
+    override suspend fun reply(message: String, personality: Personality, profile: Profile, streak: Int): String =
+        replyWithContext(message, personality, CoachContext(profile, streak))
+
+    override suspend fun replyWithContext(message: String, personality: Personality, context: CoachContext): String {
+        val risk = SafetyEngine.assessMessage(message)
+        if (risk.level != SafetyLevel.NONE) return risk.message
+        val checkin = SafetyEngine.assessCheckin(context.checkin)
+        if (checkin.level != SafetyLevel.NONE) return checkin.message
         val m = message.lowercase()
         fun has(vararg w: String) = w.any { it in m }
+        val profileRisk = SafetyEngine.assessProfile(context.profile)
         val base = when {
-            has("pecho", "desmay", "mare", "no puedo respirar", "palpita") ->
-                "Eso puede ser serio. Detén el ejercicio ahora. Si el dolor en el pecho, el mareo o la falta de aire no pasan en pocos minutos, llama al 131 (SAMU) o ve a urgencias."
-            has("duele", "dolor", "lesion", "lesión", "torc", "hinch") ->
-                "Si hay dolor agudo, no entrenes esa zona hoy. Trabaja lo que no duela, aplica frío 15 minutos y, si sigue más de 48 horas, hay hinchazón o no puedes apoyar, consulta a un kinesiólogo o médico."
-            has("cansad", "sueño", "dormí", "dormi", "agotad") ->
-                "Haz el chequeo del día: si dormiste poco, hoy toca la versión suave o descanso activo. Recuperar también es entrenar."
-            has("flojera", "ganas", "motiv", "no quiero") ->
-                "Haz solo 10 minutos. Si después quieres parar, para. Casi siempre, empezar es lo más difícil."
-            has("comida", "comer", "chatarra", "dieta", "hambre", "proteína", "proteina") ->
-                "Base simple: medio plato de verduras, un cuarto de proteína (huevo, pollo, legumbres, pescado) y un cuarto de carbohidrato. Agua en vez de bebidas. Y marca tu día de comida sana."
-            has("rutina", "ejercicio", "entren", "músculo", "musculo", "peso", "bajar") ->
-                "En la pestaña Rutina puedes generar o evolucionar tu plan según tu objetivo. Cuando se conecte la IA, podré ajustarlo conversando contigo."
+            has("racha", "constancia", "asistencia") ->
+                "Tu racha de entrenamiento registrada es de ${context.streak} días. El descanso planificado también cuenta como cuidado; no entrenes solo para mantener una racha."
+            has("descanso", "cansad", "sueño", "dormí", "dormi", "agotad", "fatiga") ->
+                when (WellbeingRules.readiness(context.checkin)) {
+                    Readiness.REST -> "Tu chequeo sugiere recuperar hoy. No compenses sesiones pendientes."
+                    Readiness.EASY -> "Tu chequeo sugiere bajar la exigencia y priorizar el descanso."
+                    else -> "La recuperación es individual. Registra tu sueño, energía y molestias en el chequeo diario antes de decidir la intensidad."
+                }
+            has("progres", "evoluc", "mejorando", "récord", "record") ->
+                "Tienes ${context.recentRoutineCount} sesiones de rutina registradas en los últimos 14 días. No hay todavía registros por ejercicio suficientes para calcular aumentos de carga. Mantén el plan hasta verificar técnica, esfuerzo y recuperación."
+            has("rutina", "ejercicio", "entrena", "músculo", "musculo", "fuerza", "cardio", "deporte") -> {
+                if (profileRisk.level != SafetyLevel.NONE) return profileRisk.message
+                val plan = context.activePlan
+                if (plan != null && plan.days.isNotEmpty()) {
+                    "Tu plan activo es «${plan.name}», con ${plan.days.size} días por semana. Puedes revisarlo en Rutina. Describe qué día o ejercicio quieres revisar; esta versión no aplica cambios mediante conversación."
+                } else {
+                    "Puedes generar un plan de entrenamiento sin conexión en la pestaña Rutina, con tu perfil y catálogo local."
+                }
+            }
+            has("aliment", "comida", "comer", "nutri", "hambre", "proteína", "proteina", "dieta", "peso", "calor") ->
+                "Busca una alimentación variada y suficiente, respetando el hambre, tus preferencias y tus necesidades. No necesitas quitar grupos de alimentos ni compensar comida con ejercicio. Para necesidades específicas, consulta a un profesional de nutrición."
+            has("motiv", "flojera", "ganas", "ánimo", "animo") ->
+                "Ajusta tus objetivos a lo que sea sostenible. Cumplir una sesión breve o elegir descansar cuando lo necesitas también es válido."
             else ->
-                "Soy tu coach de entrenamiento: solo hablo de ejercicio, alimentación, descanso y tus rachas. Pronto tendré IA para conversar contigo de verdad."
+                "Soy el coach local de Forja. Puedo orientarte sobre rutinas, progreso, alimentación general, descanso, deportes y rachas. Dime qué necesitas revisar."
         }
         val prefix = when (personality) {
-            Personality.MOTIVATOR -> "¡Bien que me cuentas! "
-            Personality.SERGEANT -> "Escucha. "
-            Personality.ZEN -> "Tranquilo. "
-            Personality.SCIENTIST -> "Veamos los datos. "
+            Personality.MOTIVATOR -> "¡Vamos a tu ritmo! "
+            Personality.SERGEANT -> "Vamos al punto. "
+            Personality.ZEN -> "Con calma. "
+            Personality.SCIENTIST -> "Revisemos los datos. "
         }
         return prefix + base
     }

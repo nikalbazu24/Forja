@@ -122,7 +122,7 @@ fun RoutineScreen(nav: NavController) {
                 busy = true; scope.launch { repo.generateRoutine(); busy = false }
             }
             SecondaryButton("Cambiar mis datos u objetivo", Modifier.fillMaxWidth()) { nav.navigate("profile") }
-            InfoBox("Por ahora las rutinas se arman con reglas de entrenamiento probadas. Cuando conectemos la IA, podrás pedir cambios conversando con tu coach.", title = "¿Cómo se crean?")
+            InfoBox("Las rutinas se crean sin conexión a partir de tu perfil y del catálogo de ejercicios disponible.", title = "¿Cómo se crean?")
         } else {
             Text(p.name, style = MaterialTheme.typography.headlineLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,6 +138,7 @@ fun RoutineScreen(nav: NavController) {
                 }
                 SecondaryButton("Nueva rutina", Modifier.weight(1f), icon = Icons.Rounded.Refresh) { confirmNew = true }
             }
+            if (p.days.isEmpty()) SecondaryButton("Revisar mi perfil", Modifier.fillMaxWidth()) { nav.navigate("profile") }
             SectionTitle("Para que funcione")
             p.notes.forEach { n -> InfoBox(n, color = if (n.startsWith("Siempre")) Fx.Danger else Fx.Blue) }
         }
@@ -220,6 +221,20 @@ fun WorkoutScreen(dayIndex: Int, onExit: () -> Unit) {
     val day = plan?.days?.getOrNull(dayIndex)
     if (day == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
+        return
+    }
+    var safetyChecked by remember(plan) { mutableStateOf(false) }
+    var safetyReason by remember(plan) { mutableStateOf<String?>(null) }
+    LaunchedEffect(plan) {
+        val current = plan ?: return@LaunchedEffect
+        safetyReason = repo.trainingBlockReason(current)
+        safetyChecked = true
+    }
+    if (!safetyChecked || safetyReason != null) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Text(safetyReason ?: "Revisando tu perfil y rutina…", color = Fx.Text)
+            if (safetyChecked) SecondaryButton("Volver", Modifier.fillMaxWidth()) { onExit() }
+        }
         return
     }
     val steps = remember(day) {

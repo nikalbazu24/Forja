@@ -41,6 +41,9 @@ enum class Condition(val label: String, val advice: String) {
 }
 
 @Serializable
+enum class MedicationStatus { UNKNOWN, NONE, RELEVANT_OR_UNSURE }
+
+@Serializable
 data class Profile(
     val name: String = "",
     val age: Int = 30,
@@ -56,6 +59,9 @@ data class Profile(
     val medicalRestriction: Boolean = false,
     val sleepHours: Float = 7f,
     val sports: List<String> = emptyList(),
+    val healthScreeningConfirmed: Boolean = false,
+    val medicationStatus: MedicationStatus = MedicationStatus.UNKNOWN,
+    val otherHealthConcern: Boolean = false,
 ) {
     val gentleOnly: Boolean
         get() = medicalRestriction || Condition.HEART in conditions || Condition.PREGNANCY in conditions

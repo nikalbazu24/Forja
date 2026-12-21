@@ -1,7 +1,12 @@
 package com.forja.app.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.forja.app.domain.CoachEngine
+import com.forja.app.domain.CoachContext
+import com.forja.app.domain.SafetyEngine
+import com.forja.app.domain.SafetyLevel
+import com.forja.app.domain.RoutineValidator
 import com.forja.app.domain.LocalCoach
 import com.forja.app.domain.LocalRoutineEngine
 import com.forja.app.domain.RoutineEngine
@@ -98,9 +103,33 @@ class ForjaRepository(
         afterChange()
     }
 
+    suspend fun coachReply(message: String, personality: Personality): String {
+        val context = CoachContext(
+            profile = settings.profile.first(),
+            streak = currentStreaks().train,
+            activePlan = activeRoutine.first(),
+            checkin = dao.day(today().toEpochDay()),
+            recentRoutineCount = dao.sessionsSince(today().minusDays(14).toEpochDay()).count { it.type == "ROUTINE" },
+        )
+        return coach.replyWithContext(message, personality, context)
+    }
+
+    suspend fun trainingBlockReason(plan: RoutinePlan): String? {
+        val p = settings.profile.first()
+        val safety = SafetyEngine.assessProfile(p)
+        if (safety.level != SafetyLevel.NONE) return safety.message
+        val checkin = SafetyEngine.assessCheckin(dao.day(today().toEpochDay()))
+        if (checkin.level != SafetyLevel.NONE) return checkin.message
+        if (RoutineValidator.errors(plan, p).isNotEmpty()) return "Tu rutina ya no coincide con el perfil o el catálogo. Crea una nueva antes de entrenar."
+        return null
+    }
+
     suspend fun generateRoutine(forProfile: Profile? = null): RoutinePlan {
         val p = forProfile ?: settings.profile.first()
-        val plan = routineEngine.generate(p)
+        val checkin = SafetyEngine.assessCheckin(dao.day(today().toEpochDay()))
+        val plan = if (checkin.level != SafetyLevel.NONE)
+            RoutinePlan("Rutina pendiente de revisión", p.goal, emptyList(), listOf(checkin.message))
+        else routineEngine.generate(p)
         saveRoutine(plan)
         return plan
     }
@@ -108,13 +137,14 @@ class ForjaRepository(
     suspend fun evolveRoutine(): List<String> {
         val plan = activeRoutine.first() ?: return listOf("Primero genera una rutina.")
         val p = settings.profile.first()
+        trainingBlockReason(plan)?.let { return listOf(it) }
         val recent = dao.sessionsSince(today().minusDays(14).toEpochDay())
         val (newPlan, reasons) = routineEngine.evolve(plan, p, recent)
         if (newPlan !== plan) saveRoutine(newPlan)
         return reasons
     }
 
-    private suspend fun saveRoutine(plan: RoutinePlan) {
+    private suspend fun saveRoutine(plan: RoutinePlan) = db.withTransaction {
         dao.deactivateRoutines()
         dao.insertRoutine(RoutineEntry(planJson = ForjaJson.encodeToString(plan)))
     }

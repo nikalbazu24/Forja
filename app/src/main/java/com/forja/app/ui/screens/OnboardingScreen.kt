@@ -54,6 +54,7 @@ import com.forja.app.data.Condition
 import com.forja.app.data.Equipment
 import com.forja.app.data.Goal
 import com.forja.app.data.Level
+import com.forja.app.data.MedicationStatus
 import com.forja.app.data.Profile
 import com.forja.app.ui.components.ChoiceCard
 import com.forja.app.ui.components.InfoBox
@@ -134,7 +135,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
         1 -> {
             Title("Sobre ti", "Con esto ajusto la intensidad y la seguridad de tus rutinas.")
             OutlinedTextField(p.name, { onChange(p.copy(name = it.take(30))) }, label = { Text("¿Cómo te llamo?") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors)
-            NumberField("Edad", p.age.toString(), fieldColors) { v -> v.toIntOrNull()?.let { onChange(p.copy(age = it.coerceIn(10, 100))) } }
+            NumberField("Edad", p.age.toString(), fieldColors) { v -> v.toIntOrNull()?.let { onChange(p.copy(age = it.coerceIn(10, 100), healthScreeningConfirmed = false)) } }
             NumberField("Peso en kg (opcional)", p.weightKg?.let { "%.0f".format(it) } ?: "", fieldColors) { v -> onChange(p.copy(weightKg = v.replace(',', '.').toFloatOrNull()?.coerceIn(25f, 300f))) }
             NumberField("Estatura en cm (opcional)", p.heightCm?.toString() ?: "", fieldColors) { v -> onChange(p.copy(heightCm = v.toIntOrNull()?.coerceIn(100, 230))) }
             Text("Tu peso y estatura solo se guardan en tu teléfono.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
@@ -155,7 +156,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
                 (1..7).forEach { d ->
                     Pill(names[d - 1], d in p.trainingDays, Modifier.weight(1f)) {
                         val days = if (d in p.trainingDays) p.trainingDays - d else (p.trainingDays + d).sorted()
-                        if (days.size in 1..6) onChange(p.copy(trainingDays = days, daysPerWeek = days.size.coerceIn(2, 6)))
+                        if (days.size in 1..6) onChange(p.copy(trainingDays = days, daysPerWeek = days.size))
                     }
                 }
             }
@@ -173,11 +174,11 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             }
         }
         6 -> {
-            Title("Tu salud", "Todo lo que marques cambia los ejercicios para cuidarte. Nada sale de tu teléfono.")
+            Title("Tu salud", "Revisa tus condiciones y antecedentes. Si hay dudas de seguridad, Forja pedirá una revisión profesional antes de crear un plan.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Condition.entries.forEach { c ->
                     Pill(c.label, c in p.conditions) {
-                        onChange(p.copy(conditions = if (c in p.conditions) p.conditions - c else p.conditions + c))
+                        onChange(p.copy(conditions = if (c in p.conditions) p.conditions - c else p.conditions + c, healthScreeningConfirmed = false))
                     }
                 }
             }
@@ -185,7 +186,23 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("¿Un médico te ha indicado límites para hacer ejercicio?", style = MaterialTheme.typography.titleSmall)
                 }
-                Switch(p.medicalRestriction, { onChange(p.copy(medicalRestriction = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
+                Switch(p.medicalRestriction, { onChange(p.copy(medicalRestriction = it, healthScreeningConfirmed = false)) }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("¿Otra lesión, condición o situación de salud relevante no incluida arriba?", modifier = Modifier.weight(1f))
+                Switch(p.otherHealthConcern, { onChange(p.copy(otherHealthConcern = it, healthScreeningConfirmed = false)) })
+            }
+            Text("¿Tomas medicamentos relevantes para el ejercicio?", style = MaterialTheme.typography.titleSmall)
+            ChoiceCard("No", "No tengo medicación relevante", p.medicationStatus == MedicationStatus.NONE, Modifier.fillMaxWidth()) {
+                onChange(p.copy(medicationStatus = MedicationStatus.NONE, healthScreeningConfirmed = false))
+            }
+            ChoiceCard("Sí / no estoy seguro", "Revisaré la actividad con un profesional", p.medicationStatus == MedicationStatus.RELEVANT_OR_UNSURE, Modifier.fillMaxWidth()) {
+                onChange(p.copy(medicationStatus = MedicationStatus.RELEVANT_OR_UNSURE, healthScreeningConfirmed = false))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Confirmo que revisé mi edad y los antecedentes de salud anteriores.", modifier = Modifier.weight(1f))
+                Switch(p.healthScreeningConfirmed, { onChange(p.copy(healthScreeningConfirmed = it)) },
+                    enabled = p.medicationStatus != MedicationStatus.UNKNOWN)
             }
             Text("¿Cuántas horas duermes normalmente? ${"%.1f".format(p.sleepHours)} h", style = MaterialTheme.typography.titleSmall)
             Slider(p.sleepHours, { onChange(p.copy(sleepHours = (it * 2).toInt() / 2f)) }, valueRange = 3f..11f, colors = sliderColors())

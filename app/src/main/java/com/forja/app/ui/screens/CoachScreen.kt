@@ -101,7 +101,7 @@ fun CoachScreen() {
                             }
                         }
                     }
-                    InfoBox("La IA del coach se conectará pronto. Mientras, respondo con consejos básicos y seguros.", title = "Versión preliminar")
+                    InfoBox("El coach utiliza tus datos y reglas locales, sin conexión. El modelo conversacional aún no está instalado.", title = "Modo sin conexión")
                 }
             }
             item {
@@ -123,9 +123,15 @@ fun CoachScreen() {
                     if (text.isEmpty() || typing) return@IconButton
                     messages += Msg(true, text); input = ""; typing = true
                     scope.launch {
-                        delay(700)
-                        messages += Msg(false, repo.coach.reply(text, personality, profile, streak.train))
-                        typing = false
+                        try {
+                            messages += Msg(false, repo.coachReply(text, personality))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            messages += Msg(false, "No pude acceder a tus datos locales. Intenta nuevamente.")
+                        } finally {
+                            typing = false
+                        }
                     }
                 },
             ) { Icon(Icons.AutoMirrored.Rounded.Send, "Enviar", tint = Fx.Ember) }

@@ -16,4 +16,10 @@ Cada cambio en `main` se compila solo y se publica en **Releases** como APK.
 - `domain/RoutineEngine.kt` → interfaz `RoutineEngine` (hoy `LocalRoutineEngine`, con reglas).
 - `domain/Wellbeing.kt` → interfaz `CoachEngine` (hoy `LocalCoach`).
 - Se inyectan en `data/Repository.kt` (`ForjaRepository(routineEngine = …, coach = …)`).
-- La clave de la API **no** debe ir en la app: usar un proxy (Cloudflare Worker o Supabase Edge Function).
+- En la rama experimental `feature/forja-ai-offline`, el coach usa datos y reglas locales sin conexión. No necesita claves API.
+- `domain/CoachContract.kt` define el contrato JSON v1 y la validación previa al almacenamiento de propuestas.
+- `domain/SafetyEngine.kt` aplica un filtro conservador de salud y síntomas; no reemplaza evaluación profesional.
+- `domain/ProgressionEngine.kt` evalúa registros comparables por ejercicio, aún no recogidos por la interfaz de sesiones.
+- `assets/ai/coach_system_v1.txt` prepara la integración futura con un modelo local.
+
+Consulta [la documentación del coach offline](docs/forja-ai-offline.md).
