@@ -12,6 +12,16 @@ enum class Goal(val label: String, val sub: String) {
 }
 
 @Serializable
+/** Forma de repartir los músculos en la semana. */
+@Serializable
+enum class Split(val label: String, val sub: String) {
+    AUTO("Que decida el coach", "Lo armo según tus objetivos, días y deportes."),
+    FULL_BODY("Cuerpo completo", "Todo el cuerpo cada día. Ideal con poco tiempo o para bajar de peso."),
+    UPPER_LOWER("Superior / inferior", "Alternas tren superior y piernas. Buen equilibrio fuerza-descanso."),
+    PPL("Empuje / Tirón / Piernas", "Cada día un tipo de movimiento. Clásico para ganar músculo."),
+    GROUPS("Por grupos musculares", "Pecho y tríceps, espalda y bíceps, piernas, hombros. Más volumen por músculo."),
+}
+
 enum class Level(val label: String, val sub: String, val rank: Int) {
     BEGINNER("Principiante", "Nunca o casi nunca entreno", 1),
     INTERMEDIATE("Intermedio", "Entreno hace algunos meses", 2),
@@ -59,6 +69,7 @@ data class Profile(
     val sleepHours: Float = 7f,
     val sports: List<String> = emptyList(),          // (antiguo, sin uso)
     val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
+    val split: Split = Split.AUTO,                     // cómo repartir los músculos (intermedio+)
 ) {
     val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
     /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.forja.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
@@ -58,6 +60,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Accessibility
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cable
@@ -250,17 +256,22 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Forjando tu plan…", style = MaterialTheme.typography.headlineLarge)
-        Text("${p.allGoals.joinToString(" + ") { it.label }} · ${p.minutesPerSession} min por sesión", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(p.allGoals.joinToString(" + ") { it.label }, "${p.gymDays.size} días" + if (p.sportPlans.isNotEmpty()) " + deporte" else "", "~${p.minutesPerSession} min") +
+                listOfNotNull(p.split.takeIf { it != com.forja.app.data.Split.AUTO && p.level != Level.BEGINNER }?.label)).forEach {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = Fx.Soft, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(horizontal = 11.dp, vertical = 6.dp))
+            }
+        }
         Spacer(Modifier.height(4.dp))
         plan?.days?.take(shown)?.forEach { d -> PlanLine(d) }
         val pl = plan
         AnimatedVisibility(pl != null && shown > pl.days.size, enter = fadeIn() + expandVertically()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pl != null) InfoBox(pl.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
+                Text("Toca un día para ver por qué está ahí.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 val advice = remember(p) { com.forja.app.domain.Coaching.advise(p) }
-                if (advice.isNotEmpty()) Text("Consejos de tu coach", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
-                advice.forEach { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
-                InfoBox("Forja te orienta, pero no reemplaza a un profesional de salud. Ante dolor en el pecho, mareo o dolor agudo, detente y consulta.", color = Fx.Danger)
+                val tip = advice.firstOrNull { it.important } ?: advice.firstOrNull { it.addDay != null } ?: advice.firstOrNull()
+                tip?.let { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
+                Text("Forja te orienta, pero no reemplaza a un profesional de salud.", style = MaterialTheme.typography.labelSmall, color = Fx.Sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Ajustar", onClick = onAdjust)
                     PrimaryButton(if (saving) "Guardando…" else "¡Me gusta, vamos!", Modifier.weight(1f), enabled = !saving) {
@@ -279,26 +290,89 @@ private val dayShort = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
 @Composable
 private fun PlanLine(d: com.forja.app.data.RoutineDay) {
     val color = when {
-        d.sport != null -> Fx.Ember
+        d.sport != null -> Fx.Blue
         d.title.startsWith("Cardio") || d.title.startsWith("Fondo") -> Fx.Lime
-        d.title.startsWith("Core") -> Fx.Blue
-        else -> Fx.Gold
+        else -> Fx.Ember
     }
     var visible by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
     AnimatedVisibility(visible, enter = fadeIn(tween(350)) + slideInHorizontally(tween(350)) { -it / 6 }) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(12.dp),
-            verticalAlignment = Alignment.Top,
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
+                .border(1.5.dp, if (open) color else Fx.Line, RoundedCornerShape(18.dp))
+                .pressable({ open = !open }).padding(12.dp),
         ) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Text(dayShort[(d.weekday - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelMedium, color = color)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Text(dayShort[(d.weekday - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelMedium, color = color)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(d.sport?.label ?: d.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
+            AnimatedVisibility(open && d.why.isNotBlank()) {
+                Text(d.why, style = MaterialTheme.typography.bodySmall, color = Fx.Soft, modifier = Modifier.padding(start = 54.dp, top = 8.dp))
+            }
+        }
+    }
+}
+
+/** Selector del tipo de rutina con vista previa de la semana. */
+@Composable
+fun SplitPicker(p: Profile, onPick: (com.forja.app.data.Split) -> Unit) {
+    val colors = listOf(Fx.Gold, Fx.Ember, Color(0xFF5DA9FF), Color(0xFFB78CFF), Fx.Lime)
+    val icons = listOf(Icons.Rounded.AutoAwesome, Icons.Rounded.Accessibility, Icons.Rounded.SwapVert, Icons.Rounded.Sync, Icons.Rounded.FitnessCenter)
+    com.forja.app.data.Split.entries.forEachIndexed { i, sp ->
+        val on = p.split == sp
+        val c = colors[i]
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (on) c.copy(alpha = 0.08f) else Fx.Surface)
+                .border(1.5.dp, if (on) c else Fx.Line, RoundedCornerShape(20.dp)).pressable({ onPick(sp) }).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(icons[i], null, tint = c, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (d.sport != null) d.title else "${d.title} · ${d.estimatedMinutes} min", style = MaterialTheme.typography.titleSmall)
-                Text(d.why, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(sp.label, style = MaterialTheme.typography.titleSmall)
+                    if (sp == com.forja.app.data.Split.AUTO) Text("RECOMENDADO", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
+                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(Fx.Lime).padding(horizontal = 6.dp, vertical = 1.dp))
+                }
+                Text(sp.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
+        }
+    }
+    val n = p.gymDays.size.coerceIn(2, 6)
+    val names = splitWeek(p.split, n)
+    if (names.isNotEmpty()) Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("ASÍ QUEDARÍA TU SEMANA ($n DÍAS)", style = MaterialTheme.typography.labelSmall, color = Fx.Gold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            names.forEachIndexed { i, t ->
+                Text("${i + 1}. $t", style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Fx.Bg).padding(horizontal = 10.dp, vertical = 7.dp))
+            }
+        }
+    }
+}
+
+private fun splitWeek(sp: com.forja.app.data.Split, n: Int): List<String> {
+    fun cyc(vararg x: String) = (0 until n).map { x[it % x.size] }
+    return when (sp) {
+        com.forja.app.data.Split.AUTO -> emptyList()
+        com.forja.app.data.Split.FULL_BODY -> cyc("Completo A", "Completo B", "Completo C")
+        com.forja.app.data.Split.UPPER_LOWER -> cyc("Superior", "Inferior")
+        com.forja.app.data.Split.PPL -> if (n <= 2) cyc("Superior", "Inferior") else cyc("Empuje", "Tirón", "Piernas")
+        com.forja.app.data.Split.GROUPS -> when (n) {
+            2 -> cyc("Superior", "Inferior")
+            3 -> cyc("Pecho + tríceps", "Espalda + bíceps", "Piernas")
+            4 -> cyc("Pecho + tríceps", "Espalda + bíceps", "Piernas", "Hombros + core")
+            else -> cyc("Pecho + tríceps", "Espalda + bíceps", "Piernas", "Hombros + core", "Glúteos + piernas")
         }
     }
 }
@@ -346,7 +420,14 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             Title("Tu nivel actual", "Empezar suave es la forma más rápida de avanzar sin lesiones.")
             Level.entries.forEach { l ->
                 val (icon, color) = levelLook(l)
-                LevelRow(l, icon, color, p.level == l) { onChange(p.copy(level = l)) }
+                LevelRow(l, icon, color, p.level == l) { onChange(p.copy(level = l, split = if (l == Level.BEGINNER) com.forja.app.data.Split.AUTO else p.split)) }
+            }
+            AnimatedVisibility(p.level != Level.BEGINNER, enter = fadeIn() + expandVertically()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    Text("¿Cómo te gusta entrenar?", style = MaterialTheme.typography.titleLarge)
+                    Text("Elige cómo repartir los músculos en la semana. Lo puedes cambiar en Rutina → Ajustes.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+                    SplitPicker(p) { onChange(p.copy(split = it)) }
+                }
             }
         }
         4 -> {

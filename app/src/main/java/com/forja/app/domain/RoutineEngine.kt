@@ -32,7 +32,7 @@ class LocalRoutineEngine : RoutineEngine {
         val count = gymDays.size.coerceAtMost(6)
         val secondary = profile.allGoals.drop(1)
         val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
-        val templates = if (count == 0) emptyList() else templatesFor(profile.goal, count.coerceAtLeast(2)).take(count).map { t ->
+        val templates = if (count == 0) emptyList() else templatesFor(profile.goal, count.coerceAtLeast(2), if (profile.level == com.forja.app.data.Level.BEGINNER) com.forja.app.data.Split.AUTO else profile.split).take(count).map { t ->
             if (wantsCardio && t.cardioMinutes == 0) t.copy(cardioMinutes = 10) else t
         }
         val dose = doseFor(profile)
@@ -305,7 +305,7 @@ class LocalRoutineEngine : RoutineEngine {
         return candidates[seed % candidates.size]
     }
 
-    private fun templatesFor(goal: Goal, days: Int): List<DayTemplate> {
+    private fun templatesFor(goal: Goal, days: Int, split: com.forja.app.data.Split = com.forja.app.data.Split.AUTO): List<DayTemplate> {
         fun t(title: String, focus: String, vararg slots: Pattern, cardio: Int = 0) = DayTemplate(title, focus, slots.toList(), cardio)
         val fullA = t("Cuerpo completo A", "Piernas, empuje, tirón y core", Pattern.SQUAT, Pattern.PUSH, Pattern.PULL, Pattern.HINGE, Pattern.LUNGE, Pattern.CORE, Pattern.CORE)
         val fullB = t("Cuerpo completo B", "Zancada, tirón, empuje, hombros y core", Pattern.LUNGE, Pattern.PULL, Pattern.PUSH, Pattern.HINGE, Pattern.OVERHEAD, Pattern.CALF, Pattern.CORE)
@@ -317,6 +317,26 @@ class LocalRoutineEngine : RoutineEngine {
         val cardio = t("Cardio", "Corazón, resistencia y core", Pattern.CORE, Pattern.CORE, Pattern.CALF, cardio = 25)
         val circuit = t("Circuito quema-grasa", "Fuerza en circuito + cardio", Pattern.SQUAT, Pattern.PUSH, Pattern.CARDIO, Pattern.PULL, Pattern.LUNGE, Pattern.CARDIO, Pattern.CORE, cardio = 10)
         val core = t("Core y movilidad", "Abdomen, espalda y flexibilidad", Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.MOBILITY, Pattern.MOBILITY)
+        val legs = t("Piernas", "Cuádriceps, glúteos y pantorrillas", Pattern.SQUAT, Pattern.HINGE, Pattern.LUNGE, Pattern.SQUAT, Pattern.CALF, Pattern.CORE)
+        val chestTri = t("Pecho + tríceps", "Pecho, tríceps y core", Pattern.PUSH, Pattern.PUSH, Pattern.PUSH, Pattern.ARMS, Pattern.ARMS, Pattern.CORE)
+        val backBi = t("Espalda + bíceps", "Espalda, bíceps y core", Pattern.PULL, Pattern.PULL, Pattern.PULL, Pattern.ARMS, Pattern.ARMS, Pattern.CORE)
+        val shoulders = t("Hombros + core", "Hombros, espalda alta y abdomen", Pattern.OVERHEAD, Pattern.OVERHEAD, Pattern.PULL, Pattern.CORE, Pattern.CORE, Pattern.CORE)
+        val glutes = t("Glúteos + piernas", "Glúteos, femorales y core", Pattern.HINGE, Pattern.LUNGE, Pattern.HINGE, Pattern.SQUAT, Pattern.CALF, Pattern.CORE)
+        // Con objetivo de bajar de peso o resistencia, cada día cierra con cardio
+        val finisher = if (goal == Goal.LOSE_WEIGHT || goal == Goal.ENDURANCE) 12 else 0
+        fun cycle(vararg ts: DayTemplate) = (0 until days).map { ts[it % ts.size] }.map { if (finisher > 0 && it.cardioMinutes == 0) it.copy(cardioMinutes = finisher) else it }
+        when (split) {
+            com.forja.app.data.Split.FULL_BODY -> return cycle(fullA, fullB, fullC)
+            com.forja.app.data.Split.UPPER_LOWER -> return cycle(upper, lower)
+            com.forja.app.data.Split.PPL -> return if (days <= 2) cycle(upper, lower) else cycle(push, pull, legs)
+            com.forja.app.data.Split.GROUPS -> return when (days) {
+                2 -> cycle(upper, lower)
+                3 -> cycle(chestTri, backBi, legs)
+                4 -> cycle(chestTri, backBi, legs, shoulders)
+                else -> cycle(chestTri, backBi, legs, shoulders, glutes)
+            }
+            com.forja.app.data.Split.AUTO -> Unit
+        }
         val list = when (goal) {
             Goal.LOSE_WEIGHT -> listOf(fullA, cardio, circuit, fullB, cardio, core)
             Goal.TONE -> listOf(lower, upper, circuit, lower, upper, cardio)

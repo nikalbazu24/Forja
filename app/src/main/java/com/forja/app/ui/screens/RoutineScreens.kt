@@ -301,6 +301,18 @@ fun RoutineScreen(nav: NavController) {
                 Text("Ajustes de tu rutina", style = MaterialTheme.typography.headlineSmall)
                 SecondaryButton("Cambiar mis datos u objetivo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Person) { showSettings = false; nav.navigate("profile") }
                 SecondaryButton("Crear una rutina nueva", Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh) { showSettings = false; confirmNew = true }
+                Text("Tipo de rutina", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
+                if (profile.level == com.forja.app.data.Level.BEGINNER) {
+                    InfoBox("Como vas partiendo, el coach arma cuerpo completo y lo va ajustando. Cuando cambies tu nivel a intermedio podrás elegir cómo repartir los músculos.", color = Fx.Gold)
+                } else {
+                    SplitPicker(profile) { sp ->
+                        if (sp != profile.split) scope.launch {
+                            val np = profile.copy(split = sp)
+                            repo.settings.saveProfile(np); repo.generateRoutine(np)
+                            toast = "Listo: tu rutina ahora es ${sp.label.lowercase()}."
+                        }
+                    }
+                }
                 if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
                 val others = com.forja.app.domain.Coaching.advise(profile)
                 others.forEach { com.forja.app.ui.components.AdviceCard(it) }
