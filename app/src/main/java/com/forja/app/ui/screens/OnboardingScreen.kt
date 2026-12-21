@@ -1,6 +1,37 @@
 package com.forja.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Domain
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import com.forja.app.ui.components.pressable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -55,7 +86,6 @@ import com.forja.app.data.Equipment
 import com.forja.app.data.Goal
 import com.forja.app.data.Level
 import com.forja.app.data.Profile
-import com.forja.app.ui.components.ChoiceCard
 import com.forja.app.ui.components.InfoBox
 import com.forja.app.ui.components.LogoMark
 import com.forja.app.ui.components.Pill
@@ -140,16 +170,28 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             Text("Tu peso y estatura solo se guardan en tu teléfono.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         2 -> {
-            Title("¿Qué quieres lograr?", "Puedes elegir varios. El primero que marques será el principal.")
+            Title("¿Qué quieres lograr?", "Elige uno o varios. El primero será tu objetivo principal.")
             val chosen = if (p.goals.isEmpty()) emptyList() else p.allGoals
-            Goal.entries.forEach { g ->
-                val tag = when (chosen.indexOf(g)) { -1 -> null; 0 -> "Principal"; else -> "También" }
-                ChoiceCard(if (tag != null) "${g.label} · $tag" else g.label, g.sub, g in chosen, Modifier.fillMaxWidth()) { onChange(p.toggleGoal(g)) }
+            Goal.entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { g ->
+                        val idx = chosen.indexOf(g)
+                        val (icon, color) = goalLook(g)
+                        OptionTile(
+                            title = g.label, sub = g.sub, icon = icon, color = color, selected = idx >= 0,
+                            badge = when (idx) { -1 -> null; 0 -> "PRINCIPAL"; else -> "+ EXTRA" },
+                            modifier = Modifier.weight(1f),
+                        ) { onChange(p.toggleGoal(g)) }
+                    }
+                }
             }
         }
         3 -> {
-            Title("Tu nivel actual", "Sé honesto: empezar suave es la forma más rápida de avanzar sin lesiones.")
-            Level.entries.forEach { l -> ChoiceCard(l.label, l.sub, p.level == l, Modifier.fillMaxWidth()) { onChange(p.copy(level = l)) } }
+            Title("Tu nivel actual", "Empezar suave es la forma más rápida de avanzar sin lesiones.")
+            Level.entries.forEach { l ->
+                val (icon, color) = levelLook(l)
+                LevelRow(l, icon, color, p.level == l) { onChange(p.copy(level = l)) }
+            }
         }
         4 -> {
             Title("Tu tiempo", "Elige días realistas. Los demás serán descanso y no romperán tu racha.")
@@ -168,11 +210,16 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             Slider(p.minutesPerSession.toFloat(), { onChange(p.copy(minutesPerSession = (it / 5).toInt() * 5)) }, valueRange = 15f..90f, colors = sliderColors())
         }
         5 -> {
-            Title("¿Con qué entrenas?", "Elige todo lo que tengas a mano.")
-            Equipment.entries.forEach { e ->
-                ChoiceCard(e.label, null, e in p.equipment, Modifier.fillMaxWidth()) {
-                    val set = if (e in p.equipment) p.equipment - e else p.equipment + e
-                    onChange(p.copy(equipment = set.ifEmpty { setOf(Equipment.NONE) }))
+            Title("¿Con qué entrenas?", "Marca todo lo que tengas a mano.")
+            Equipment.entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { e ->
+                        val (icon, color) = gearLook(e)
+                        GearTile(e.label, icon, color, e in p.equipment, Modifier.weight(1f)) {
+                            val set = if (e in p.equipment) p.equipment - e else p.equipment + e
+                            onChange(p.copy(equipment = set.ifEmpty { setOf(Equipment.NONE) }))
+                        }
+                    }
                 }
             }
         }
@@ -250,6 +297,115 @@ fun ProfileScreen(onBack: () -> Unit) {
                 if (regenerate) repo.generateRoutine(p)
                 repo.settings.saveProfile(p)
                 onBack()
+            }
+        }
+    }
+}
+
+// ─────────────────────────── Opciones con personalidad ───────────────────────────
+
+private fun goalLook(g: Goal): Pair<ImageVector, Color> = when (g) {
+    Goal.LOSE_WEIGHT -> Icons.Rounded.LocalFireDepartment to Fx.Ember
+    Goal.TONE -> Icons.Rounded.Bolt to Color(0xFFFF4F9A)
+    Goal.MUSCLE -> Icons.Rounded.FitnessCenter to Fx.Gold
+    Goal.ENDURANCE -> Icons.Rounded.MonitorHeart to Color(0xFF5DA9FF)
+    Goal.HEALTH -> Icons.Rounded.FavoriteBorder to Fx.Lime
+}
+
+private fun levelLook(l: Level): Pair<ImageVector, Color> = when (l) {
+    Level.BEGINNER -> Icons.Rounded.Spa to Fx.Lime
+    Level.INTERMEDIATE -> Icons.AutoMirrored.Rounded.TrendingUp to Fx.Gold
+    Level.ADVANCED -> Icons.Rounded.EmojiEvents to Fx.Ember
+}
+
+private fun gearLook(e: Equipment): Pair<ImageVector, Color> = when (e) {
+    Equipment.NONE -> Icons.Rounded.Home to Fx.Lime
+    Equipment.DUMBBELLS -> Icons.Rounded.FitnessCenter to Fx.Gold
+    Equipment.BANDS -> Icons.Rounded.Cable to Color(0xFFFF4F9A)
+    Equipment.GYM -> Icons.Rounded.Domain to Color(0xFF5DA9FF)
+}
+
+/** El ícono salta y se inclina al elegir la opción. */
+@Composable
+private fun BouncyIcon(icon: ImageVector, color: Color, selected: Boolean, box: Dp, iconSize: Dp, shape: Shape) {
+    val sc by animateFloatAsState(if (selected) 1.12f else 1f, spring(dampingRatio = 0.35f, stiffness = 380f), label = "is")
+    val rot by animateFloatAsState(if (selected) -6f else 0f, spring(dampingRatio = 0.35f, stiffness = 380f), label = "ir")
+    val bg by animateColorAsState(if (selected) color.copy(alpha = 0.22f) else Fx.Surface2, tween(250), label = "ib")
+    Box(
+        Modifier.size(box).graphicsLayer { scaleX = sc; scaleY = sc; rotationZ = rot }.clip(shape).background(bg),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = color, modifier = Modifier.size(iconSize)) }
+}
+
+@Composable
+private fun optionColors(color: Color, selected: Boolean): Pair<Color, Color> {
+    val bd by animateColorAsState(if (selected) color else Fx.Line, tween(250), label = "obd")
+    val tint by animateColorAsState(if (selected) color.copy(alpha = 0.20f) else Color.Transparent, tween(250), label = "otint")
+    return bd to tint
+}
+
+@Composable
+private fun OptionTile(title: String, sub: String, icon: ImageVector, color: Color, selected: Boolean, badge: String?, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(color, selected)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.heightIn(min = 150.dp).pressable(onClick).clip(shape)
+            .background(Fx.Surface).background(Brush.linearGradient(listOf(tint, Color.Transparent)))
+            .border(1.5.dp, bd, shape).padding(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BouncyIcon(icon, color, selected, 46.dp, 26.dp, RoundedCornerShape(14.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+        }
+        AnimatedVisibility(badge != null, Modifier.align(Alignment.TopEnd), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+            Text(
+                badge ?: "", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(color).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LevelRow(l: Level, icon: ImageVector, color: Color, selected: Boolean, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(color, selected)
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 86.dp).pressable(onClick).clip(shape)
+            .background(Fx.Surface).background(Brush.horizontalGradient(listOf(tint, Color.Transparent)))
+            .border(1.5.dp, bd, shape).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BouncyIcon(icon, color, selected, 50.dp, 28.dp, RoundedCornerShape(16.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(l.label, style = MaterialTheme.typography.titleLarge)
+            Text(l.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+            (1..3).forEach { k ->
+                Box(Modifier.width(6.dp).height((8 + k * 6).dp).clip(RoundedCornerShape(3.dp)).background(if (k <= l.rank) color else Fx.Line))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GearTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(color, selected)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.heightIn(min = 132.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint)
+            .border(1.5.dp, bd, shape).padding(12.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BouncyIcon(icon, color, selected, 56.dp, 30.dp, CircleShape)
+            Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        }
+        AnimatedVisibility(selected, Modifier.align(Alignment.TopEnd), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, tint = Fx.Bg, modifier = Modifier.size(15.dp))
             }
         }
     }
