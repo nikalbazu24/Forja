@@ -126,10 +126,17 @@ class ForjaRepository(
 
     suspend fun generateRoutine(forProfile: Profile? = null): RoutinePlan {
         val p = forProfile ?: settings.profile.first()
+        val profileRisk = SafetyEngine.assessProfile(p)
         val checkin = SafetyEngine.assessCheckin(dao.day(today().toEpochDay()))
-        val plan = if (checkin.level != SafetyLevel.NONE)
-            RoutinePlan("Rutina pendiente de revisión", p.goal, emptyList(), listOf(checkin.message))
-        else routineEngine.generate(p)
+        fun pending(message: String) = RoutinePlan("Rutina pendiente de revisión", p.goal, emptyList(), listOf(message))
+        val candidate = when {
+            profileRisk.level != SafetyLevel.NONE -> pending(profileRisk.message)
+            checkin.level != SafetyLevel.NONE -> pending(checkin.message)
+            else -> routineEngine.generate(p)
+        }
+        val plan = if (candidate.days.isNotEmpty() && RoutineValidator.errors(candidate, p).isNotEmpty())
+            pending("La propuesta no cumple los límites del perfil o del catálogo. No se aplicó una rutina.")
+        else candidate
         saveRoutine(plan)
         return plan
     }
@@ -140,7 +147,8 @@ class ForjaRepository(
         trainingBlockReason(plan)?.let { return listOf(it) }
         val recent = dao.sessionsSince(today().minusDays(14).toEpochDay())
         val (newPlan, reasons) = routineEngine.evolve(plan, p, recent)
-        if (newPlan !== plan) saveRoutine(newPlan)
+        // No changing an active plan until a user-facing review/acceptance flow exists.
+        if (newPlan != plan) return reasons + "La propuesta no se aplicó: falta la confirmación de cambios."
         return reasons
     }
 
