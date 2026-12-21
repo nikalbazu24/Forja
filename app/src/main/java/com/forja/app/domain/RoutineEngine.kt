@@ -33,7 +33,11 @@ class LocalRoutineEngine : RoutineEngine {
         val chosenDays = profile.trainingDays.filter { it in 1..7 }.distinct().sorted()
         if (chosenDays.isEmpty() || chosenDays.size > 6) return reviewPlan(profile, "Revisa tus días disponibles para entrenar.")
         val days = chosenDays.size
-        val templates = templatesFor(profile.goal, days)
+        val secondary = profile.allGoals.drop(1)
+        val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
+        val templates = templatesFor(profile.goal, days).map { t ->
+            if (wantsCardio && t.cardioMinutes == 0) t.copy(cardioMinutes = 10) else t
+        }
         val weekdays = chosenDays
         val dose = doseFor(profile)
         val notes = mutableListOf<String>()
@@ -72,10 +76,11 @@ class LocalRoutineEngine : RoutineEngine {
         }
 
         if (profile.sleepHours < 6f) notes += "Tu descanso habitual es limitado: prioriza la recuperación y no aumentes la exigencia si estás fatigado."
+        if (secondary.isNotEmpty()) notes += "Objetivo principal: ${profile.goal.label}; objetivos adicionales: ${secondary.joinToString { it.label }}."
         notes += "Prioriza la técnica y una intensidad cómoda. El descanso no necesita compensarse."
         notes += "Siempre: si aparece dolor nuevo, mareo u otro síntoma, detén el ejercicio. Ante síntomas graves, busca atención urgente."
         val proposal = RoutinePlan(
-            name = "${profile.goal.label} · ${days} días",
+            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${days} días",
             goal = profile.goal,
             days = plannedDays,
             notes = notes,
@@ -107,13 +112,17 @@ class LocalRoutineEngine : RoutineEngine {
     private data class Dose(val sets: Int, val reps: Int, val holdSeconds: Int, val rest: Int)
 
     private fun doseFor(p: Profile): Dose {
-        var d = when (p.goal) {
+        fun base(g: Goal) = when (g) {
             Goal.MUSCLE -> Dose(4, 10, 40, 90)
             Goal.TONE -> Dose(3, 12, 35, 60)
             Goal.LOSE_WEIGHT -> Dose(2, 10, 30, 90)
             Goal.ENDURANCE -> Dose(3, 18, 40, 30)
             Goal.HEALTH -> Dose(2, 12, 30, 60)
         }
+        val weighted = p.allGoals.mapIndexed { i, g -> base(g) to if (i == 0) 2 else 1 }
+        val total = weighted.sumOf { it.second }
+        fun avg(f: (Dose) -> Int) = (weighted.sumOf { f(it.first) * it.second }.toDouble() / total).let { Math.round(it).toInt() }
+        var d = Dose(avg { it.sets }, avg { it.reps }, avg { it.holdSeconds }, avg { it.rest })
         d = when (p.level) {
             Level.BEGINNER -> d.copy(sets = (d.sets - 1).coerceAtLeast(2), holdSeconds = (d.holdSeconds - 10).coerceAtLeast(20), rest = d.rest + 15)
             Level.INTERMEDIATE -> d

@@ -51,6 +51,7 @@ data class Profile(
     val heightCm: Int? = null,
     val level: Level = Level.BEGINNER,
     val goal: Goal = Goal.HEALTH,
+    val goals: List<Goal> = emptyList(),
     val daysPerWeek: Int = 3,
     val minutesPerSession: Int = 40,
     val trainingDays: List<Int> = listOf(1, 3, 5), // 1 = lunes … 7 = domingo
@@ -68,6 +69,17 @@ data class Profile(
     val noImpact: Boolean
         get() = gentleOnly || age >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
             (weightKg != null && heightCm != null && bmi() >= 32f)
+
+    val allGoals: List<Goal>
+        get() = (listOf(goal) + goals).distinct()
+
+    /** Marca o desmarca un objetivo; el primero queda como principal. */
+    fun toggleGoal(g: Goal): Profile {
+        val list = if (goals.isEmpty()) mutableListOf() else allGoals.toMutableList()
+        if (g in list) { if (list.size > 1) list.remove(g) } else list.add(g)
+        if (list.isEmpty()) list.add(g)
+        return copy(goal = list.first(), goals = list)
+    }
 
     fun bmi(): Float {
         val w = weightKg ?: return 0f
