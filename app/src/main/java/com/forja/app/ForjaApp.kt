@@ -16,5 +16,6 @@ class ForjaApp : Application() {
         CrashReporter.install(this)
         repo = ForjaRepository(this, ForjaDatabase.create(this), Settings(this))
         DailyWorker.schedule(this)
+        com.forja.app.update.Updater.schedule(this)
     }
 }

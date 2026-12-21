@@ -128,6 +128,48 @@ class ForjaRepository(
         dao.insertRoutine(RoutineEntry(planJson = ForjaJson.encodeToString(plan)))
     }
 
+    /** Días de esta semana (desde mañana) a los que se puede mover la rutina de hoy: días de descanso sin rutina movida. */
+    suspend fun swapTargets(p: Profile): List<LocalDate> {
+        val t = today()
+        val sunday = t.plusDays((7 - t.dayOfWeek.value).toLong())
+        val out = mutableListOf<LocalDate>()
+        var d = t.plusDays(1)
+        while (!d.isAfter(sunday)) {
+            val e = dao.day(d.toEpochDay())
+            if (StreakRules.isRestDay(d, p.activeDays, e) && e?.swappedTraining != true) out += d
+            d = d.plusDays(1)
+        }
+        return out
+    }
+
+    /** Mueve lo de hoy a otro día: hoy pasa a ser descanso y ese día recibe la rutina. La racha no se rompe. */
+    suspend fun moveToday(target: LocalDate, routineIndex: Int) {
+        val t = today()
+        dao.upsertDay(dayOrNew(t).copy(swappedRest = true))
+        dao.upsertDay(dayOrNew(target).copy(swappedTraining = true, routineOverride = routineIndex))
+        afterChange()
+    }
+
+    /** Deshace el cambio de hoy. */
+    suspend fun undoSwapToday() {
+        val t = today()
+        dao.upsertDay(dayOrNew(t).copy(swappedRest = false))
+        val sunday = t.plusDays((7 - t.dayOfWeek.value).toLong())
+        var d = t.plusDays(1)
+        while (!d.isAfter(sunday)) {
+            dao.day(d.toEpochDay())?.takeIf { it.swappedTraining }?.let { dao.upsertDay(it.copy(swappedTraining = false, routineOverride = -1)); return afterChange() }
+            d = d.plusDays(1)
+        }
+        afterChange()
+    }
+
+    /** Mantiene la edad al día (cumpleaños) a partir de la fecha de nacimiento. */
+    suspend fun refreshAge() {
+        val p = settings.profile.first()
+        val now = p.currentAge()
+        if (p.birthDate != null && now != p.age) settings.saveProfile(p.copy(age = now))
+    }
+
     /** Revisa los días pasados: usa escudos si faltó un día y entrega escudos nuevos. */
     suspend fun settleStreaks() {
         val t = today()

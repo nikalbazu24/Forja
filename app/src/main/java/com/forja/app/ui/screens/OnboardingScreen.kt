@@ -1,6 +1,31 @@
 package com.forja.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.AirlineSeatReclineExtra
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MedicalServices
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.PregnantWoman
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.pager.HorizontalPager
@@ -169,7 +194,7 @@ fun OnboardingScreen() {
                         else -> "Siguiente"
                     },
                     Modifier.weight(1f),
-                    enabled = (step != 1 || p.name.isNotBlank()) && (step != 2 || p.goals.isNotEmpty()),
+                    enabled = (step != 1 || (p.name.isNotBlank() && p.birthDate != null)) && (step != 2 || p.goals.isNotEmpty()),
                 ) {
                     if (step == 0 && pager.currentPage < slides.lastIndex) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     else step++
@@ -284,12 +309,20 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
     val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
     when (step) {
         1 -> {
-            Title("Sobre ti", "Con esto ajusto la intensidad y la seguridad de tus rutinas.")
-            OutlinedTextField(p.name, { onChange(p.copy(name = it.take(30))) }, label = { Text("¿Cómo te llamo?") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors)
-            NumberField("Edad", p.age.toString(), fieldColors) { v -> v.toIntOrNull()?.let { onChange(p.copy(age = it.coerceIn(10, 100))) } }
-            NumberField("Peso en kg (opcional)", p.weightKg?.let { "%.0f".format(it) } ?: "", fieldColors) { v -> onChange(p.copy(weightKg = v.replace(',', '.').toFloatOrNull()?.coerceIn(25f, 300f))) }
-            NumberField("Estatura en cm (opcional)", p.heightCm?.toString() ?: "", fieldColors) { v -> onChange(p.copy(heightCm = v.toIntOrNull()?.coerceIn(100, 230))) }
-            Text("Tu peso y estatura solo se guardan en tu teléfono.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Title("¿Cómo te llamamos?", "Así te saludará tu coach cada día.")
+            NameCard(p.name) { onChange(p.copy(name = it.take(30))) }
+            BirthCard(p) { onChange(p.withBirthDate(it)) }
+            StepperCard(Icons.Rounded.MonitorWeight, Color(0xFFFF4F9A), "Peso (opcional)", p.weightKg?.let { "%.0f".format(it) }, "kg",
+                onDec = { onChange(p.copy(weightKg = ((p.weightKg ?: 71f) - 1f).coerceIn(30f, 250f))) },
+                onInc = { onChange(p.copy(weightKg = ((p.weightKg ?: 69f) + 1f).coerceIn(30f, 250f))) })
+            StepperCard(Icons.Rounded.Height, Fx.Lime, "Estatura (opcional)", p.heightCm?.toString(), "cm",
+                onDec = { onChange(p.copy(heightCm = ((p.heightCm ?: 171) - 1).coerceIn(100, 230))) },
+                onInc = { onChange(p.copy(heightCm = ((p.heightCm ?: 169) + 1).coerceIn(100, 230))) })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Lock, null, tint = Fx.Sub, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tus datos solo quedan en tu teléfono.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
         }
         2 -> {
             Title("¿Qué quieres lograr?", "Elige uno o varios. El primero será tu objetivo principal.")
@@ -316,20 +349,23 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             }
         }
         4 -> {
-            Title("Tus días de rutina", "Gimnasio o entrenamiento en casa. Tus deportes los agregas en el último paso.")
-            Text("Días de rutina", style = MaterialTheme.typography.titleSmall)
+            Title("Tus días de rutina", "Gimnasio o casa. Tus deportes se agregan al final.")
             val names = listOf("L", "M", "M", "J", "V", "S", "D")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (1..7).forEach { d ->
-                    Pill(names[d - 1], d in p.trainingDays, Modifier.weight(1f)) {
+                    DayTile(names[d - 1], d in p.trainingDays, Modifier.weight(1f)) {
                         val days = if (d in p.trainingDays) p.trainingDays - d else (p.trainingDays + d).sorted()
                         if (days.size in 1..6) onChange(p.copy(trainingDays = days, daysPerWeek = days.size.coerceIn(2, 6)))
                     }
                 }
             }
-            Text("${p.trainingDays.size} días por semana" + if (p.trainingDays.size < 2) " (mínimo recomendado: 2)" else "", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            Text("Minutos por sesión: ${p.minutesPerSession}", style = MaterialTheme.typography.titleSmall)
-            Slider(p.minutesPerSession.toFloat(), { onChange(p.copy(minutesPerSession = (it / 5).toInt() * 5)) }, valueRange = 15f..90f, colors = sliderColors())
+            Text("¿Cuánto tiempo por sesión?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 45, 60, 90).forEach { m ->
+                    MinutesTile(m, p.minutesPerSession == m, Modifier.weight(1f)) { onChange(p.copy(minutesPerSession = m)) }
+                }
+            }
+            WeeklyMeter(p)
         }
         5 -> {
             Title("¿Con qué entrenas?", "Marca todo lo que tengas a mano.")
@@ -346,22 +382,23 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             }
         }
         6 -> {
-            Title("Tu salud", "Todo lo que marques cambia los ejercicios para cuidarte. Nada sale de tu teléfono.")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Condition.entries.forEach { c ->
-                    Pill(c.label, c in p.conditions) {
-                        onChange(p.copy(conditions = if (c in p.conditions) p.conditions - c else p.conditions + c))
+            Title("Tu salud", "Lo que marques cambia los ejercicios para cuidarte.")
+            Condition.entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { c ->
+                        val (icon, color) = conditionLook(c)
+                        ConditionTile(c.label, icon, color, c in p.conditions, Modifier.weight(1f)) {
+                            onChange(p.copy(conditions = if (c in p.conditions) p.conditions - c else p.conditions + c))
+                        }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("¿Un médico te ha indicado límites para hacer ejercicio?", style = MaterialTheme.typography.titleSmall)
-                }
-                Switch(p.medicalRestriction, { onChange(p.copy(medicalRestriction = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
-            }
-            Text("¿Cuántas horas duermes normalmente? ${"%.1f".format(p.sleepHours)} h", style = MaterialTheme.typography.titleSmall)
-            Slider(p.sleepHours, { onChange(p.copy(sleepHours = (it * 2).toInt() / 2f)) }, valueRange = 3f..11f, colors = sliderColors())
+            MedicalCard(p.medicalRestriction) { onChange(p.copy(medicalRestriction = it)) }
+            StepperCard(Icons.Rounded.Bedtime, Color(0xFF5DA9FF), "Horas de sueño", "%.1f".format(p.sleepHours), "h",
+                hint = if (p.sleepHours < 7f) "menos de lo ideal" else "muy bien", hintColor = if (p.sleepHours < 7f) Fx.Gold else Fx.Lime,
+                onDec = { onChange(p.copy(sleepHours = (p.sleepHours - 0.5f).coerceIn(3f, 11f))) },
+                onInc = { onChange(p.copy(sleepHours = (p.sleepHours + 0.5f).coerceIn(3f, 11f))) })
             if (p.gentleOnly) InfoBox("Tu rutina será suave. Muéstrala a tu médico antes de empezar.", color = Fx.Gold, title = "Importante")
         }
         else -> {
@@ -591,5 +628,215 @@ private fun GearTile(title: String, icon: ImageVector, color: Color, selected: B
                 Icon(Icons.Rounded.Check, null, tint = Fx.Bg, modifier = Modifier.size(15.dp))
             }
         }
+    }
+}
+
+// ─────────────────────────── Registro: tarjetas con el mismo estilo ───────────────────────────
+
+private val cardShape = RoundedCornerShape(22.dp)
+
+@Composable
+private fun NameCard(name: String, onChange: (String) -> Unit) {
+    val bd by animateColorAsState(if (name.isNotBlank()) Fx.Ember else Fx.Line, tween(250), label = "nbd")
+    Row(
+        Modifier.fillMaxWidth().clip(cardShape).background(Fx.Surface).border(1.5.dp, bd, cardShape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(Fx.brand), contentAlignment = Alignment.Center) {
+            AnimatedContent(name.trim().firstOrNull()?.uppercase() ?: "?", label = "ini") { Text(it, style = MaterialTheme.typography.headlineLarge, color = Fx.Bg) }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Tu nombre o apodo", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+            BasicTextField(
+                value = name, onValueChange = onChange, singleLine = true,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(color = Fx.Text, fontFamily = com.forja.app.ui.theme.Body, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Fx.Ember),
+                decorationBox = { inner ->
+                    if (name.isEmpty()) Text("Ej: Nico", style = MaterialTheme.typography.headlineMedium.copy(fontFamily = com.forja.app.ui.theme.Body), color = Fx.Line)
+                    inner()
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BirthCard(p: Profile, onPick: (java.time.LocalDate) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val date = p.birthDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", java.util.Locale("es", "CL")) }
+    val color = Fx.Gold
+    Row(
+        Modifier.fillMaxWidth().pressable({ open = true }).clip(cardShape).background(Fx.Surface)
+            .border(1.5.dp, if (date != null) color else Fx.Line, cardShape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BouncyIcon(Icons.Rounded.Cake, color, date != null, 48.dp, 26.dp, RoundedCornerShape(15.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Fecha de nacimiento", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+            if (date != null) {
+                Text(date.format(fmt), style = MaterialTheme.typography.titleMedium)
+                Text("${p.currentAge()} años", style = MaterialTheme.typography.titleLarge, color = color)
+            } else Text("Toca para elegirla", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
+        }
+        Icon(Icons.Rounded.EditCalendar, null, tint = color)
+    }
+    if (open) {
+        val initial = (date ?: java.time.LocalDate.now().minusYears(30)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = initial,
+            yearRange = 1920..java.time.LocalDate.now().year - 8,
+            initialDisplayMode = DisplayMode.Input,
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton({
+                    state.selectedDateMillis?.let { ms -> onPick(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+                    open = false
+                }) { Text("Listo", color = Fx.Ember) }
+            },
+            dismissButton = { TextButton({ open = false }) { Text("Cancelar", color = Fx.Sub) } },
+            colors = DatePickerDefaults.colors(containerColor = Fx.Surface),
+        ) {
+            DatePicker(
+                state = state,
+                title = { Text("Tu fecha de nacimiento", modifier = Modifier.padding(start = 24.dp, top = 20.dp), style = MaterialTheme.typography.titleLarge) },
+                colors = DatePickerDefaults.colors(containerColor = Fx.Surface, selectedDayContainerColor = Fx.Ember, todayDateBorderColor = Fx.Ember),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepperCard(
+    icon: ImageVector, color: Color, label: String, value: String?, unit: String,
+    hint: String? = null, hintColor: Color = Fx.Sub, onDec: () -> Unit, onInc: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(cardShape).background(Fx.Surface).border(1.5.dp, if (value != null) color.copy(alpha = 0.5f) else Fx.Line, cardShape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BouncyIcon(icon, color, value != null, 48.dp, 26.dp, RoundedCornerShape(15.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+            Row(verticalAlignment = Alignment.Bottom) {
+                AnimatedContent(value ?: "—", transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) }, label = "sv") {
+                    Text(it, style = MaterialTheme.typography.headlineLarge)
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(if (value == null) "sin indicar" else unit, style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.padding(bottom = 5.dp))
+            }
+            if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = hintColor)
+        }
+        RoundButton("−", Fx.Surface2, Fx.Text, "Menos", onDec)
+        Spacer(Modifier.width(8.dp))
+        RoundButton("+", color, Fx.Bg, "Más", onInc)
+    }
+}
+
+@Composable
+private fun RoundButton(text: String, bg: Color, fg: Color, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(46.dp).pressable(onClick).clip(CircleShape).background(bg)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = MaterialTheme.typography.titleLarge, color = fg) }
+}
+
+@Composable
+private fun DayTile(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(Fx.Ember, selected)
+    val shape = RoundedCornerShape(16.dp)
+    val sc by animateFloatAsState(if (selected) 1.06f else 1f, spring(dampingRatio = 0.4f, stiffness = 400f), label = "dt")
+    Column(
+        modifier.heightIn(min = 88.dp).pressable(onClick).clip(shape).background(Fx.Surface)
+            .background(Brush.verticalGradient(listOf(tint, Color.Transparent))).border(1.5.dp, bd, shape).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.headlineMedium, color = if (selected) Fx.Text else Fx.Sub, modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
+        Spacer(Modifier.height(6.dp))
+        Text(if (selected) "RUTINA" else "libre", style = MaterialTheme.typography.labelSmall, color = if (selected) Fx.Ember else Fx.Sub)
+    }
+}
+
+@Composable
+private fun MinutesTile(minutes: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(Fx.Ember, selected)
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.heightIn(min = 104.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint).border(1.5.dp, bd, shape).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        val sweep by animateFloatAsState(if (selected) minutes / 90f else minutes / 180f, tween(400), label = "mt")
+        androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
+            val sw = 4.dp.toPx()
+            drawArc(Fx.Line, 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            drawArc(if (selected) Fx.Ember else Fx.Sub, -90f, 360f * sweep, false, style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("$minutes", style = MaterialTheme.typography.headlineMedium)
+        Text("min", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+    }
+}
+
+@Composable
+private fun WeeklyMeter(p: Profile) {
+    val weekly = p.gymDays.size * p.minutesPerSession + p.sportPlans.sumOf { it.minutes * it.days.size }
+    val progress by animateFloatAsState((weekly / 150f).coerceIn(0f, 1f), tween(450), label = "wm")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Fx.Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row {
+            Text("$weekly min a la semana", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(if (weekly >= 150) "¡Meta OMS cumplida!" else "Te faltan ${150 - weekly} min", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
+        }
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Fx.Surface2)) {
+            Box(Modifier.fillMaxWidth(progress).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Brush.horizontalGradient(listOf(Fx.Gold, Fx.Ember, Fx.Lime))))
+        }
+        Text("La OMS recomienda al menos 150 minutos de actividad a la semana.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+    }
+}
+
+private fun conditionLook(c: Condition): Pair<ImageVector, Color> = when (c) {
+    Condition.KNEE -> Icons.AutoMirrored.Rounded.DirectionsWalk to Fx.Ember
+    Condition.LOWER_BACK -> Icons.Rounded.AirlineSeatReclineExtra to Fx.Gold
+    Condition.SHOULDER -> Icons.Rounded.AccessibilityNew to Color(0xFFFF4F9A)
+    Condition.WRIST -> Icons.Rounded.PanTool to Color(0xFFB78CFF)
+    Condition.ANKLE -> Icons.AutoMirrored.Rounded.DirectionsRun to Color(0xFF5DA9FF)
+    Condition.HYPERTENSION -> Icons.Rounded.Speed to Fx.Danger
+    Condition.HEART -> Icons.Rounded.MonitorHeart to Fx.Danger
+    Condition.ASTHMA -> Icons.Rounded.Air to Color(0xFF5DA9FF)
+    Condition.DIABETES -> Icons.Rounded.WaterDrop to Fx.Gold
+    Condition.PREGNANCY -> Icons.Rounded.PregnantWoman to Fx.Lime
+}
+
+@Composable
+private fun ConditionTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(color, selected)
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier.heightIn(min = 62.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint).border(1.5.dp, bd, shape).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BouncyIcon(icon, color, selected, 38.dp, 21.dp, RoundedCornerShape(11.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun MedicalCard(on: Boolean, onChange: (Boolean) -> Unit) {
+    val (bd, tint) = optionColors(Fx.Danger, on)
+    Row(
+        Modifier.fillMaxWidth().pressable({ onChange(!on) }).clip(cardShape).background(Fx.Surface).background(tint).border(1.5.dp, bd, cardShape).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BouncyIcon(Icons.Rounded.MedicalServices, Fx.Danger, on, 44.dp, 24.dp, RoundedCornerShape(13.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("Un médico me indicó límites para hacer ejercicio", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Danger))
     }
 }

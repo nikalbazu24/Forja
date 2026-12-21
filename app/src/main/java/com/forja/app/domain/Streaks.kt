@@ -23,11 +23,15 @@ data class WeekDot(val date: LocalDate, val label: String, val trained: Boolean,
 object StreakRules {
     private val labels = listOf("L", "M", "M", "J", "V", "S", "D")
 
-    fun isRestDay(date: LocalDate, trainingDays: List<Int>): Boolean =
-        trainingDays.isNotEmpty() && date.dayOfWeek.value !in trainingDays
+    /** Descanso: día no activo en tu semana, o día que cambiaste por descanso. Un día que recibió una rutina movida deja de serlo. */
+    fun isRestDay(date: LocalDate, trainingDays: List<Int>, d: DayEntry? = null): Boolean = when {
+        d?.swappedRest == true -> true
+        d?.swappedTraining == true -> false
+        else -> trainingDays.isNotEmpty() && date.dayOfWeek.value !in trainingDays
+    }
 
     fun trainOk(d: DayEntry?, date: LocalDate, trainingDays: List<Int>): Boolean =
-        (d?.trained == true) || (d?.shieldUsedTrain == true) || isRestDay(date, trainingDays)
+        (d?.trained == true) || (d?.shieldUsedTrain == true) || isRestDay(date, trainingDays, d)
 
     fun foodOk(d: DayEntry?): Boolean = (d?.ateWell == true) || (d?.shieldUsedFood == true)
 
@@ -60,7 +64,7 @@ object StreakRules {
             WeekDot(
                 date = date, label = labels[i],
                 trained = d?.trained == true, ateWell = d?.ateWell == true,
-                rest = isRestDay(date, trainingDays), shield = d?.shieldUsedTrain == true,
+                rest = isRestDay(date, trainingDays, d), shield = d?.shieldUsedTrain == true,
                 isToday = date == today, future = date.isAfter(today),
             )
         }

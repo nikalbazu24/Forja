@@ -44,6 +44,7 @@ enum class Condition(val label: String, val advice: String) {
 data class Profile(
     val name: String = "",
     val age: Int = 30,
+    val birthDate: String? = null,   // AAAA-MM-DD; si existe, la edad se calcula desde aquí
     val weightKg: Float? = null,
     val heightCm: Int? = null,
     val level: Level = Level.BEGINNER,
@@ -71,6 +72,12 @@ data class Profile(
     val noImpact: Boolean
         get() = gentleOnly || age >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
             (weightKg != null && heightCm != null && bmi() >= 32f)
+
+    /** Edad real calculada desde la fecha de nacimiento (o la guardada si no hay fecha). */
+    fun currentAge(today: java.time.LocalDate = java.time.LocalDate.now()): Int =
+        birthDate?.let { runCatching { java.time.Period.between(java.time.LocalDate.parse(it), today).years }.getOrNull() } ?: age
+
+    fun withBirthDate(date: java.time.LocalDate): Profile = copy(birthDate = date.toString(), age = java.time.Period.between(date, java.time.LocalDate.now()).years)
 
     val allGoals: List<Goal>
         get() = (listOf(goal) + goals).distinct()

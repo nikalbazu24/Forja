@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,6 +120,13 @@ fun MoreScreen(nav: NavController) {
                 Switch(reminders, { scope.launch { repo.settings.setReminders(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
             }
         }
+        var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
+        var checking by remember { mutableStateOf(false) }
+        var upToDate by remember { mutableStateOf(false) }
+        MenuRow(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión actual ${BuildConfig.VERSION_NAME}") {
+            if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
+        }
+        update?.let { UpdateDialog(it) { update = null } }
         MenuRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con la información de tu teléfono") {
             val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
             val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)

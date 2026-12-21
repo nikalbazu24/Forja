@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.SportsScore
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
@@ -148,8 +149,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val date = repo.today()
     val weekday = date.dayOfWeek.value
     val sportToday = profile.sportOn(weekday)
-    val todayPlanIndex = plan?.days?.indexOfFirst { it.weekday == weekday && it.sport == null } ?: -1
-    val restDay = StreakRules.isRestDay(date, profile.activeDays)
+    val todayPlanIndex = when {
+        today?.swappedRest == true -> -1
+        (today?.routineOverride ?: -1) >= 0 -> today!!.routineOverride
+        else -> plan?.days?.indexOfFirst { it.weekday == weekday && it.sport == null } ?: -1
+    }
+    val restDay = StreakRules.isRestDay(date, profile.activeDays, today)
+    var showChange by remember { mutableStateOf(false) }
     val trained = today?.trained == true
     val ate = today?.ateWell == true
 
@@ -210,19 +216,27 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
             // Lo que toca hoy
             when {
-                sportToday != null -> TodayCard(
+                today?.swappedRest == true -> TodayCard(
+                    "HOY", "Cambiaste hoy por descanso", "Tu rutina quedó para otro día de esta semana. Tu racha está a salvo.",
+                    Icons.Rounded.SwapHoriz, Fx.Blue, action = null, secondary = "Deshacer el cambio",
+                ) { scope.launch { repo.undoSwapToday() } }
+                sportToday != null && todayPlanIndex < 0 -> TodayCard(
                     "HOY TOCA", sportToday.sport.label,
                     if (trained) "¡Bien! Tu deporte ya cuenta para la racha." else "Tu deporte es tu entrenamiento de hoy. Márcalo cuando vuelvas.",
                     Icons.Rounded.SportsScore, Fx.Ember,
                     action = if (trained) null else "Fui a ${sportToday.sport.label.lowercase()}",
+                    secondary = if (trained) null else "Hice otra cosa hoy", onSecondary = { showChange = true },
                 ) {
                     val type = if (sportToday.sport.team) SessionType.SPORT_TEAM else SessionType.SPORT_SOLO
                     scope.launch { repo.logSession(type, sportToday.sport.label, sportToday.minutes, 6, "") }
                 }
                 plan != null && todayPlanIndex >= 0 -> {
                     val d = plan!!.days[todayPlanIndex]
-                    TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min", Icons.Rounded.FitnessCenter, Fx.Gold,
-                        action = if (trained) null else "Empezar entrenamiento") { nav.navigate("workout/$todayPlanIndex") }
+                    TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min" + if ((today?.routineOverride ?: -1) >= 0) " · movida a hoy" else "",
+                        Icons.Rounded.FitnessCenter, Fx.Gold,
+                        action = if (trained) null else "Empezar entrenamiento",
+                        secondary = if (trained) null else "Cambiar lo de hoy", onSecondary = { showChange = true },
+                    ) { nav.navigate("workout/$todayPlanIndex") }
                 }
                 plan == null -> TodayCard("TU PLAN", "Crea tu rutina", "Según tus objetivos, tu nivel, tus deportes y tu salud.", Icons.Rounded.AutoAwesome, Fx.Gold, action = "Crear") { goToTab(1) }
                 restDay -> TodayCard("HOY", "Descanso planificado", "Tu racha está a salvo. Caminar 20 minutos o estirar ayuda a recuperar.", Icons.Rounded.Spa, Fx.Blue, action = null) {}
@@ -260,6 +274,11 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         )
     }
     if (showCheckin) CheckinSheet(today, onDismiss = { showCheckin = false })
+    if (showChange) ChangeTodaySheet(
+        profile = profile, routineIndex = todayPlanIndex,
+        onDismiss = { showChange = false },
+        onOtherActivity = { showChange = false; showLog = true },
+    )
 
     crash?.let { report ->
         var note by remember { mutableStateOf("") }
@@ -320,7 +339,10 @@ private fun HeroHabit(
 }
 
 @Composable
-private fun TodayCard(label: String, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, action: String?, onAction: () -> Unit) {
+private fun TodayCard(
+    label: String, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, action: String?,
+    secondary: String? = null, onSecondary: (() -> Unit)? = null, onAction: () -> Unit,
+) {
     ForjaCard(border = Fx.Line) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -336,6 +358,10 @@ private fun TodayCard(label: String, title: String, sub: String, icon: androidx.
         if (action != null) {
             Spacer(Modifier.height(12.dp))
             PrimaryButton(action, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow, onClick = onAction)
+        }
+        if (secondary != null) {
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(secondary, Modifier.fillMaxWidth(), icon = Icons.Rounded.SwapHoriz, onClick = onSecondary ?: onAction)
         }
     }
 }
@@ -544,3 +570,37 @@ private fun QuickLogSheet(initialType: SessionType, initialTitle: String?, initi
     }
 }
 
+
+/** Cambiar lo de hoy sin perder la racha: registrar otra actividad o mover la rutina a un día libre de esta semana. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChangeTodaySheet(profile: Profile, routineIndex: Int, onDismiss: () -> Unit, onOtherActivity: () -> Unit) {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
+    var targets by remember { mutableStateOf<List<java.time.LocalDate>>(emptyList()) }
+    LaunchedEffect(Unit) { targets = repo.swapTargets(profile) }
+    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEEE d", es) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Cambiar lo de hoy", style = MaterialTheme.typography.headlineMedium)
+            Text("Tu racha no se rompe: lo importante es moverte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+            ForjaCard(color = Fx.EmberDeep, border = Fx.Ember, onClick = onOtherActivity) {
+                Text("Hice otra actividad", style = MaterialTheme.typography.titleMedium)
+                Text("Básquetbol, fútbol, una caminata larga… Regístrala y cuenta como entrenamiento de hoy.", style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            }
+            if (routineIndex >= 0) {
+                Text("Mover la rutina de hoy a…", style = MaterialTheme.typography.titleMedium)
+                if (targets.isEmpty()) {
+                    InfoBox("No quedan días libres esta semana. Puedes hacer una versión corta hoy o registrar otra actividad.", color = Fx.Gold)
+                } else {
+                    targets.forEach { d ->
+                        SecondaryButton(d.format(fmt).replaceFirstChar { it.uppercase() }, Modifier.fillMaxWidth(), icon = Icons.Rounded.SwapHoriz) {
+                            scope.launch { repo.moveToday(d, routineIndex); onDismiss() }
+                        }
+                    }
+                    Text("Hoy pasa a ser descanso y ese día recibe tu rutina.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                }
+            }
+        }
+    }
+}

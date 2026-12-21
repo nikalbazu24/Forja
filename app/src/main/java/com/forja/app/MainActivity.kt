@@ -19,6 +19,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +64,7 @@ class MainActivity : ComponentActivity() {
 private fun ForjaRoot() {
     val repo = LocalRepo.current
     val onboarded: Boolean? by repo.settings.onboarded.collectAsState(initial = null)
-    LaunchedEffect(Unit) { repo.settleStreaks() }
+    LaunchedEffect(Unit) { repo.refreshAge(); repo.settleStreaks() }
 
     AnimatedContent(
         targetState = onboarded,
@@ -79,6 +82,12 @@ private fun ForjaRoot() {
 @Composable
 private fun AppNav() {
     val nav = rememberNavController()
+    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val info = com.forja.app.update.Updater.check()
+        if (info != null && info.tag != com.forja.app.ui.screens.UpdateSession.postponed) update = info
+    }
+    update?.let { com.forja.app.ui.screens.UpdateDialog(it) { update = null } }
     val enter = slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(320))
     val exit = slideOutHorizontally(tween(320)) { -it / 5 } + fadeOut(tween(200))
     val popEnter = slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))

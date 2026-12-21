@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Un día del calendario: rachas y chequeo de cómo te sientes. */
@@ -29,6 +31,9 @@ data class DayEntry(
     val waterGlasses: Int = 0,
     val pain: Boolean = false,
     val painNote: String = "",
+    val swappedRest: Boolean = false,      // este día se cambió por descanso (la rutina se movió)
+    val swappedTraining: Boolean = false,  // este día recibió una rutina movida desde otro día
+    val routineOverride: Int = -1,         // índice del día de rutina que se hace aquí (si se movió)
 )
 
 /** Una sesión de actividad física registrada. */
@@ -97,12 +102,21 @@ interface ForjaDao {
     suspend fun insertRoutine(r: RoutineEntry): Long
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 1, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 2, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2).build()
+
+        /** v2: permite cambiar días (mover la rutina) sin perder datos. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE days ADD COLUMN swappedRest INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE days ADD COLUMN swappedTraining INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE days ADD COLUMN routineOverride INTEGER NOT NULL DEFAULT -1")
+            }
+        }
     }
 }
