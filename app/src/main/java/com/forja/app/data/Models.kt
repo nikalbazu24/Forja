@@ -41,6 +41,9 @@ enum class Condition(val label: String, val advice: String) {
 }
 
 @Serializable
+enum class MedicationStatus { UNKNOWN, NONE, RELEVANT_OR_UNSURE }
+
+@Serializable
 data class Profile(
     val name: String = "",
     val age: Int = 30,
@@ -59,6 +62,9 @@ data class Profile(
     val sleepHours: Float = 7f,
     val sports: List<String> = emptyList(),          // (antiguo, sin uso)
     val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
+    val healthScreeningConfirmed: Boolean = false,
+    val medicationStatus: MedicationStatus = MedicationStatus.UNKNOWN,
+    val otherHealthConcern: Boolean = false,
 ) {
     val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
     /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */
@@ -70,14 +76,14 @@ data class Profile(
     val gentleOnly: Boolean
         get() = medicalRestriction || Condition.HEART in conditions || Condition.PREGNANCY in conditions
     val noImpact: Boolean
-        get() = gentleOnly || age >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
+        get() = gentleOnly || currentAge() >= 60 || Condition.KNEE in conditions || Condition.ANKLE in conditions ||
             (weightKg != null && heightCm != null && bmi() >= 32f)
 
     /** Edad real calculada desde la fecha de nacimiento (o la guardada si no hay fecha). */
     fun currentAge(today: java.time.LocalDate = java.time.LocalDate.now()): Int =
         birthDate?.let { runCatching { java.time.Period.between(java.time.LocalDate.parse(it), today).years }.getOrNull() } ?: age
 
-    fun withBirthDate(date: java.time.LocalDate): Profile = copy(birthDate = date.toString(), age = java.time.Period.between(date, java.time.LocalDate.now()).years)
+    fun withBirthDate(date: java.time.LocalDate): Profile = copy(healthScreeningConfirmed = false, birthDate = date.toString(), age = java.time.Period.between(date, java.time.LocalDate.now()).years)
 
     val allGoals: List<Goal>
         get() = (listOf(goal) + goals).distinct()

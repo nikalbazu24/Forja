@@ -72,7 +72,11 @@ private suspend fun load(context: Context): WData {
     val streak = repo.currentStreaks()
     val personality = repo.settings.personality.first()
     val mood = day?.mood ?: 0
-    val coach = if (mood > 0) MoodRules.message(mood, personality, profile.name)
+    val health = com.forja.app.domain.SafetyEngine.assessProfile(profile)
+    val risk = com.forja.app.domain.SafetyEngine.assessCheckin(day)
+    val coach = if (risk.level != com.forja.app.domain.SafetyLevel.NONE) "Pausa: revisa tu chequeo en Forja."
+    else if (health.level != com.forja.app.domain.SafetyLevel.NONE) "Revisa tu perfil en Forja."
+    else if (mood > 0) MoodRules.message(mood, personality, profile.name, day)
     else repo.coach.dailyTip(personality, profile, streak.train, repo.today().dayOfYear)
     return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, WellbeingRules.waterGoal(profile))
 }

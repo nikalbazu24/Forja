@@ -162,6 +162,11 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         (today?.routineOverride ?: -1) >= 0 -> today!!.routineOverride
         else -> plan?.days?.indexOfFirst { it.weekday == weekday && it.sport == null } ?: -1
     }
+    val safety = com.forja.app.domain.SafetyEngine.assessCheckin(today).let {
+        if (it.level == com.forja.app.domain.SafetyLevel.NONE) com.forja.app.domain.SafetyEngine.assessProfile(profile) else it
+    }
+    val blocked = safety.level != com.forja.app.domain.SafetyLevel.NONE
+    val recovering = com.forja.app.domain.WellbeingRules.readiness(today) == com.forja.app.domain.Readiness.REST
     val restDay = StreakRules.isRestDay(date, profile.activeDays, today)
     var showChange by remember { mutableStateOf(false) }
     val trained = today?.trained == true
@@ -195,7 +200,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
             MoodSection(
                 day = today, personality = personality, name = profile.name,
-                hasRoutineToday = plan != null && todayPlanIndex >= 0 && !trained,
+                hasRoutineToday = todayPlanIndex in (plan?.days?.indices ?: IntRange.EMPTY) && !trained && !blocked && !recovering,
                 onMood = { m -> scope.launch { repo.setMood(m) } },
                 onAdapt = { a -> scope.launch { repo.setAdaptation(a) } },
             )
@@ -231,6 +236,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
             // Lo que toca hoy
             when {
+                blocked -> TodayCard("COACH", "Revisión necesaria", safety.message, Icons.Rounded.Spa, Fx.Gold, action = null) {}
+                recovering -> TodayCard("HOY", "Recuperación", "Tu chequeo sugiere descansar. No necesitas compensar.", Icons.Rounded.Spa, Fx.Blue, action = null) {}
                 today?.swappedRest == true -> TodayCard(
                     "HOY", "Cambiaste hoy por descanso", "Tu rutina quedó para otro día de esta semana. Tu racha está a salvo.",
                     Icons.Rounded.SwapHoriz, Fx.Blue, action = null, secondary = "Deshacer el cambio",
@@ -245,9 +252,9 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     val type = if (sportToday.sport.team) SessionType.SPORT_TEAM else SessionType.SPORT_SOLO
                     scope.launch { repo.logSession(type, sportToday.sport.label, sportToday.minutes, 6, "") }
                 }
-                plan != null && todayPlanIndex >= 0 -> {
-                    val adaptation = today?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
-                    val d = com.forja.app.domain.MoodRules.apply(plan!!.days[todayPlanIndex], adaptation)
+                plan != null && todayPlanIndex >= 0 && todayPlanIndex < (plan?.days?.size ?: 0) -> {
+                    val adaptation = today?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.MoodRules.recommend(today?.mood ?: 0, today)
+                    val d = com.forja.app.domain.MoodRules.apply(plan!!.days[todayPlanIndex], com.forja.app.domain.MoodRules.resolve(adaptation, today))
                     TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min" + if ((today?.routineOverride ?: -1) >= 0) " · movida a hoy" else "",
                         Icons.Rounded.FitnessCenter, Fx.Gold,
                         action = if (trained) null else "Empezar entrenamiento",
@@ -642,7 +649,7 @@ private fun MoodSection(
     day: DayEntry?, personality: com.forja.app.data.Personality, name: String, hasRoutineToday: Boolean,
     onMood: (Int) -> Unit, onAdapt: (com.forja.app.domain.Adaptation) -> Unit,
 ) {
-    val mood = day?.mood ?: 0
+    val mood = (day?.mood ?: 0).coerceIn(0, 5)
     var expanded by remember(mood) { mutableStateOf(mood == 0) }
     val accent = if (mood > 0) moodColors[mood - 1] else Fx.Line
     val bd by animateColorAsState(accent.copy(alpha = if (mood > 0) 0.6f else 1f), tween(300), label = "mbd")
@@ -681,7 +688,7 @@ private fun MoodSection(
                     LogoMark(36.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        com.forja.app.domain.MoodRules.message(mood.coerceAtLeast(1), personality, name),
+                        com.forja.app.domain.MoodRules.message(mood.coerceAtLeast(1), personality, name, day),
                         style = MaterialTheme.typography.bodyMedium, color = Fx.Bg,
                         modifier = Modifier.clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp))
                             .background(Fx.Ember).padding(horizontal = 14.dp, vertical = 11.dp),
@@ -691,7 +698,7 @@ private fun MoodSection(
                     val rec = com.forja.app.domain.MoodRules.recommend(mood, day)
                     val chosen = day?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: rec
                     Text("¿Cómo entrenamos hoy?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
-                    com.forja.app.domain.MoodRules.options(rec).forEach { a ->
+                    com.forja.app.domain.MoodRules.options(rec, day).forEach { a ->
                         AdaptOption(a, selected = chosen == a, recommended = a == rec) { onAdapt(a) }
                     }
                     Text("Cualquier opción cuenta para tu racha. Puedes cambiarla durante el día.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)

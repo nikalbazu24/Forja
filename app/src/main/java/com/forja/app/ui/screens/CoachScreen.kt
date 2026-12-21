@@ -1,5 +1,7 @@
 package com.forja.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -31,6 +33,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,13 +58,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.forja.app.LocalRepo
 import com.forja.app.data.Personality
+import com.forja.app.data.ai.ForjaModel
 import com.forja.app.data.Profile
 import com.forja.app.domain.StreakState
 import com.forja.app.ui.components.ChoiceCard
 import com.forja.app.ui.components.InfoBox
 import com.forja.app.ui.components.LogoMark
 import com.forja.app.ui.theme.Fx
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private data class Msg(val fromUser: Boolean, val text: String)
@@ -75,6 +81,11 @@ fun CoachScreen() {
     var input by rememberSaveable { mutableStateOf("") }
     var typing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val modelState by repo.localModels.state.collectAsState()
+    var modelJob by remember { mutableStateOf<Job?>(null) }
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) modelJob = scope.launch { repo.localModels.importModel(uri) }
+    }
 
     LaunchedEffect(messages.size, typing) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size + 1) }
 
@@ -91,7 +102,7 @@ fun CoachScreen() {
                         Spacer(Modifier.size(12.dp))
                         Column {
                             Text("Tu coach", style = MaterialTheme.typography.headlineLarge)
-                            Text("Entrenamiento, comida, descanso y rachas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                            Text("Entrenamiento, deportes, ánimo y progreso.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                         }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,7 +112,51 @@ fun CoachScreen() {
                             }
                         }
                     }
-                    InfoBox("La IA del coach se conectará pronto. Mientras, respondo con consejos básicos y seguros.", title = "Versión preliminar")
+                    val mode = if (modelState.active != null) "Forja AI · local" else "Forja Lite · local"
+                    InfoBox(
+                        modelState.notice ?: if (modelState.active != null)
+                            "El modelo interpreta tus consultas en este teléfono; las respuestas utilizan reglas y datos verificados."
+                        else "El coach funciona sin modelos ni internet. Instala pesos oficiales para mejorar la comprensión de tus mensajes.",
+                        title = mode
+                    )
+                    Text("Puedes preguntar: ¿Qué toca hoy?, ¿cuántas sesiones llevo?, ¿qué deportes tengo?, ¿cómo adapto mi rutina?", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    TextButton(enabled = !typing, onClick = { messages.clear(); input = ""; repo.resetCoachContext() }) { Text("Nueva conversación") }
+                    if (modelState.nativeAvailable) {
+                        if (modelState.busy && modelState.percent != null) {
+                            LinearProgressIndicator(progress = (modelState.percent ?: 0) / 100f, modifier = Modifier.fillMaxWidth())
+                        }
+                        val locked = typing || modelState.busy
+                        ForjaModel.entries.forEach { model ->
+                            val installed = model in modelState.installed
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${model.label} · ${model.sizeLabel}", style = MaterialTheme.typography.titleSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    OutlinedButton(
+                                        enabled = !locked && modelState.active != model,
+                                        onClick = {
+                                            modelJob = scope.launch {
+                                                if (installed) repo.localModels.select(model) else repo.localModels.download(model)
+                                            }
+                                        },
+                                    ) { Text(if (modelState.active == model) "Activo" else if (installed) "Activar" else "Descargar") }
+                                    if (installed) TextButton(
+                                        enabled = !locked,
+                                        onClick = { modelJob = scope.launch { repo.localModels.remove(model) } }
+                                    ) { Text("Eliminar") }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(enabled = !locked, onClick = { modelPicker.launch(arrayOf("*/*")) }) { Text("Importar GGUF") }
+                            if (modelState.active != null) TextButton(enabled = !locked, onClick = {
+                                modelJob = scope.launch { repo.localModels.select(null) }
+                            }) { Text("Usar Lite") }
+                        }
+                        if (modelState.busy && !typing) TextButton(onClick = { modelJob?.cancel() }) { Text("Cancelar instalación") }
+                        if (typing) TextButton(onClick = { repo.localModels.cancelInference() }) { Text("Detener inferencia") }
+                    } else {
+                        Text("Este APK no incluye un motor nativo compatible. Las funciones básicas siguen disponibles.", color = Fx.Sub, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             item {
@@ -112,20 +167,27 @@ fun CoachScreen() {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                input, { input = it }, modifier = Modifier.weight(1f),
+                input, { input = it.take(1000) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Escribe a tu coach…") }, maxLines = 4,
                 shape = RoundedCornerShape(22.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line),
             )
             IconButton(
+                enabled = !typing && !modelState.busy,
                 onClick = {
                     val text = input.trim()
                     if (text.isEmpty() || typing) return@IconButton
                     messages += Msg(true, text); input = ""; typing = true
                     scope.launch {
-                        delay(700)
-                        messages += Msg(false, repo.coach.reply(text, personality, profile, streak.train))
-                        typing = false
+                        try {
+                            messages += Msg(false, repo.coachReply(text, personality))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            messages += Msg(false, "No pude acceder a tus datos locales. Intenta nuevamente.")
+                        } finally {
+                            typing = false
+                        }
                     }
                 },
             ) { Icon(Icons.AutoMirrored.Rounded.Send, "Enviar", tint = Fx.Ember) }

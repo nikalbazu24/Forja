@@ -44,6 +44,7 @@ object Updater {
     private fun buildOf(tag: String): Int = tag.substringAfterLast('.').toIntOrNull() ?: 0
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+        if (BuildConfig.FORJA_EXPERIMENTAL_AI) return@withContext null
         runCatching {
             val conn = (URL(API).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000; readTimeout = 10_000

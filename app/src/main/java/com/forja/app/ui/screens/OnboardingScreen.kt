@@ -127,6 +127,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.forja.app.LocalRepo
+import com.forja.app.data.MedicationStatus
 import com.forja.app.data.Condition
 import com.forja.app.data.Equipment
 import com.forja.app.data.Goal
@@ -248,21 +249,21 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(top = 28.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Forjando tu plan…", style = MaterialTheme.typography.headlineLarge)
+        Text(if (plan != null && shown > plan!!.days.size) (if (plan!!.days.isEmpty()) "Plan pendiente" else "Tu plan está listo") else "Forjando tu plan…", style = MaterialTheme.typography.headlineLarge)
         Text("${p.allGoals.joinToString(" + ") { it.label }} · ${p.minutesPerSession} min por sesión", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         Spacer(Modifier.height(4.dp))
         plan?.days?.take(shown)?.forEach { d -> PlanLine(d) }
         val pl = plan
         AnimatedVisibility(pl != null && shown > pl.days.size, enter = fadeIn() + expandVertically()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (pl != null) InfoBox(pl.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
-                val advice = remember(p) { com.forja.app.domain.Coaching.advise(p) }
+                if (pl != null) InfoBox(pl.summary.ifBlank { pl.notes.joinToString("\n") }, color = if (pl.days.isEmpty()) Fx.Gold else Fx.Lime, title = if (pl.days.isEmpty()) "Revisión necesaria" else "Cómo funciona tu plan")
+                val advice = remember(p, pl) { if (pl?.days.isNullOrEmpty()) emptyList() else com.forja.app.domain.Coaching.advise(p) }
                 if (advice.isNotEmpty()) Text("Consejos de tu coach", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
                 advice.forEach { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
                 InfoBox("Forja te orienta, pero no reemplaza a un profesional de salud. Ante dolor en el pecho, mareo o dolor agudo, detente y consulta.", color = Fx.Danger)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Ajustar", onClick = onAdjust)
-                    PrimaryButton(if (saving) "Guardando…" else "¡Me gusta, vamos!", Modifier.weight(1f), enabled = !saving) {
+                    PrimaryButton(if (saving) "Guardando…" else if (pl?.days.isNullOrEmpty()) "Continuar sin rutina" else "¡Me gusta, vamos!", Modifier.weight(1f), enabled = !saving) {
                         val ready = pl ?: return@PrimaryButton
                         saving = true
                         scope.launch { repo.approvePlan(ready, p) }
@@ -388,18 +389,37 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
                     row.forEach { c ->
                         val (icon, color) = conditionLook(c)
                         ConditionTile(c.label, icon, color, c in p.conditions, Modifier.weight(1f)) {
-                            onChange(p.copy(conditions = if (c in p.conditions) p.conditions - c else p.conditions + c))
+                            onChange(p.copy(healthScreeningConfirmed = false, conditions = if (c in p.conditions) p.conditions - c else p.conditions + c))
                         }
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            MedicalCard(p.medicalRestriction) { onChange(p.copy(medicalRestriction = it)) }
+            MedicalCard(p.medicalRestriction) { onChange(p.copy(medicalRestriction = it, healthScreeningConfirmed = false)) }
+            Text("Chequeo de salud para el coach", style = MaterialTheme.typography.titleMedium)
+            Text("¿Tomas medicamentos que afecten el ejercicio o no estás seguro?", color = Fx.Sub)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("No", p.medicationStatus == MedicationStatus.NONE, Modifier.weight(1f)) {
+                    onChange(p.copy(medicationStatus = MedicationStatus.NONE, healthScreeningConfirmed = false))
+                }
+                Pill("Sí / no sé", p.medicationStatus == MedicationStatus.RELEVANT_OR_UNSURE, Modifier.weight(1f)) {
+                    onChange(p.copy(medicationStatus = MedicationStatus.RELEVANT_OR_UNSURE, healthScreeningConfirmed = false))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Otra lesión, enfermedad o duda de salud", modifier = Modifier.weight(1f))
+                Switch(p.otherHealthConcern, { onChange(p.copy(otherHealthConcern = it, healthScreeningConfirmed = false)) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Confirmo que revisé mi edad, condiciones y medicamentos", modifier = Modifier.weight(1f))
+                Switch(p.healthScreeningConfirmed, { onChange(p.copy(healthScreeningConfirmed = it)) }, enabled = p.medicationStatus != MedicationStatus.UNKNOWN)
+            }
+            InfoBox("Si hay condiciones, síntomas o dudas, puedes registrar actividades sin recibir un plan personalizado.", color = Fx.Gold)
             StepperCard(Icons.Rounded.Bedtime, Color(0xFF5DA9FF), "Horas de sueño", "%.1f".format(p.sleepHours), "h",
                 hint = if (p.sleepHours < 7f) "menos de lo ideal" else "muy bien", hintColor = if (p.sleepHours < 7f) Fx.Gold else Fx.Lime,
                 onDec = { onChange(p.copy(sleepHours = (p.sleepHours - 0.5f).coerceIn(3f, 11f))) },
                 onInc = { onChange(p.copy(sleepHours = (p.sleepHours + 0.5f).coerceIn(3f, 11f))) })
-            if (p.gentleOnly) InfoBox("Tu rutina será suave. Muéstrala a tu médico antes de empezar.", color = Fx.Gold, title = "Importante")
+            if (p.gentleOnly) InfoBox("La rutina personalizada quedará pendiente hasta una revisión profesional.", color = Fx.Gold, title = "Importante")
         }
         else -> {
             Title("¿Practicas algún deporte?", "Se suma a tu plan: esos días tu deporte es el entrenamiento y cuenta para tu racha. Si no practicas, sigue.")

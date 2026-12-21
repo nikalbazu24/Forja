@@ -27,8 +27,11 @@ class LocalRoutineEngine : RoutineEngine {
     private data class DayTemplate(val title: String, val focus: String, val slots: List<Pattern>, val cardioMinutes: Int = 0)
 
     override suspend fun generate(profile: Profile): RoutinePlan {
-        val pool = ExerciseLibrary.available(profile)
-        val gymDays = profile.gymDays.ifEmpty { if (profile.sportPlans.isEmpty()) scheduleDays(profile, profile.daysPerWeek.coerceIn(2, 6)) else emptyList() }
+        val safety = SafetyEngine.assessProfile(profile)
+        if (safety.level != SafetyLevel.NONE) return reviewPlan(profile, safety.message)
+        if (RoutineValidator.profileScheduleErrors(profile).isNotEmpty()) return reviewPlan(profile, "Revisa tus días, deportes y duración disponible.")
+        val pool = ExerciseLibrary.available(profile).filter { it.difficulty <= profile.level.rank + 1 }
+        val gymDays = profile.gymDays
         val count = gymDays.size.coerceAtMost(6)
         val secondary = profile.allGoals.drop(1)
         val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
@@ -61,20 +64,20 @@ class LocalRoutineEngine : RoutineEngine {
                 pick(pool, Pattern.CARDIO, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex ->
                     main += PlannedExercise(ex.id, sets = 1, seconds = t.cardioMinutes * 60, restSeconds = 0,
                         note = "Ritmo en que puedas hablar, pero no cantar.",
-                        reason = "Cardio continuo al final: con el músculo ya trabajado, quemas más grasa.")
+                        reason = "Cardio continuo al final, con intensidad ajustada a tu capacidad.")
                 }
             }
             val upperDay = legScore(t) <= 1
             val warm = listOfNotNull(
-                ExerciseLibrary.get("hip_circles")?.let { PlannedExercise(it.id, 1, seconds = if (profile.age >= 50) 300 else 180, restSeconds = 0, reason = "Prepara las articulaciones: menos riesgo de lesión.") },
+                pool.firstOrNull { it.id == ("hip_circles") }?.let { PlannedExercise(it.id, 1, seconds = if (profile.currentAge() >= 50) 300 else 180, restSeconds = 0, reason = "Prepara las articulaciones: menos riesgo de lesión.") },
                 pool.firstOrNull { it.id == "high_knees_march" }?.let { PlannedExercise(it.id, 1, seconds = 120, restSeconds = 0, note = "Suave, solo para calentar.", reason = "Sube el pulso y la temperatura del músculo.") },
                 if (upperDay) pool.firstOrNull { it.id == "band_shoulder_warmup" }?.let { PlannedExercise(it.id, 1, seconds = 60, restSeconds = 0, reason = "Activa los músculos que protegen el hombro.") }
                 else pool.firstOrNull { it.id == "glute_bridge" }?.let { PlannedExercise(it.id, 1, reps = 12, restSeconds = 0, reason = "Despierta los glúteos para que trabajen en las sentadillas.") },
             )
             val cool = listOfNotNull(
-                ExerciseLibrary.get("hamstring_stretch")?.let { PlannedExercise(it.id, 1, seconds = 150, restSeconds = 0, reason = "Baja las pulsaciones y ayuda a recuperar.") },
-                ExerciseLibrary.get(if (upperDay) "chest_stretch" else "hip_flexor_stretch")?.let { PlannedExercise(it.id, 1, seconds = 90, restSeconds = 0, reason = "Suelta lo que más trabajaste hoy.") },
-                ExerciseLibrary.get(if (i % 2 == 0) "cat_cow" else "thoracic_rotation")?.let { PlannedExercise(it.id, 1, seconds = 60, restSeconds = 0, reason = "Columna móvil y sin rigidez.") },
+                pool.firstOrNull { it.id == ("hamstring_stretch") }?.let { PlannedExercise(it.id, 1, seconds = 150, restSeconds = 0, reason = "Baja las pulsaciones y ayuda a recuperar.") },
+                pool.firstOrNull { it.id == (if (upperDay) "chest_stretch" else "hip_flexor_stretch") }?.let { PlannedExercise(it.id, 1, seconds = 90, restSeconds = 0, reason = "Suelta lo que más trabajaste hoy.") },
+                pool.firstOrNull { it.id == (if (i % 2 == 0) "cat_cow" else "thoracic_rotation") }?.let { PlannedExercise(it.id, 1, seconds = 60, restSeconds = 0, reason = "Columna móvil y sin rigidez.") },
             )
             val fitted = fitToTime(main, warm, cool, profile.minutesPerSession)
             RoutineDay(
@@ -99,17 +102,17 @@ class LocalRoutineEngine : RoutineEngine {
         // Notas: todo lo que puede ayudar o perjudicar
         if (profile.gentleOnly) notes += "Por tu condición, la rutina es de intensidad suave. Confírmala con tu médico antes de empezar."
         if (profile.sleepHours < 6f) notes += "Duermes menos de 6 horas: bajamos el volumen. Dormir más es lo que más acelera tus resultados."
-        if (profile.age >= 60) notes += "Calentamiento más largo y sin saltos para cuidar tus articulaciones."
-        if (profile.age < 18) notes += "Eres menor de 18: entrena con supervisión de un adulto o profesor y prioriza técnica sobre peso."
+        if (profile.currentAge() >= 60) notes += "Calentamiento más largo y sin saltos para cuidar tus articulaciones."
+        if (profile.currentAge() < 18) notes += "Eres menor de 18: entrena con supervisión de un adulto o profesor y prioriza técnica sobre peso."
         if (profile.noImpact && !profile.gentleOnly) notes += "Rutina sin impacto (sin saltos) para cuidar rodillas y tobillos."
         profile.conditions.forEach { notes += "${it.label}: ${it.advice}" }
         if (profile.bmi() >= 30f) notes += "Partimos con cardio de bajo impacto y fuerza: es la combinación más efectiva y segura."
         if (profile.sportPlans.isNotEmpty()) notes += "Tus días de deporte reemplazan al gimnasio. Antes del partido, calienta 10 minutos; después, estira."
         val consecutive = allDays.zipWithNext().count { (a, b) -> b.weekday - a.weekday == 1 }
-        if (allDays.size >= 5 && consecutive >= 4) notes += "Tienes muchos días seguidos: si sientes las piernas cargadas, cambia un día por descanso activo."
+        if (profile.activeDays.size >= 5 && consecutive >= 4) notes += "Tienes muchos días seguidos: si sientes las piernas cargadas, cambia un día por descanso activo."
         if (profile.allGoals.size > 1) notes += "Combinamos tus objetivos: la base es «${profile.goal.label}» y sumamos lo necesario para ${secondary.joinToString(" y ") { "«" + it.label.lowercase() + "»" }}."
         profile.allGoals.forEach { g -> when (g) {
-            Goal.LOSE_WEIGHT -> notes += "Bajar de peso depende más de la alimentación que del ejercicio: marca tus días sin chatarra."
+            Goal.LOSE_WEIGHT -> notes += "Prioriza hábitos sostenibles, alimentación suficiente y movimiento sin culpa."
             Goal.MUSCLE -> notes += "Para ganar músculo: proteína en cada comida y 7–9 horas de sueño."
             Goal.TONE -> notes += "Tonificar = ganar algo de músculo y bajar algo de grasa: fuerza constante y comida sana."
             Goal.ENDURANCE -> notes += "Sube el tiempo de cardio de a poco: no más de un 10% por semana."
@@ -121,27 +124,29 @@ class LocalRoutineEngine : RoutineEngine {
         val strengthCount = gymPlanned.count { !(it.title.startsWith("Cardio") || it.title.startsWith("Fondo")) }
         val weeklyMinutes = gymPlanned.sumOf { it.estimatedMinutes } + profile.sportPlans.sumOf { it.minutes * it.days.size }
         val summary = buildString {
-            append("${allDays.size} días activos: $strengthCount de fuerza")
+            append("${profile.activeDays.size} días activos: $strengthCount de fuerza")
             if (gymCount - strengthCount > 0) append(", ${gymCount - strengthCount} de cardio")
             if (sportPlanned.isNotEmpty()) append(" y ${sportPlanned.size} de ${profile.sportPlans.joinToString(" y ") { it.sport.label.lowercase() }}")
             append(" (unos $weeklyMinutes min a la semana). ")
             append(when (profile.goal) {
-                Goal.LOSE_WEIGHT -> "Fuerza para no perder músculo y cardio para quemar grasa: así lo que bajas es grasa, no músculo. "
+                Goal.LOSE_WEIGHT -> "Fuerza y cardio para desarrollar una práctica sostenible. "
                 Goal.MUSCLE -> "Cada músculo se trabaja al menos 2 veces por semana: es lo que más lo hace crecer. "
                 Goal.TONE -> "Fuerza constante con algo de cardio: firmeza y definición. "
                 Goal.ENDURANCE -> "Cardio progresivo y fuerza para que tu cuerpo aguante más. "
                 Goal.HEALTH -> "Fuerza, cardio y movilidad equilibrados: lo que más mejora tu salud. "
             })
-            append("Cuando un entrenamiento se sienta fácil, toca \"Evolucionar\" y subimos la exigencia.")
+            append("Toca \"Evolucionar\" para revisar tus registros antes de considerar cambios.")
         }
 
-        return RoutinePlan(
-            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${allDays.size} días",
+        val proposal = RoutinePlan(
+            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${profile.activeDays.size} días",
             goal = profile.goal,
             days = allDays,
             notes = notes,
             summary = summary,
         )
+        return if (RoutineValidator.errors(proposal, profile).isEmpty()) proposal
+        else reviewPlan(profile, "No encontramos un plan válido para tu disponibilidad y equipamiento. Revisa el perfil.")
     }
 
     private fun whyFor(t: DayTemplate, weekday: Int, p: Profile, legs: Int, main: List<PlannedExercise>, d: Dose): String {
@@ -155,13 +160,13 @@ class LocalRoutineEngine : RoutineEngine {
             tomorrow != null && tomorrow.sport.legHeavy && legs <= 1 -> "Mañana tienes ${tomorrow.sport.label.lowercase()}: hoy no cansamos las piernas."
             legs >= 3 && p.sportPlans.any { it.sport.legHeavy } -> "Piernas lejos de tu deporte, para que llegues fresco."
             t.cardioMinutes >= 20 -> "Cardio sin cargar las articulaciones."
-            t.title.startsWith("Circuito") -> "Circuito: fuerza y cardio juntos, quemas más en menos tiempo."
+            t.title.startsWith("Circuito") -> "Combinación de fuerza y cardio."
             t.title.startsWith("Core") -> "Abdomen y espalda fuertes protegen tu columna."
             t.title.startsWith("Cuerpo completo") -> "Todo el cuerpo: lo más eficiente con pocos días."
             else -> ""
         }
         val goal = when (p.goal) {
-            Goal.LOSE_WEIGHT -> "Descansos de ${d.rest} s para mantener el pulso alto y quemar más."
+            Goal.LOSE_WEIGHT -> "Descansos suficientes para practicar con control."
             Goal.MUSCLE -> "${d.sets} series de ${d.reps}: el estímulo justo para que el músculo crezca."
             Goal.TONE -> "${d.reps} repeticiones con control: firmeza sin agotarte."
             Goal.ENDURANCE -> "Muchas repeticiones y poco descanso: más resistencia."
@@ -172,37 +177,22 @@ class LocalRoutineEngine : RoutineEngine {
     }
 
     override suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>): Pair<RoutinePlan, List<String>> {
-        val reasons = mutableListOf<String>()
-        val routineSessions = recent.filter { it.type == "ROUTINE" }
-        if (routineSessions.size < 2) {
-            reasons += "Aún no hay suficientes entrenamientos registrados (mínimo 2) para evolucionar la rutina con seguridad."
-            return plan to reasons
-        }
-        val avgEffort = routineSessions.map { it.effort }.average()
-        val factor = when {
-            avgEffort >= 9 -> { reasons += "Tus entrenamientos se sintieron muy duros (esfuerzo ${"%.1f".format(avgEffort)}/10). Mantenemos la carga y bajamos un poco las repeticiones."; -1 }
-            avgEffort <= 6 -> { reasons += "Te estás sintiendo cómodo (esfuerzo ${"%.1f".format(avgEffort)}/10). Subimos la exigencia."; 1 }
-            else -> { reasons += "Esfuerzo adecuado (${"%.1f".format(avgEffort)}/10). Progresión pequeña."; 0 }
-        }
-        if (profile.sleepHours < 6f && factor > 0) reasons += "Como duermes poco, la subida es más suave."
-
-        val days = plan.days.map { d ->
-            d.copy(main = d.main.map { pe ->
-                val ex = ExerciseLibrary.get(pe.exerciseId)
-                when {
-                    ex == null -> pe
-                    ex.kind == ExKind.CARDIO -> pe.copy(seconds = (pe.seconds * (1.0 + 0.08 * (factor + 1))).toInt().coerceAtMost(60 * 60))
-                    ex.timed -> pe.copy(seconds = (pe.seconds + 5 * (factor + 1)).coerceIn(15, 120))
-                    factor < 0 -> pe.copy(reps = (pe.reps - 2).coerceAtLeast(6))
-                    factor > 0 && pe.reps >= 15 && pe.sets < 4 -> pe.copy(sets = pe.sets + 1, reps = 10)
-                    factor > 0 -> pe.copy(reps = pe.reps + 2)
-                    else -> pe.copy(reps = pe.reps + 1)
-                }
-            })
-        }
-        reasons += "Cuando una repetición se haga fácil con buena técnica, pasa a la versión \"más difícil\" del ejercicio."
-        return plan.copy(days = days.map { if (it.sport != null) it else it.copy(estimatedMinutes = estimate(it.warmup + it.main + it.cooldown)) }, week = plan.week + 1) to reasons
+        val safety = SafetyEngine.assessProfile(profile)
+        if (safety.level != SafetyLevel.NONE) return plan to listOf(safety.message)
+        val daysLogged = recent.filter { it.type == "ROUTINE" }.map { it.epochDay }.distinct().size
+        if (daysLogged < 2) return plan to listOf("Aún no hay dos días distintos de rutina registrados. Mantén el plan.")
+        val effort = recent.filter { it.type == "ROUTINE" }.map { it.effort }
+        if (effort.any { it >= 9 }) return plan to listOf(
+            "Hay entrenamientos registrados con esfuerzo muy elevado. Revisa tu descanso y considera reducir dificultad; no aumentaremos la exigencia."
+        )
+        return plan to listOf(
+            "Hay ${daysLogged} días registrados, pero la app todavía no cuenta con datos comparables por ejercicio y serie.",
+            "No se aumentarán repeticiones, series, duración ni carga a partir de un promedio general."
+        )
     }
+
+    private fun reviewPlan(profile: Profile, message: String) =
+        RoutinePlan("Rutina pendiente de revisión", profile.goal, emptyList(), listOf(message))
 
     // ───────── reglas internas ─────────
 
@@ -212,7 +202,7 @@ class LocalRoutineEngine : RoutineEngine {
         fun base(g: Goal) = when (g) {
             Goal.MUSCLE -> Dose(4, 10, 40, 90)
             Goal.TONE -> Dose(3, 12, 35, 60)
-            Goal.LOSE_WEIGHT -> Dose(3, 14, 30, 45)
+            Goal.LOSE_WEIGHT -> Dose(2, 10, 30, 90)
             Goal.ENDURANCE -> Dose(3, 18, 40, 30)
             Goal.HEALTH -> Dose(2, 12, 30, 60)
         }
@@ -228,7 +218,7 @@ class LocalRoutineEngine : RoutineEngine {
         }
         if (p.sleepHours < 6f) d = d.copy(sets = (d.sets - 1).coerceAtLeast(2))
         if (p.gentleOnly) d = d.copy(sets = 2, reps = d.reps.coerceAtMost(12), rest = d.rest.coerceAtLeast(75))
-        if (p.age >= 60) d = d.copy(rest = d.rest + 15)
+        if (p.currentAge() >= 60) d = d.copy(rest = d.rest + 15)
         if (Condition.HYPERTENSION in p.conditions) d = d.copy(reps = d.reps.coerceAtLeast(12), rest = d.rest.coerceAtLeast(60))
         return d
     }
@@ -257,7 +247,7 @@ class LocalRoutineEngine : RoutineEngine {
             Pattern.CORE -> "Abdomen firme que protege la columna y transmite la fuerza."
             Pattern.CALF -> "Tobillos y pantorrillas fuertes para caminar, correr y saltar."
             Pattern.ARMS -> "Brazos más fuertes y definidos."
-            Pattern.CARDIO -> "Sube el pulso: corazón sano y más grasa quemada."
+            Pattern.CARDIO -> "Práctica de resistencia cardiovascular."
             Pattern.MOBILITY -> "Más rango de movimiento y mejor recuperación."
         }
         val sport = p.sportPlans.firstOrNull { sp ->
@@ -268,7 +258,7 @@ class LocalRoutineEngine : RoutineEngine {
         val extra = when {
             sport != null -> " Te ayuda en ${sport.label.lowercase()}."
             p.goal == Goal.MUSCLE && ex.kind == ExKind.STRENGTH -> " En ${d.reps} repeticiones: el rango que más hace crecer el músculo."
-            p.goal == Goal.LOSE_WEIGHT && ex.kind == ExKind.STRENGTH -> " Con descansos cortos para mantener el pulso alto."
+            p.goal == Goal.LOSE_WEIGHT && ex.kind == ExKind.STRENGTH -> " Con descansos que permiten mantener el control."
             else -> ""
         }
         return base + extra
@@ -315,7 +305,7 @@ class LocalRoutineEngine : RoutineEngine {
         val push = t("Empuje", "Pecho, hombros y tríceps", Pattern.PUSH, Pattern.OVERHEAD, Pattern.PUSH, Pattern.OVERHEAD, Pattern.ARMS, Pattern.CORE)
         val pull = t("Tirón", "Espalda, bíceps y core", Pattern.PULL, Pattern.PULL, Pattern.PULL, Pattern.ARMS, Pattern.ARMS, Pattern.CORE)
         val cardio = t("Cardio", "Corazón, resistencia y core", Pattern.CORE, Pattern.CORE, Pattern.CALF, cardio = 25)
-        val circuit = t("Circuito quema-grasa", "Fuerza en circuito + cardio", Pattern.SQUAT, Pattern.PUSH, Pattern.CARDIO, Pattern.PULL, Pattern.LUNGE, Pattern.CARDIO, Pattern.CORE, cardio = 10)
+        val circuit = t("Circuito de fuerza y cardio", "Fuerza en circuito + cardio", Pattern.SQUAT, Pattern.PUSH, Pattern.CARDIO, Pattern.PULL, Pattern.LUNGE, Pattern.CARDIO, Pattern.CORE, cardio = 10)
         val core = t("Core y movilidad", "Abdomen, espalda y flexibilidad", Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.MOBILITY, Pattern.MOBILITY)
         val list = when (goal) {
             Goal.LOSE_WEIGHT -> listOf(fullA, cardio, circuit, fullB, cardio, core)
@@ -345,30 +335,21 @@ class LocalRoutineEngine : RoutineEngine {
         return pe.sets * (work * sides + pe.restSeconds) + 30
     }
 
-    private fun estimate(list: List<PlannedExercise>): Int = (list.sumOf { seconds(it) } / 60.0).toInt().coerceAtLeast(5)
+    private fun estimate(list: List<PlannedExercise>): Int = kotlin.math.ceil(list.sumOf { seconds(it) } / 60.0).toInt().coerceAtLeast(1)
 
     private fun fitToTime(main: List<PlannedExercise>, warm: List<PlannedExercise>, cool: List<PlannedExercise>, minutes: Int): List<PlannedExercise> {
         val m = main.toMutableList()
-        fun over() = estimate(warm + m + cool) > minutes + 3
-        // 1) Superseries: dos ejercicios seguidos sin descanso entre ellos (no compiten por el mismo músculo)
-        var i = 0
-        while (over() && i < m.size - 1) {
-            val a = m[i]; val b = m[i + 1]
-            val exA = ExerciseLibrary.get(a.exerciseId); val exB = ExerciseLibrary.get(b.exerciseId)
-            if (exA != null && exB != null && exA.kind != ExKind.CARDIO && exB.kind != ExKind.CARDIO && a.sets > 1 && b.sets > 1 &&
-                exA.primary.intersect(exB.primary.toSet()).isEmpty()
-            ) {
-                m[i] = a.copy(restSeconds = 15, note = listOf(a.note, "Superserie: pasa directo al siguiente.").filter { it.isNotBlank() }.joinToString(" "))
-                i += 2
-            } else i++
-        }
-        // 2) Una serie menos al más largo  3) recién ahí, quitar ejercicios (mínimo 5)
-        while (over()) {
-            val idx = m.indices.filter { m[it].sets > 2 }.maxByOrNull { seconds(m[it]) }
-            if (idx != null) { m[idx] = m[idx].copy(sets = m[idx].sets - 1); continue }
-            if (m.size <= 5) break
-            val removable = m.indices.lastOrNull { ExerciseLibrary.get(m[it].exerciseId)?.kind != ExKind.CARDIO } ?: break
-            m.removeAt(removable)
+        val budget = minutes.coerceIn(15, 180)
+        while (m.isNotEmpty() && estimate(warm + m + cool) > budget + 5) {
+            val idx = m.indices.filter { m[it].sets > 1 }.maxByOrNull { seconds(m[it]) }
+            if (idx != null) {
+                m[idx] = m[idx].copy(sets = m[idx].sets - 1)
+            } else {
+                val timed = m.indices.filter { m[it].seconds > 120 }.maxByOrNull { m[it].seconds }
+                if (timed != null) m[timed] = m[timed].copy(seconds = (m[timed].seconds - 60).coerceAtLeast(120))
+                else if (m.size > 1) m.removeAt(m.lastIndex)
+                else break
+            }
         }
         return m
     }

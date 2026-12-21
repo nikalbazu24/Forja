@@ -140,14 +140,13 @@ fun RoutineScreen(nav: NavController) {
                 }
                 SecondaryButton("Nueva rutina", Modifier.weight(1f), icon = Icons.Rounded.Refresh) { confirmNew = true }
             }
-            val advice = remember(profile) { com.forja.app.domain.Coaching.advise(profile) }
+            val checkin by repo.dayFlow().collectAsState(initial = null)
+            val advice = remember(profile, checkin) { com.forja.app.domain.Coaching.advise(profile, checkin) }
             if (advice.isNotEmpty()) SectionTitle("Consejos de tu coach")
             advice.forEach { a ->
                 com.forja.app.ui.components.AdviceCard(a) { day ->
                     scope.launch {
-                        val np = com.forja.app.domain.Coaching.withExtraDay(profile, day)
-                        repo.settings.saveProfile(np)
-                        repo.generateRoutine(np)
+                        reasons = repo.applyExtraDay(day)
                     }
                 }
             }
@@ -232,9 +231,26 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val plan by repo.activeRoutine.collectAsState(initial = null)
-    val day = plan?.days?.getOrNull(dayIndex)?.let { com.forja.app.domain.MoodRules.apply(it, adaptation) }
+    val checkin by repo.dayFlow().collectAsState(initial = null)
+    val profile by repo.profile.collectAsState(initial = Profile())
+    val resolved = com.forja.app.domain.MoodRules.resolve(adaptation, checkin)
+    val day = plan?.days?.getOrNull(dayIndex)?.let { com.forja.app.domain.MoodRules.apply(it, resolved) }
     if (day == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
+        return
+    }
+    var safetyChecked by remember(plan, profile, checkin, resolved) { mutableStateOf(false) }
+    var safetyReason by remember(plan, profile, checkin, resolved) { mutableStateOf<String?>(null) }
+    LaunchedEffect(plan, profile, checkin, resolved) {
+        val current = plan ?: return@LaunchedEffect
+        safetyReason = repo.trainingBlockReason(current, dayIndex, resolved)
+        safetyChecked = true
+    }
+    if (!safetyChecked || safetyReason != null || day.main.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Text(safetyReason ?: if (safetyChecked) "No hay ejercicios guiados para este día." else "Revisando tu perfil y rutina…", color = Fx.Text)
+            if (safetyChecked) SecondaryButton("Volver", Modifier.fillMaxWidth()) { onExit() }
+        }
         return
     }
     val steps = remember(day) {

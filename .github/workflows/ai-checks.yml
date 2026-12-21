@@ -1,0 +1,68 @@
+name: Forja AI checks (no release)
+
+on:
+  push:
+    branches: [ feature/forja-ai-offline ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forja-ai-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Kotlin tests and Lite APK
+        run: |
+          chmod +x gradlew
+          ./gradlew -PforjaNativeAi=false testDebugUnitTest assembleDebug --no-daemon --stacktrace
+
+  android-native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check native tools preinstalled on Ubuntu 24.04 runner
+        run: |
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake"
+          test -x "$ANDROID_HOME/cmake/3.31.5/bin/cmake"
+      - name: Build ARM64 experimental APK
+        run: |
+          chmod +x gradlew
+          ./gradlew -PforjaNativeAi=true -PforjaAiAbis=arm64-v8a assembleDebug --no-daemon --stacktrace
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/Forja-AI-arm64-experimental.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forja-AI-arm64-experimental
+          path: out/Forja-AI-arm64-experimental.apk
+          retention-days: 14
+
+  inference-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the same offline inference core for Linux
+        run: |
+          cmake -S app/src/main/cpp -B build-host -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host --target forja_llm_smoke --parallel 2
+      - name: Download and verify official lightweight model
+        run: |
+          curl -fL --retry 2 -o /tmp/forja-light.gguf "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/forja-light.gguf" | sha256sum -c -
+      - name: Real model token-generation smoke test
+        run: ./build-host/forja_llm_smoke /tmp/forja-light.gguf app/src/main/assets/ai/coach_router_v1.txt
