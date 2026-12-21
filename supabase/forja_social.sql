@@ -68,7 +68,7 @@ alter table public.reactions enable row level security;
 alter table public.nudges enable row level security;
 
 -- ───────── Utilidades ─────────
-create or replace function public.forja_today() returns date language sql stable as $$
+create or replace function public.forja_today() returns date language sql stable set search_path = public as $$
   select (now() at time zone 'America/Santiago')::date $$;
 
 create or replace function public.forja_auth(p_id uuid, p_secret text) returns boolean
@@ -127,8 +127,8 @@ begin
     name = left(coalesce(nullif(trim(p_profile->>'name'), ''), name), 30),
     motto = left(coalesce(p_profile->>'motto', motto), 80),
     color = coalesce(p_profile->>'color', color),
-    photo = case when p_profile ? 'photo' then left(p_profile->>'photo', 200000) else photo end,
-    sports = coalesce(array(select json_array_elements_text(p_profile->'sports')), sports),
+    photo = case when (p_profile::jsonb) ? 'photo' then left(p_profile->>'photo', 200000) else photo end,
+    sports = case when (p_profile::jsonb) ? 'sports' then array(select json_array_elements_text(p_profile->'sports')) else sports end,
     likes = coalesce((p_profile->'likes')::jsonb, likes),
     updated_at = now()
   where id = p_id;
@@ -267,3 +267,4 @@ grant execute on function
   public.forja_react(uuid, text, bigint, text), public.forja_nudge(uuid, text, uuid, text),
   public.forja_inbox(uuid, text), public.forja_duels(uuid, text)
 to anon;
+alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
