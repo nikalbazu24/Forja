@@ -227,11 +227,11 @@ private data class Step(val pe: PlannedExercise, val ex: Exercise, val block: St
 private enum class Phase { WORK, REST, DONE }
 
 @Composable
-fun WorkoutScreen(dayIndex: Int, onExit: () -> Unit) {
+fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExit: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val plan by repo.activeRoutine.collectAsState(initial = null)
-    val day = plan?.days?.getOrNull(dayIndex)
+    val day = plan?.days?.getOrNull(dayIndex)?.let { com.forja.app.domain.MoodRules.apply(it, adaptation) }
     if (day == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return

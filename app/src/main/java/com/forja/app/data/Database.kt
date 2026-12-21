@@ -34,6 +34,8 @@ data class DayEntry(
     val swappedRest: Boolean = false,      // este día se cambió por descanso (la rutina se movió)
     val swappedTraining: Boolean = false,  // este día recibió una rutina movida desde otro día
     val routineOverride: Int = -1,         // índice del día de rutina que se hace aquí (si se movió)
+    val mood: Int = 0,                     // ánimo del día 1..5 (0 = sin responder)
+    val adaptation: String = "",           // adaptación elegida para la rutina de hoy
 )
 
 /** Una sesión de actividad física registrada. */
@@ -102,13 +104,21 @@ interface ForjaDao {
     suspend fun insertRoutine(r: RoutineEntry): Long
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 2, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 3, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+
+        /** v3: ánimo del día y adaptación elegida. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE days ADD COLUMN mood INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE days ADD COLUMN adaptation TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         /** v2: permite cambiar días (mover la rutina) sin perder datos. */
         val MIGRATION_1_2 = object : Migration(1, 2) {

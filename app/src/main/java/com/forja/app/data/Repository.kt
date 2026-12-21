@@ -163,6 +163,14 @@ class ForjaRepository(
         afterChange()
     }
 
+    suspend fun setMood(mood: Int) {
+        dao.upsertDay(dayOrNew(today()).copy(mood = mood, adaptation = ""))
+    }
+
+    suspend fun setAdaptation(a: com.forja.app.domain.Adaptation) {
+        dao.upsertDay(dayOrNew(today()).copy(adaptation = a.name))
+    }
+
     /** Mantiene la edad al día (cumpleaños) a partir de la fecha de nacimiento. */
     suspend fun refreshAge() {
         val p = settings.profile.first()

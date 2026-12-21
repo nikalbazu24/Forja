@@ -5,6 +5,14 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.SentimentDissatisfied
+import androidx.compose.material.icons.rounded.SentimentNeutral
+import androidx.compose.material.icons.rounded.SentimentSatisfied
+import androidx.compose.material.icons.rounded.SentimentVeryDissatisfied
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -185,6 +193,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Text("${greeting()}${if (profile.name.isNotBlank()) ", ${profile.name}" else ""}", style = MaterialTheme.typography.headlineMedium)
             }
 
+            MoodSection(
+                day = today, personality = personality, name = profile.name,
+                hasRoutineToday = plan != null && todayPlanIndex >= 0 && !trained,
+                onMood = { m -> scope.launch { repo.setMood(m) } },
+                onAdapt = { a -> scope.launch { repo.setAdaptation(a) } },
+            )
+
             Text("LO MÁS IMPORTANTE DE HOY", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HeroHabit(
@@ -231,12 +246,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     scope.launch { repo.logSession(type, sportToday.sport.label, sportToday.minutes, 6, "") }
                 }
                 plan != null && todayPlanIndex >= 0 -> {
-                    val d = plan!!.days[todayPlanIndex]
+                    val adaptation = today?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
+                    val d = com.forja.app.domain.MoodRules.apply(plan!!.days[todayPlanIndex], adaptation)
                     TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min" + if ((today?.routineOverride ?: -1) >= 0) " · movida a hoy" else "",
                         Icons.Rounded.FitnessCenter, Fx.Gold,
                         action = if (trained) null else "Empezar entrenamiento",
                         secondary = if (trained) null else "Cambiar lo de hoy", onSecondary = { showChange = true },
-                    ) { nav.navigate("workout/$todayPlanIndex") }
+                    ) { nav.navigate("workout/$todayPlanIndex?adapt=${adaptation.name}") }
                 }
                 plan == null -> TodayCard("TU PLAN", "Crea tu rutina", "Según tus objetivos, tu nivel, tus deportes y tu salud.", Icons.Rounded.AutoAwesome, Fx.Gold, action = "Crear") { goToTab(1) }
                 restDay -> TodayCard("HOY", "Descanso planificado", "Tu racha está a salvo. Caminar 20 minutos o estirar ayuda a recuperar.", Icons.Rounded.Spa, Fx.Blue, action = null) {}
@@ -601,6 +617,116 @@ private fun ChangeTodaySheet(profile: Profile, routineIndex: Int, onDismiss: () 
                     Text("Hoy pasa a ser descanso y ese día recibe tu rutina.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
             }
+        }
+    }
+}
+
+// ─────────────────────────── Ánimo del día ───────────────────────────
+
+private val moodColors = listOf(Color(0xFF5DA9FF), Color(0xFFB78CFF), Fx.Gold, Fx.Lime, Fx.Ember)
+private val moodIcons = listOf(
+    Icons.Rounded.SentimentVeryDissatisfied, Icons.Rounded.SentimentDissatisfied, Icons.Rounded.SentimentNeutral,
+    Icons.Rounded.SentimentSatisfied, Icons.Rounded.SentimentVerySatisfied,
+)
+
+private fun adaptLook(a: com.forja.app.domain.Adaptation): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (a) {
+    com.forja.app.domain.Adaptation.NORMAL -> Icons.Rounded.FitnessCenter to Fx.Gold
+    com.forja.app.domain.Adaptation.PLUS -> Icons.Rounded.LocalFireDepartment to Fx.Ember
+    com.forja.app.domain.Adaptation.EXPRESS -> Icons.Rounded.Timer to Color(0xFF5DA9FF)
+    com.forja.app.domain.Adaptation.SOFT -> Icons.Rounded.Spa to Color(0xFFB78CFF)
+    com.forja.app.domain.Adaptation.REST -> Icons.AutoMirrored.Rounded.DirectionsWalk to Fx.Lime
+}
+
+@Composable
+private fun MoodSection(
+    day: DayEntry?, personality: com.forja.app.data.Personality, name: String, hasRoutineToday: Boolean,
+    onMood: (Int) -> Unit, onAdapt: (com.forja.app.domain.Adaptation) -> Unit,
+) {
+    val mood = day?.mood ?: 0
+    var expanded by remember(mood) { mutableStateOf(mood == 0) }
+    val accent = if (mood > 0) moodColors[mood - 1] else Fx.Line
+    val bd by animateColorAsState(accent.copy(alpha = if (mood > 0) 0.6f else 1f), tween(300), label = "mbd")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Fx.Surface).border(1.5.dp, bd, RoundedCornerShape(24.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (mood == 0 || expanded) {
+            Text("¿Cómo te sientes hoy?", style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                (1..5).forEach { m ->
+                    val on = m == mood
+                    val c = moodColors[m - 1]
+                    val sc by animateFloatAsState(if (on) 1.18f else 1f, spring(dampingRatio = 0.35f, stiffness = 380f), label = "mf")
+                    Column(Modifier.pressable({ onMood(m); expanded = false }).padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(52.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(CircleShape).background(if (on) c.copy(alpha = 0.2f) else Fx.Surface2),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(moodIcons[m - 1], contentDescription = com.forja.app.domain.MoodRules.labels[m - 1], tint = if (on) c else Fx.Sub, modifier = Modifier.size(32.dp)) }
+                        Spacer(Modifier.height(4.dp))
+                        Text(com.forja.app.domain.MoodRules.labels[m - 1], style = MaterialTheme.typography.labelSmall, color = if (on) c else Fx.Sub)
+                    }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(moodIcons[mood - 1], null, tint = accent, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Hoy te sientes: ${com.forja.app.domain.MoodRules.labels[mood - 1].lowercase()}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton({ expanded = true }) { Text("Cambiar", color = Fx.Ember) }
+            }
+        }
+        AnimatedVisibility(mood > 0, enter = fadeIn() + expandVertically()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    LogoMark(36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        com.forja.app.domain.MoodRules.message(mood.coerceAtLeast(1), personality, name),
+                        style = MaterialTheme.typography.bodyMedium, color = Fx.Bg,
+                        modifier = Modifier.clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp))
+                            .background(Fx.Ember).padding(horizontal = 14.dp, vertical = 11.dp),
+                    )
+                }
+                if (hasRoutineToday && mood > 0) {
+                    val rec = com.forja.app.domain.MoodRules.recommend(mood, day)
+                    val chosen = day?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: rec
+                    Text("¿Cómo entrenamos hoy?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
+                    com.forja.app.domain.MoodRules.options(rec).forEach { a ->
+                        AdaptOption(a, selected = chosen == a, recommended = a == rec) { onAdapt(a) }
+                    }
+                    Text("Cualquier opción cuenta para tu racha. Puedes cambiarla durante el día.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptOption(a: com.forja.app.domain.Adaptation, selected: Boolean, recommended: Boolean, onClick: () -> Unit) {
+    val (icon, color) = adaptLook(a)
+    val bd by animateColorAsState(if (selected) color else Fx.Line, tween(250), label = "abd")
+    val bg by animateColorAsState(if (selected) color.copy(alpha = 0.12f) else Fx.Bg, tween(250), label = "abg")
+    Box {
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (recommended) 8.dp else 0.dp).pressable(onClick).clip(RoundedCornerShape(20.dp)).background(bg)
+                .border(1.5.dp, bd, RoundedCornerShape(20.dp)).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(23.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.label, style = MaterialTheme.typography.titleSmall)
+                Text(a.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            }
+            if (selected) Icon(Icons.Rounded.Check, null, tint = color)
+        }
+        if (recommended) {
+            Text(
+                "RECOMENDADA", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp).clip(RoundedCornerShape(999.dp)).background(color).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
     }
 }

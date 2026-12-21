@@ -98,8 +98,16 @@ private fun AppNav() {
         popEnterTransition = { popEnter }, popExitTransition = { popExit },
     ) {
         composable("tabs") { MainTabs(nav) }
-        composable("workout/{day}", arguments = listOf(navArgument("day") { type = NavType.IntType })) {
-            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, onExit = { nav.popBackStack() })
+        composable(
+            "workout/{day}?adapt={adapt}",
+            arguments = listOf(
+                navArgument("day") { type = NavType.IntType },
+                navArgument("adapt") { type = NavType.StringType; defaultValue = "NORMAL" },
+            ),
+        ) {
+            val adapt = runCatching { com.forja.app.domain.Adaptation.valueOf(it.arguments?.getString("adapt") ?: "NORMAL") }
+                .getOrDefault(com.forja.app.domain.Adaptation.NORMAL)
+            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExit = { nav.popBackStack() })
         }
         composable("exercise/{id}") {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
