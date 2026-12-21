@@ -34,6 +34,7 @@ class Settings(private val context: Context) {
         val bestFood = intPreferencesKey("best_food")
         val reminders = booleanPreferencesKey("reminders")
         val tourDone = booleanPreferencesKey("tour_done")
+        val photo = stringPreferencesKey("photo")
     }
 
     private val ds get() = context.dataStore
@@ -54,6 +55,23 @@ class Settings(private val context: Context) {
     val reminders: Flow<Boolean> = ds.data.map { it[K.reminders] ?: true }
     val tourDone: Flow<Boolean> = ds.data.map { it[K.tourDone] ?: false }
     suspend fun setTourDone() = ds.edit { it[K.tourDone] = true }
+    val photo: Flow<String> = ds.data.map { it[K.photo].orEmpty() }
+    suspend fun setPhoto(p: String) = ds.edit { it[K.photo] = p }
+
+    /** Todo lo guardado en ajustes, como texto, para el respaldo. */
+    suspend fun exportPrefs(): Map<String, String> = ds.data.first().asMap().mapKeys { it.key.name }.mapValues { (k, v) -> typeOf(v) + v.toString() }
+    suspend fun importPrefs(m: Map<String, String>) = ds.edit { p ->
+        m.forEach { (k, raw) ->
+            val t = raw.take(2); val v = raw.drop(2)
+            when (t) {
+                "b:" -> p[booleanPreferencesKey(k)] = v.toBoolean()
+                "i:" -> v.toIntOrNull()?.let { p[intPreferencesKey(k)] = it }
+                "l:" -> v.toLongOrNull()?.let { p[longPreferencesKey(k)] = it }
+                else -> p[stringPreferencesKey(k)] = v
+            }
+        }
+    }
+    private fun typeOf(v: Any) = when (v) { is Boolean -> "b:"; is Int -> "i:"; is Long -> "l:"; else -> "s:" }
 
     suspend fun saveProfile(p: Profile) = ds.edit {
         it[K.profile] = ForjaJson.encodeToString(p)

@@ -37,6 +37,9 @@ class ForjaRepository(
 
     fun today(): LocalDate = LocalDate.now()
 
+    /** Acceso a la base para el respaldo. */
+    internal val backupDao: ForjaDao get() = dao
+
     val profile: Flow<Profile> = settings.profile
 
     fun dayFlow(date: LocalDate = today()): Flow<DayEntry?> = dao.dayFlow(date.toEpochDay())

@@ -120,6 +120,7 @@ private fun AppNav() {
         composable("exercise/{id}") {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
         }
+        composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
         composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
         composable("exercises") {
             Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding()) {

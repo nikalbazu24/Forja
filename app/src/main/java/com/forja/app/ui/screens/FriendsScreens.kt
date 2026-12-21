@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
@@ -193,9 +194,28 @@ private fun TeamHome(nav: NavController) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Amigos", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            val teamName by social.teamName.collectAsState(initial = "Los Brasas")
+            var rename by remember { mutableStateOf(false) }
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Fx.Gold, Fx.Magenta))), contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.LocalFireDepartment, null, tint = Fx.Bg, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).pressable({ rename = true })) {
+                Text("TU EQUIPO  ✎", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+                Text(teamName, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            }
             TextButton({ showAdd = true }) {
-                Icon(Icons.Rounded.PersonAdd, null, tint = Fx.Ember); Spacer(Modifier.width(6.dp)); Text("Agregar", color = Fx.Ember)
+                Icon(Icons.Rounded.PersonAdd, null, tint = Fx.Ember); Spacer(Modifier.width(6.dp)); Text("Invitar", color = Fx.Ember)
+            }
+            if (rename) {
+                var n by remember { mutableStateOf(teamName) }
+                AlertDialog(
+                    onDismissRequest = { rename = false },
+                    title = { Text("Nombre de tu equipo") },
+                    text = { OutlinedTextField(n, { n = it.take(24) }, singleLine = true, colors = fieldColors) },
+                    confirmButton = { TextButton({ rename = false; scope.launch { social.setTeamName(n.trim().ifBlank { "Los Brasas" }) } }) { Text("Guardar", color = Fx.Ember) } },
+                    dismissButton = { TextButton({ rename = false }) { Text("Cancelar", color = Fx.Sub) } },
+                )
             }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -223,94 +243,37 @@ private fun TeamTab(
     onAdd: () -> Unit, onReact: (Long, String) -> Unit, onNudge: (String) -> Unit,
 ) {
     val team = listOfNotNull(me) + friends
-    val loaded = team.count { it.trainedToday }
-    var nudged by remember { mutableStateOf(setOf<String>()) }
-    ForjaCard(background = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF241A14), Fx.Surface))) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("La Barra del equipo", style = MaterialTheme.typography.titleLarge)
-                Text("Cada uno que entrena hoy carga un disco", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            }
-            Text("$loaded/${team.size}", style = MaterialTheme.typography.headlineMedium, color = Fx.Gold)
-        }
-        Barbell(team.map { it.color to it.trainedToday })
-        Text(
-            when {
-                team.size <= 1 -> "Agrega amigos para cargar la barra juntos."
-                loaded == team.size -> "¡Barra cargada! Todo el equipo entrenó hoy."
-                else -> "Faltan ${team.size - loaded} discos para cargar la barra."
-            },
-            style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            color = if (loaded == team.size && team.size > 1) Fx.Gold else Fx.Soft,
-        )
-    }
+    val social = social()
+    val scope = rememberCoroutineScope()
+    val pact by social.pact.collectAsState(initial = 0)
+    var quick by remember { mutableStateOf<FriendProfile?>(null) }
+    var cheerMsg by remember { mutableStateOf<String?>(null) }
+    GymCard(team, me?.id, onOpen = { quick = it }, onCheerBench = {
+        val bench = friends.filter { !it.trainedToday }
+        bench.forEach { onNudge(it.id) }
+        cheerMsg = "Mandaste ánimo a ${bench.joinToString { it.name }}."
+    })
+    cheerMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Fx.Lime) }
     if (friends.isEmpty()) {
         ForjaCard(onClick = onAdd, border = Fx.Ember) {
             Text("Agrega a tu primer amigo", style = MaterialTheme.typography.titleLarge)
-            Text("Comparte tu código o escribe el suyo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Text("Comparte tu link: abre Forja y te agrega al tiro. Con amigos se activan tu Spotter, el Pacto del equipo y las fichas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         return
     }
-    // Fila de amigos
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        team.forEach { f ->
-            Column(
-                Modifier.widthIn(min = 64.dp).pressable({ if (f.id != me?.id) nav.navigate("friend/${f.id}") }),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Avatar(f.name, f.photo, f.color, 58.dp, f.streak, lit = f.trainedToday)
-                Text(if (f.id == me?.id) "Tú" else f.name, style = MaterialTheme.typography.labelMedium)
-                Text(if (f.perfectToday) "Día perfecto" else if (f.trainedToday) "Entrenó" else "Aún no", style = MaterialTheme.typography.labelSmall,
-                    color = if (f.perfectToday) Fx.Lime else if (f.trainedToday) Fx.Ember else Fx.Sub)
-            }
-        }
-    }
-    // Ranking de la semana
-    SectionTitle("Ranking de la semana")
-    team.sortedWith(compareByDescending<FriendProfile> { it.weekActive }.thenByDescending { it.streak }).forEachIndexed { i, f ->
-        val mine = f.id == me?.id
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (mine) Fx.EmberDeep else Fx.Surface)
-                .border(1.5.dp, if (mine) Fx.Ember else Color.Transparent, RoundedCornerShape(18.dp)).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("${i + 1}", style = MaterialTheme.typography.headlineMedium, color = listOf(Fx.Gold, Fx.Soft, Color(0xFFC98A5A)).getOrElse(i) { Fx.Sub }, modifier = Modifier.width(28.dp))
-            Avatar(f.name, f.photo, f.color, 40.dp, f.streak, lit = f.trainedToday)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (mine) "Tú" else f.name, style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    (0 until 7).forEach { d -> Box(Modifier.width(14.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(if (f.week.getOrElse(d) { false }) parseColor(f.color) else Fx.Line)) }
-                }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${f.weekActive}/7", style = MaterialTheme.typography.titleLarge)
-                Text("racha ${f.streak}", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
-            }
-        }
-    }
-    // Empujones
-    val pending = friends.filter { !it.trainedToday }
-    if (pending.isNotEmpty()) {
-        SectionTitle("Necesitan un empujón")
-        pending.forEach { f ->
-            ForjaCard(color = Fx.EmberDeep, border = Fx.Ember.copy(alpha = 0.4f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(f.name, f.photo, f.color, 40.dp, f.streak, lit = false)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("${f.name} aún no entrena hoy", style = MaterialTheme.typography.titleSmall)
-                        if (f.streak > 0) Text("Su racha de ${f.streak} días está en juego.", style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
-                    }
-                    val sent = f.id in nudged
-                    TextButton({ if (!sent) { onNudge(f.id); nudged = nudged + f.id } }) { Text(if (sent) "Enviado" else "Dar ánimo", color = if (sent) Fx.Lime else Fx.Ember) }
-                }
-            }
-        }
+    val spotter = spotterFor(me, friends)
+    if (me != null && spotter != null) SpotterCard(me, spotter) { nav.navigate("friend/${spotter.id}") }
+    PactCard(team, pact) { scope.launch { social.setPact(pact + 1) } }
+    SectionTitle("Fichas del equipo")
+    TeamCards(team, me?.id) { quick = it }
+    quick?.let { f ->
+        QuickFriendSheet(f, isMe = f.id == me?.id, onDismiss = { quick = null },
+            onCheer = { onNudge(f.id); cheerMsg = "Le mandaste ánimo a ${f.name}."; quick = null },
+            onProfile = { quick = null; nav.navigate("friend/${f.id}") })
     }
     // Actividad
     if (feed.isNotEmpty()) {
-        SectionTitle("Actividad del equipo")
+        SectionTitle("Lo que pasa en el equipo")
         feed.forEach { e ->
             val who = team.firstOrNull { it.id == e.profileId } ?: return@forEach
             FeedCard(e, who, isMe = who.id == me?.id, onReact = onReact)
@@ -330,7 +293,7 @@ private fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (
                 Text((if (isMe) "Tú " else "${who.name} ") + e.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(Triple("vamos", "¡Vamos!", e.vamos), Triple("punos", "Puños", e.punos), Triple("fuego", "Fuego", e.fuego)).forEach { (k, label, count) ->
+                listOf(Triple("vamos", "¡Una más!", e.vamos), Triple("punos", "Te spoteo", e.punos), Triple("fuego", "Pump 🔥", e.fuego)).forEach { (k, label, count) ->
                     val on = k in e.mine
                     Text(
                         "$label $count", style = MaterialTheme.typography.labelMedium, color = if (on) accent else Fx.Soft,

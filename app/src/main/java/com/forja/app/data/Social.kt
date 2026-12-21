@@ -79,6 +79,7 @@ data class FriendProfile(
     val week: List<Boolean> = emptyList(),
     @SerialName("trained_today") val trainedToday: Boolean = false,
     @SerialName("perfect_today") val perfectToday: Boolean = false,
+    val station: String = "",     // dónde entrenó hoy: rack · court · cardio · mat
 ) {
     val weekActive: Int get() = week.count { it }
 }
@@ -159,6 +160,34 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val me = stringPreferencesKey("me_cache")
         val friends = stringPreferencesKey("friends_cache")
         val lastLevel = stringPreferencesKey("last_level")
+        val teamName = stringPreferencesKey("team_name")
+        val pact = androidx.datastore.preferences.core.intPreferencesKey("pact")
+    }
+
+    val teamName: Flow<String> = context.socialStore.data.map { it[K.teamName] ?: "Los Brasas" }
+    suspend fun setTeamName(n: String) { context.socialStore.edit { it[K.teamName] = n.take(24) } }
+    val pact: Flow<Int> = context.socialStore.data.map { it[K.pact] ?: 0 }
+    suspend fun setPact(i: Int) { context.socialStore.edit { it[K.pact] = i } }
+
+    /** Cambia la foto en Inicio y, si hay cuenta de amigos, también en tu perfil público. */
+    suspend fun setPhoto(photo: String) {
+        repo.settings.setPhoto(photo)
+        if (SocialApi.enabled && account.first() != null) {
+            val prof = buildJsonObject { put("photo", photo) }
+            runCatching { SocialApi.rpc("forja_update_profile", auth(acc()).withArgs("p_profile" to prof)); refreshMe() }
+        }
+    }
+
+    /** Copia de todo lo guardado (para el respaldo con Google). */
+    suspend fun exportPrefs(): Map<String, String> = context.socialStore.data.first().asMap()
+        .filterKeys { it.name != K.me.name && it.name != K.friends.name }
+        .mapKeys { it.key.name }.mapValues { it.value.toString() }
+
+    suspend fun importPrefs(m: Map<String, String>) {
+        context.socialStore.edit { p ->
+            m.forEach { (k, v) -> if (k == K.pact.name) p[K.pact] = v.toIntOrNull() ?: 0 else p[stringPreferencesKey(k)] = v }
+        }
+        _me.value = null
     }
 
     val account: Flow<Account?> = context.socialStore.data.map { p ->
@@ -214,6 +243,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val me = ForjaJson.decodeFromString(FriendProfile.serializer(), res)
         _me.value = me
         context.socialStore.edit { it[K.me] = res }
+        if (me.photo.isNotBlank() && repo.settings.photo.first() != me.photo) repo.settings.setPhoto(me.photo)
     }
 
     suspend fun refreshAll() {
@@ -281,6 +311,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             put("active_total", repo.activeDaysCount()); put("perfect_total", repo.perfectDaysCount())
             put("week", buildJsonArray { s.week.forEach { add(JsonPrimitive(it.trained)) } })
             put("trained_today", trained); put("perfect_today", perfect)
+            put("station", if (!trained) "" else stationFor(repo.lastSessionToday(), day?.adaptation.orEmpty()))
         }
         val events = mutableListOf<Pair<String, String>>()
         if (trained) {
@@ -302,6 +333,18 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to stats))
         } else events.forEach { (kind, text) ->
             SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to stats, "p_event_kind" to JsonPrimitive(kind), "p_event_text" to JsonPrimitive(text)))
+        }
+    }
+
+    private fun stationFor(last: SessionEntry?, adaptation: String): String {
+        if (adaptation == "REST") return "mat"
+        last ?: return "rack"
+        val t = last.title.lowercase()
+        return when {
+            last.type == SessionType.SPORT_TEAM.name || last.type == SessionType.SPORT_SOLO.name -> "court"
+            listOf("cardio", "correr", "trote", "bici", "hiit", "natación", "caminata").any { it in t } -> "cardio"
+            listOf("movilidad", "yoga", "estir", "descanso").any { it in t } -> "mat"
+            else -> "rack"
         }
     }
 

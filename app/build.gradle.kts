@@ -20,6 +20,7 @@ android {
         versionName = "0.1.$buildNumber"
         buildConfigField("String", "REPO", "\"nikalbazu24/Forja\"")
         // Servidor de Amigos (Supabase). La clave pública "anon" es segura en la app: las tablas solo se usan vía funciones protegidas.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://lyjqkpxyccvswlvqrhfs.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx5anFrcHh5Y2N2c3dsdnFyaGZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDgyNTYsImV4cCI6MjExMzQyNDI1Nn0.VND_7UFxG2nTZ2F5iDvJsGFqdgyrlZBO8rBQZOidbZ8\"")
     }
@@ -82,5 +83,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

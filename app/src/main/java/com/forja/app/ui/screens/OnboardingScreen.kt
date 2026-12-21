@@ -226,6 +226,7 @@ private fun Intro(pager: PagerState) {
                 Box(Modifier.width(w).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) Fx.Ember else Fx.Line))
             }
         }
+        RestoreFromGoogleButton()
     }
 }
 

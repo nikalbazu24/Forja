@@ -188,9 +188,19 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
             }
             val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, es).replaceFirstChar { it.uppercase() }
-            Column {
-                Text("$dayName ${date.dayOfMonth}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                Text("${greeting()}${if (profile.name.isNotBlank()) ", ${profile.name}" else ""}", style = MaterialTheme.typography.headlineMedium)
+            val myPhoto by repo.settings.photo.collectAsState(initial = "")
+            var photoSheet by remember { mutableStateOf(false) }
+            val socialRepo = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.forja.app.ForjaApp).social
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.forja.app.ui.components.MyPhotoButton(profile.name, myPhoto, 60.dp) { photoSheet = true }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("$dayName ${date.dayOfMonth}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    Text("${greeting()}${if (profile.name.isNotBlank()) ", ${profile.name}" else ""}", style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+            if (photoSheet) com.forja.app.ui.components.PhotoSheet(myPhoto.isNotBlank(), onDismiss = { photoSheet = false }) { ph ->
+                scope.launch { socialRepo.setPhoto(ph) }
             }
 
             MoodSection(

@@ -16,6 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Un día del calendario: rachas y chequeo de cómo te sientes. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "days")
 data class DayEntry(
     @PrimaryKey val epochDay: Long,
@@ -39,6 +40,7 @@ data class DayEntry(
 )
 
 /** Una sesión de actividad física registrada. */
+@kotlinx.serialization.Serializable
 @Entity(tableName = "sessions")
 data class SessionEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -52,6 +54,7 @@ data class SessionEntry(
     val feel: String = "",    // cómo se sintió (etiquetas separadas por coma, opcional)
 )
 
+@kotlinx.serialization.Serializable
 @Entity(tableName = "routines")
 data class RoutineEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -112,6 +115,17 @@ interface ForjaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoutine(r: RoutineEntry): Long
+
+    // ── Respaldo ──
+    @Query("SELECT * FROM days") suspend fun allDays(): List<DayEntry>
+    @Query("SELECT * FROM sessions") suspend fun allSessions(): List<SessionEntry>
+    @Query("SELECT * FROM routines") suspend fun allRoutines(): List<RoutineEntry>
+    @Query("DELETE FROM days") suspend fun clearDays()
+    @Query("DELETE FROM sessions") suspend fun clearSessions()
+    @Query("DELETE FROM routines") suspend fun clearRoutines()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertDays(l: List<DayEntry>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSessions(l: List<SessionEntry>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutines(l: List<RoutineEntry>)
 }
 
 @Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 4, exportSchema = true)

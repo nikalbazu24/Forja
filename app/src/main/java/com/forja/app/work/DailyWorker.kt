@@ -31,6 +31,7 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val repo = (applicationContext as ForjaApp).repo
         repo.settleStreaks()
+        runCatching { (applicationContext as ForjaApp).backup.let { b -> if (b.state.first().email != null) b.backupNow() } }
         if (!repo.settings.reminders.first()) return Result.success()
         val profile = repo.profile.first()
         val today = repo.today()

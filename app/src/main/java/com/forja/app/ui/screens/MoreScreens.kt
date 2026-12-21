@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -108,6 +109,7 @@ fun MoreScreen(nav: NavController) {
         MenuRow(Icons.Rounded.EditNote, "Registro de actividad", "Deportes, gimnasio, asistencia e historial") { nav.navigate("log") }
         MenuRow(Icons.Rounded.Widgets, "Widgets", "Lleva tus rachas a la pantalla de inicio") { nav.navigate("widgets") }
         MenuRow(Icons.Rounded.Person, "Mi perfil y objetivo", "Edad, nivel, días, equipamiento y salud") { nav.navigate("profile") }
+        MenuRow(Icons.Rounded.CloudUpload, "Respaldo con Google", "Guarda tus rachas y recupéralas en otro teléfono") { nav.navigate("backup") }
         ForjaCard(padding = PaddingValues(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Notifications, null, tint = Fx.Gold)

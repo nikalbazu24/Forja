@@ -12,6 +12,8 @@ class ForjaApp : Application() {
         private set
     lateinit var social: com.forja.app.data.SocialRepository
         private set
+    lateinit var backup: com.forja.app.backup.GoogleBackup
+        private set
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     override fun onCreate() {
@@ -19,7 +21,8 @@ class ForjaApp : Application() {
         CrashReporter.install(this)
         repo = ForjaRepository(this, ForjaDatabase.create(this), Settings(this))
         social = com.forja.app.data.SocialRepository(this, repo)
-        repo.onChanged = { social.pushSoon(appScope) }
+        backup = com.forja.app.backup.GoogleBackup(this, repo, social)
+        repo.onChanged = { social.pushSoon(appScope); backup.backupSoon(appScope) }
         if (com.forja.app.data.SocialApi.enabled) com.forja.app.data.SocialRepository.schedule(this)
         DailyWorker.schedule(this)
         com.forja.app.update.Updater.schedule(this)
