@@ -129,6 +129,7 @@ fun RoutineScreen(nav: NavController) {
                 Tag("Semana ${p.week}", Fx.Gold)
                 Tag("${p.days.size} días", Fx.Ember)
             }
+            if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Por qué así")
             p.days.forEachIndexed { i, d ->
                 DayCard(d, expanded == i, onToggle = { expanded = if (expanded == i) -1 else i }, onStart = { nav.navigate("workout/$i") }, onExercise = { nav.navigate("exercise/$it") })
             }
@@ -170,10 +171,11 @@ private fun DayCard(d: RoutineDay, open: Boolean, onToggle: () -> Unit, onStart:
             Column(Modifier.weight(1f)) {
                 Text(dayName, style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
                 Text(d.title, style = MaterialTheme.typography.titleLarge)
-                Text("${d.focus} · ~${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text(if (d.sport != null) "Tu deporte · ~${d.estimatedMinutes} min" else "${d.focus} · ~${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                if (d.why.isNotBlank()) Text(d.why, style = MaterialTheme.typography.bodySmall, color = if (d.sport != null) Fx.Ember else Fx.Soft)
             }
         }
-        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        AnimatedVisibility(open && d.sport == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BlockList("Calentamiento", d.warmup, onExercise)
                 BlockList("Principal", d.main, onExercise)

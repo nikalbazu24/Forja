@@ -56,8 +56,16 @@ data class Profile(
     val conditions: Set<Condition> = emptySet(),
     val medicalRestriction: Boolean = false,
     val sleepHours: Float = 7f,
-    val sports: List<String> = emptyList(),
+    val sports: List<String> = emptyList(),          // (antiguo, sin uso)
+    val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
 ) {
+    val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
+    /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */
+    val gymDays: List<Int> get() = (trainingDays - sportDays.toSet()).distinct().sorted()
+    /** Días activos (gimnasio + deporte): los demás son descanso y no rompen la racha. */
+    val activeDays: List<Int> get() = (trainingDays + sportDays).distinct().sorted()
+    fun sportOn(weekday: Int): SportPlan? = sportPlans.firstOrNull { weekday in it.days }
+
     val gentleOnly: Boolean
         get() = medicalRestriction || Condition.HEART in conditions || Condition.PREGNANCY in conditions
     val noImpact: Boolean
@@ -81,6 +89,25 @@ data class Profile(
         return w / (h * h)
     }
 }
+
+@Serializable
+enum class Sport(val label: String, val team: Boolean, val legHeavy: Boolean, val upperHeavy: Boolean) {
+    BASKETBALL("Básquetbol", true, true, false),
+    FOOTBALL("Fútbol", true, true, false),
+    VOLLEYBALL("Vóleibol", true, true, true),
+    RUNNING("Running", false, true, false),
+    SWIMMING("Natación", false, false, true),
+    CYCLING("Ciclismo", false, true, false),
+    TENNIS("Tenis / pádel", false, true, true),
+    MARTIAL("Artes marciales", false, true, true),
+    DANCE("Baile", false, true, false),
+    YOGA("Yoga / pilates", false, false, false),
+    CLIMBING("Escalada", false, false, true),
+    HIKING("Trekking", false, true, false),
+}
+
+@Serializable
+data class SportPlan(val sport: Sport, val days: List<Int>, val minutes: Int = 60)
 
 @Serializable
 enum class SessionType(val label: String) {
@@ -119,6 +146,8 @@ data class RoutineDay(
     val main: List<PlannedExercise>,
     val cooldown: List<PlannedExercise>,
     val estimatedMinutes: Int,
+    val why: String = "",
+    val sport: Sport? = null,
 )
 
 @Serializable
@@ -128,6 +157,7 @@ data class RoutinePlan(
     val days: List<RoutineDay>,
     val notes: List<String>,
     val week: Int = 1,
+    val summary: String = "",
 )
 
 @Serializable

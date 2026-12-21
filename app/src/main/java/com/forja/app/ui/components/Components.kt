@@ -92,7 +92,7 @@ fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier) 
 fun Wordmark(fontSize: Int = 30, modifier: Modifier = Modifier) {
     Text(
         "FORJA", modifier = modifier,
-        style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = fontSize.sp, letterSpacing = (fontSize / 10f).sp, brush = Fx.brandH),
+        style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = fontSize.sp, letterSpacing = (fontSize / 8f).sp, brush = Fx.brandH),
     )
 }
 

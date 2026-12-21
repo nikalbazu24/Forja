@@ -39,11 +39,8 @@ object Fx {
     val heroBg = Brush.linearGradient(listOf(Color(0xFF2A160C), Color(0xFF1A1020), Color(0xFF16110E)))
 }
 
-val Display = FontFamily(
-    Font(R.font.bigshoulders_bold, FontWeight.Bold),
-    Font(R.font.bigshoulders_extrabold, FontWeight.ExtraBold),
-    Font(R.font.bigshoulders_black, FontWeight.Black),
-)
+/** Saira Stencil: letras troqueladas, como metal marcado. Tiene un solo peso. */
+val Display = FontFamily(Font(R.font.saira_stencil, FontWeight.Normal))
 
 val Body = FontFamily(
     Font(R.font.barlow_regular, FontWeight.Normal),
@@ -53,11 +50,11 @@ val Body = FontFamily(
 )
 
 private val typography = Typography(
-    displayLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 72.sp, lineHeight = 72.sp),
-    displayMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 44.sp, lineHeight = 46.sp, letterSpacing = 0.5.sp),
-    headlineLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 38.sp, letterSpacing = 0.5.sp),
-    headlineMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 30.sp, letterSpacing = 0.5.sp),
-    titleLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, lineHeight = 26.sp, letterSpacing = 0.5.sp),
+    displayLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 64.sp, lineHeight = 66.sp),
+    displayMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = 0.5.sp),
+    headlineLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 31.sp, lineHeight = 35.sp, letterSpacing = 0.5.sp),
+    headlineMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 25.sp, lineHeight = 29.sp, letterSpacing = 0.5.sp),
+    titleLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp),
     titleMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 23.sp),

@@ -28,17 +28,28 @@ class LocalRoutineEngine : RoutineEngine {
 
     override suspend fun generate(profile: Profile): RoutinePlan {
         val pool = ExerciseLibrary.available(profile)
-        val days = profile.daysPerWeek.coerceIn(2, 6)
+        val gymDays = profile.gymDays.ifEmpty { if (profile.sportPlans.isEmpty()) scheduleDays(profile, profile.daysPerWeek.coerceIn(2, 6)) else emptyList() }
+        val count = gymDays.size.coerceAtMost(6)
         val secondary = profile.allGoals.drop(1)
         val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
-        val templates = templatesFor(profile.goal, days).map { t ->
+        val templates = if (count == 0) emptyList() else templatesFor(profile.goal, count.coerceAtLeast(2)).take(count).map { t ->
             if (wantsCardio && t.cardioMinutes == 0) t.copy(cardioMinutes = 10) else t
         }
-        val weekdays = scheduleDays(profile, days)
         val dose = doseFor(profile)
         val notes = mutableListOf<String>()
+        val sportDays = profile.sportDays
 
-        val plannedDays = templates.mapIndexed { i, t ->
+        // Las sesiones con más piernas van a los días más lejanos del deporte, para llegar fresco.
+        fun legScore(t: DayTemplate) = t.slots.count { it == Pattern.SQUAT || it == Pattern.HINGE || it == Pattern.LUNGE || it == Pattern.CALF }
+        fun distance(day: Int): Int = if (sportDays.isEmpty()) 7 else sportDays.minOf { sd ->
+            val d = kotlin.math.abs(day - sd); minOf(d, 7 - d)
+        }
+        val legSports = profile.sportPlans.any { it.sport.legHeavy }
+        val orderedTemplates = if (legSports) templates.sortedByDescending { legScore(it) } else templates
+        val orderedDays = if (legSports) gymDays.take(count).sortedByDescending { distance(it) } else gymDays.take(count)
+        val assigned = orderedTemplates.zip(orderedDays)
+
+        val gymPlanned = assigned.mapIndexed { i, (t, weekday) ->
             val main = mutableListOf<PlannedExercise>()
             t.slots.forEachIndexed { slotIndex, pattern ->
                 pick(pool, pattern, profile.level, seed = i * 7 + slotIndex, exclude = main.map { it.exerciseId })?.let { ex ->
@@ -61,17 +72,25 @@ class LocalRoutineEngine : RoutineEngine {
             )
             val fitted = fitToTime(main, warm, cool, profile.minutesPerSession)
             RoutineDay(
-                title = t.title,
-                focus = t.focus,
-                weekday = weekdays.getOrElse(i) { i + 1 },
-                warmup = warm,
-                main = fitted,
-                cooldown = cool,
+                title = t.title, focus = t.focus, weekday = weekday,
+                warmup = warm, main = fitted, cooldown = cool,
                 estimatedMinutes = estimate(warm + fitted + cool),
+                why = whyFor(t, weekday, profile, legScore(t)),
             )
         }
+        val sportPlanned = profile.sportPlans.flatMap { sp ->
+            sp.days.map { d ->
+                RoutineDay(
+                    title = sp.sport.label, focus = "Tu deporte", weekday = d,
+                    warmup = emptyList(), main = emptyList(), cooldown = emptyList(),
+                    estimatedMinutes = sp.minutes, sport = sp.sport,
+                    why = "Tu deporte es tu entrenamiento de ese día y suma a tu racha.",
+                )
+            }
+        }
+        val allDays = (gymPlanned + sportPlanned).sortedBy { it.weekday }
 
-        // Notas de seguridad y contexto: todo lo que puede ayudar o perjudicar
+        // Notas: todo lo que puede ayudar o perjudicar
         if (profile.gentleOnly) notes += "Por tu condición, la rutina es de intensidad suave. Confírmala con tu médico antes de empezar."
         if (profile.sleepHours < 6f) notes += "Duermes menos de 6 horas: bajamos el volumen. Dormir más es lo que más acelera tus resultados."
         if (profile.age >= 60) notes += "Calentamiento más largo y sin saltos para cuidar tus articulaciones."
@@ -79,9 +98,12 @@ class LocalRoutineEngine : RoutineEngine {
         if (profile.noImpact && !profile.gentleOnly) notes += "Rutina sin impacto (sin saltos) para cuidar rodillas y tobillos."
         profile.conditions.forEach { notes += "${it.label}: ${it.advice}" }
         if (profile.bmi() >= 30f) notes += "Partimos con cardio de bajo impacto y fuerza: es la combinación más efectiva y segura."
+        if (profile.sportPlans.isNotEmpty()) notes += "Tus días de deporte reemplazan al gimnasio. Antes del partido, calienta 10 minutos; después, estira."
+        val consecutive = allDays.zipWithNext().count { (a, b) -> b.weekday - a.weekday == 1 }
+        if (allDays.size >= 5 && consecutive >= 4) notes += "Tienes muchos días seguidos: si sientes las piernas cargadas, cambia un día por descanso activo."
         if (profile.allGoals.size > 1) notes += "Combinamos tus objetivos: la base es «${profile.goal.label}» y sumamos lo necesario para ${secondary.joinToString(" y ") { "«" + it.label.lowercase() + "»" }}."
         profile.allGoals.forEach { g -> when (g) {
-            Goal.LOSE_WEIGHT -> notes += "Bajar de peso depende más de la alimentación que del ejercicio: marca tus días de comida sana."
+            Goal.LOSE_WEIGHT -> notes += "Bajar de peso depende más de la alimentación que del ejercicio: marca tus días sin chatarra."
             Goal.MUSCLE -> notes += "Para ganar músculo: proteína en cada comida y 7–9 horas de sueño."
             Goal.TONE -> notes += "Tonificar = ganar algo de músculo y bajar algo de grasa: fuerza constante y comida sana."
             Goal.ENDURANCE -> notes += "Sube el tiempo de cardio de a poco: no más de un 10% por semana."
@@ -89,12 +111,41 @@ class LocalRoutineEngine : RoutineEngine {
         } }
         notes += "Siempre: si sientes dolor agudo, mareo, dolor en el pecho o falta de aire anormal, detente y consulta."
 
+        val summary = buildString {
+            val strength = gymPlanned.count { it.main.any { pe -> ExerciseLibrary.get(pe.exerciseId)?.kind != ExKind.CARDIO } }
+            append("Fuerza $strength ${if (strength == 1) "vez" else "veces"} por semana")
+            if (profile.goal == Goal.MUSCLE || Goal.MUSCLE in secondary) append(" para ganar músculo")
+            if (gymPlanned.any { it.title.startsWith("Cardio") || it.title.contains("Fondo") } || wantsCardio) append(", cardio para quemar grasa y mejorar tu resistencia")
+            if (profile.sportPlans.isNotEmpty()) {
+                append(", y ${profile.sportPlans.joinToString(" y ") { it.sport.label.lowercase() }} como parte del plan")
+                if (legSports) append(": las piernas van lejos de esos días para que llegues fresco")
+            }
+            append(".")
+        }
+
         return RoutinePlan(
-            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${days} días",
+            name = "${profile.allGoals.joinToString(" + ") { it.label }} · ${allDays.size} días",
             goal = profile.goal,
-            days = plannedDays,
+            days = allDays,
             notes = notes,
+            summary = summary,
         )
+    }
+
+    private fun whyFor(t: DayTemplate, weekday: Int, p: Profile, legs: Int): String {
+        val yesterday = p.sportOn(if (weekday == 1) 7 else weekday - 1)
+        val tomorrow = p.sportOn(if (weekday == 7) 1 else weekday + 1)
+        return when {
+            t.cardioMinutes >= 20 && t.slots.size <= 1 -> "Cardio para el corazón y quemar grasa, sin cargar las articulaciones."
+            yesterday != null && yesterday.sport.legHeavy && legs <= 1 -> "Después de ${yesterday.sport.label.lowercase()}: descansan las piernas y trabajas el tren superior."
+            tomorrow != null && tomorrow.sport.legHeavy && legs <= 1 -> "Antes de ${tomorrow.sport.label.lowercase()}: sesión que no cansa las piernas."
+            legs >= 3 && p.sportPlans.any { it.sport.legHeavy } -> "Piernas lejos de tu deporte, para que llegues fresco y rindas más."
+            t.title.startsWith("Circuito") -> "Circuito: fuerza y cardio juntos, quemas más en menos tiempo."
+            t.title.startsWith("Core") -> "Abdomen y espalda fuertes protegen tu columna y mejoran tu postura."
+            t.title.startsWith("Cuerpo completo") -> "Todo el cuerpo en una sesión: lo más eficiente con pocos días."
+            legs >= 3 -> "Piernas y glúteos: los músculos más grandes, los que más energía gastan."
+            else -> "Pecho, espalda y brazos: fuerza para el día a día y buena postura."
+        }
     }
 
     override suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>): Pair<RoutinePlan, List<String>> {
@@ -127,7 +178,7 @@ class LocalRoutineEngine : RoutineEngine {
             })
         }
         reasons += "Cuando una repetición se haga fácil con buena técnica, pasa a la versión \"más difícil\" del ejercicio."
-        return plan.copy(days = days.map { it.copy(estimatedMinutes = estimate(it.warmup + it.main + it.cooldown)) }, week = plan.week + 1) to reasons
+        return plan.copy(days = days.map { if (it.sport != null) it else it.copy(estimatedMinutes = estimate(it.warmup + it.main + it.cooldown)) }, week = plan.week + 1) to reasons
     }
 
     // ───────── reglas internas ─────────

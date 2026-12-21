@@ -47,7 +47,7 @@ class ForjaRepository(
             dao.daysFlow(t.minusDays(400).toEpochDay(), t.toEpochDay()),
             settings.shields, settings.bestTrain, settings.bestFood,
         ) { days, shields, bt, bf ->
-            StreakRules.compute(days.associateBy { it.epochDay }, t, p.trainingDays, shields, bt, bf)
+            StreakRules.compute(days.associateBy { it.epochDay }, t, p.activeDays, shields, bt, bf)
         }
     }
 
@@ -114,6 +114,15 @@ class ForjaRepository(
         return reasons
     }
 
+    /** Genera un plan sin guardarlo, para mostrarlo y que el usuario lo apruebe. */
+    suspend fun previewRoutine(p: Profile): RoutinePlan = routineEngine.generate(p)
+
+    /** Guarda el plan aprobado y el perfil (en ese orden). */
+    suspend fun approvePlan(plan: RoutinePlan, p: Profile) {
+        saveRoutine(plan)
+        settings.saveProfile(p)
+    }
+
     private suspend fun saveRoutine(plan: RoutinePlan) {
         dao.deactivateRoutines()
         dao.insertRoutine(RoutineEntry(planJson = ForjaJson.encodeToString(plan)))
@@ -134,7 +143,7 @@ class ForjaRepository(
             val date = LocalDate.ofEpochDay(day)
             val e = dao.day(day)
             var updated = e ?: DayEntry(day)
-            if (!StreakRules.trainOk(e, date, p.trainingDays) && shields > 0 && hadStreakBefore(date, p)) {
+            if (!StreakRules.trainOk(e, date, p.activeDays) && shields > 0 && hadStreakBefore(date, p)) {
                 shields--; updated = updated.copy(shieldUsedTrain = true)
             }
             if (!StreakRules.foodOk(e) && shields > 0 && hadFoodBefore(date)) {
@@ -151,7 +160,7 @@ class ForjaRepository(
     private suspend fun hadStreakBefore(date: LocalDate, p: Profile): Boolean {
         val prev = dao.day(date.minusDays(1).toEpochDay())
         return prev?.trained == true || prev?.shieldUsedTrain == true ||
-            (StreakRules.isRestDay(date.minusDays(1), p.trainingDays) && dao.day(date.minusDays(2).toEpochDay())?.trained == true)
+            (StreakRules.isRestDay(date.minusDays(1), p.activeDays) && dao.day(date.minusDays(2).toEpochDay())?.trained == true)
     }
 
     private suspend fun hadFoodBefore(date: LocalDate): Boolean = StreakRules.foodOk(dao.day(date.minusDays(1).toEpochDay()))

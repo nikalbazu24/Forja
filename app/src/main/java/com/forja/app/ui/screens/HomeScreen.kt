@@ -5,6 +5,20 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.SportsScore
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -116,10 +130,12 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val today by repo.dayFlow().collectAsState(initial = null)
     val plan by repo.activeRoutine.collectAsState(initial = null)
     val personality by repo.settings.personality.collectAsState(initial = com.forja.app.data.Personality.MOTIVATOR)
+    val tourDone by repo.settings.tourDone.collectAsState(initial = true)
 
     var showLog by remember { mutableStateOf(false) }
     var showCheckin by remember { mutableStateOf(false) }
     var crash by remember { mutableStateOf(CrashReporter.pending(context)) }
+    var tourStep by remember { mutableIntStateOf(0) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -130,94 +146,119 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     }
 
     val date = repo.today()
-    val todayPlanIndex = plan?.days?.indexOfFirst { it.weekday == date.dayOfWeek.value } ?: -1
-    val restDay = StreakRules.isRestDay(date, profile.trainingDays)
+    val weekday = date.dayOfWeek.value
+    val sportToday = profile.sportOn(weekday)
+    val todayPlanIndex = plan?.days?.indexOfFirst { it.weekday == weekday && it.sport == null } ?: -1
+    val restDay = StreakRules.isRestDay(date, profile.activeDays)
+    val trained = today?.trained == true
+    val ate = today?.ateWell == true
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Encabezado
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            LogoMark(36.dp)
-            Spacer(Modifier.width(10.dp))
-            Wordmark(30)
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Shield, contentDescription = "Escudos", tint = Fx.Blue, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${streak.shields}", style = MaterialTheme.typography.labelMedium)
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Encabezado
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                LogoMark(34.dp)
+                Spacer(Modifier.width(10.dp))
+                Wordmark(26)
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Shield, contentDescription = "Escudos", tint = Fx.Blue, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("${streak.shields}", style = MaterialTheme.typography.labelMedium)
+                }
             }
-        }
-        val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, es).replaceFirstChar { it.uppercase() }
-        Text(
-            "$dayName ${date.dayOfMonth} · ${greeting()}${if (profile.name.isNotBlank()) ", ${profile.name}" else ""}",
-            style = MaterialTheme.typography.bodyMedium, color = Fx.Sub,
-        )
+            val dayName = date.dayOfWeek.getDisplayName(TextStyle.FULL, es).replaceFirstChar { it.uppercase() }
+            Column {
+                Text("$dayName ${date.dayOfMonth}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text("${greeting()}${if (profile.name.isNotBlank()) ", ${profile.name}" else ""}", style = MaterialTheme.typography.headlineMedium)
+            }
 
-        StreakHero(streak)
-        WeekStrip(streak)
+            Text("LO MÁS IMPORTANTE DE HOY", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HeroHabit(
+                    modifier = Modifier.weight(1f), done = trained, count = streak.train,
+                    caption = if (streak.train == 1) "día entrenando" else "días entrenando",
+                    cta = if (trained) "Entrené hoy" else "Marcar: entrené",
+                    color = Fx.Ember, deep = Color(0xFF5A2410), idle = Color(0xFF3A2216), pulse = !trained && !restDay,
+                    icon = { Flame(46.dp, lit = trained || streak.train > 0) },
+                    onClick = { showLog = true },
+                )
+                HeroHabit(
+                    modifier = Modifier.weight(1f), done = ate, count = streak.food,
+                    caption = if (streak.food == 1) "día sin chatarra" else "días sin chatarra",
+                    cta = if (ate) "Comí sano" else "Marcar: comí sano",
+                    color = Fx.Lime, deep = Color(0xFF2C4416), idle = Color(0xFF22301A), pulse = false,
+                    icon = { Icon(Icons.Rounded.Eco, null, tint = if (ate) Fx.Lime else Fx.Sub, modifier = Modifier.size(44.dp)) },
+                    onClick = { scope.launch { repo.setAteWell(!ate) } },
+                )
+            }
+            AnimatedVisibility(trained && ate, enter = scaleIn(spring(dampingRatio = 0.5f)) + fadeIn(), exit = fadeOut()) {
+                Text(
+                    "Día perfecto: entrenaste y comiste sano. ¡Eso es forjar!",
+                    style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Brush.horizontalGradient(listOf(Fx.Gold.copy(alpha = 0.16f), Fx.Magenta.copy(alpha = 0.16f))))
+                        .border(1.dp, Fx.Ember.copy(alpha = 0.4f), RoundedCornerShape(18.dp)).padding(14.dp),
+                )
+            }
 
-        SectionTitle("Hoy")
-        // Entrenamiento del día
-        when {
-            today?.trained == true -> DoneCard()
-            plan != null && todayPlanIndex >= 0 -> {
-                val d = plan!!.days[todayPlanIndex]
-                ForjaCard(border = Fx.Line) {
-                    Text(d.title, style = MaterialTheme.typography.titleLarge)
-                    Text("${d.focus} · ~${d.estimatedMinutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryButton("Empezar entrenamiento", Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow) {
-                        nav.navigate("workout/$todayPlanIndex")
+            // Lo que toca hoy
+            when {
+                sportToday != null -> TodayCard(
+                    "HOY TOCA", sportToday.sport.label,
+                    if (trained) "¡Bien! Tu deporte ya cuenta para la racha." else "Tu deporte es tu entrenamiento de hoy. Márcalo cuando vuelvas.",
+                    Icons.Rounded.SportsScore, Fx.Ember,
+                    action = if (trained) null else "Fui a ${sportToday.sport.label.lowercase()}",
+                ) {
+                    val type = if (sportToday.sport.team) SessionType.SPORT_TEAM else SessionType.SPORT_SOLO
+                    scope.launch { repo.logSession(type, sportToday.sport.label, sportToday.minutes, 6, "") }
+                }
+                plan != null && todayPlanIndex >= 0 -> {
+                    val d = plan!!.days[todayPlanIndex]
+                    TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min", Icons.Rounded.FitnessCenter, Fx.Gold,
+                        action = if (trained) null else "Empezar entrenamiento") { nav.navigate("workout/$todayPlanIndex") }
+                }
+                plan == null -> TodayCard("TU PLAN", "Crea tu rutina", "Según tus objetivos, tu nivel, tus deportes y tu salud.", Icons.Rounded.AutoAwesome, Fx.Gold, action = "Crear") { goToTab(1) }
+                restDay -> TodayCard("HOY", "Descanso planificado", "Tu racha está a salvo. Caminar 20 minutos o estirar ayuda a recuperar.", Icons.Rounded.Spa, Fx.Blue, action = null) {}
+                else -> TodayCard("HOY", "Día libre de rutina", "Cualquier actividad cuenta: márcala en \"Entrené\".", Icons.AutoMirrored.Rounded.DirectionsWalk, Fx.Blue, action = null) {}
+            }
+
+            WeekStrip(streak, profile)
+            WaterCard(today, profile) { delta -> scope.launch { repo.addWater(delta) } }
+            CheckinCard(today) { showCheckin = true }
+
+            ForjaCard {
+                Row(verticalAlignment = Alignment.Top) {
+                    LogoMark(40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Tu coach · ${personality.label}", style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
+                        Text(repo.coach.dailyTip(personality, profile, streak.train, date.dayOfYear), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
                     }
                 }
             }
-            plan == null -> ForjaCard(border = Fx.Line, onClick = { goToTab(1) }) {
-                Text("Crea tu rutina", style = MaterialTheme.typography.titleLarge)
-                Text("Te armo un plan según tu objetivo, tu nivel y tu salud.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            }
-            restDay -> ForjaCard {
-                Text("Día de descanso planificado", style = MaterialTheme.typography.titleLarge)
-                Text("Tu racha está a salvo. Una caminata suave o estirar 10 minutos ayuda a recuperar.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            }
         }
 
-        HabitToggle(
-            title = "Entrené",
-            subtitle = if (today?.trained == true) "¡Listo! Toca para registrar otra actividad" else "Gimnasio, deporte, caminata… cualquier actividad cuenta",
-            checked = today?.trained == true,
-            color = Fx.Ember, deep = Fx.EmberDeep,
-            onClick = { showLog = true },
-        )
-        HabitToggle(
-            title = "Comí bien, sin chatarra",
-            subtitle = "Racha de alimentación: ${streak.food} ${if (streak.food == 1) "día" else "días"}",
-            checked = today?.ateWell == true,
-            color = Fx.Lime, deep = Fx.LimeDeep,
-            onClick = { scope.launch { repo.setAteWell(today?.ateWell != true) } },
-        )
-
-        WaterCard(today, profile) { delta -> scope.launch { repo.addWater(delta) } }
-        CheckinCard(today) { showCheckin = true }
-
-        // Coach
-        ForjaCard {
-            Row(verticalAlignment = Alignment.Top) {
-                LogoMark(40.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Tu coach · ${personality.label}", style = MaterialTheme.typography.labelMedium, color = Fx.Gold)
-                    Text(repo.coach.dailyTip(personality, profile, streak.train, date.dayOfYear), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-                }
-            }
+        if (!tourDone) {
+            TourOverlay(tourStep, onNext = { if (tourStep >= tour.lastIndex) scope.launch { repo.settings.setTourDone() } else tourStep++ },
+                onSkip = { scope.launch { repo.settings.setTourDone() } })
         }
     }
 
-    if (showLog) QuickLogSheet(onDismiss = { showLog = false }, onOpenFull = { showLog = false; nav.navigate("log") })
+    if (showLog) {
+        val sportType = sportToday?.let { if (it.sport.team) SessionType.SPORT_TEAM else SessionType.SPORT_SOLO }
+        QuickLogSheet(
+            initialType = sportType ?: SessionType.GYM, initialTitle = sportToday?.sport?.label,
+            initialMinutes = sportToday?.minutes ?: profile.minutesPerSession,
+            onDismiss = { showLog = false }, onOpenFull = { showLog = false; nav.navigate("log") },
+        )
+    }
     if (showCheckin) CheckinSheet(today, onDismiss = { showCheckin = false })
 
     crash?.let { report ->
@@ -243,30 +284,106 @@ private fun greeting(): String {
     return when (h) { in 5..11 -> "Buen día"; in 12..19 -> "Buenas tardes"; else -> "Buenas noches" }
 }
 
+/** Tarjeta protagonista: entrenar o comer sano. Late suave mientras falta marcarla. */
 @Composable
-private fun StreakHero(s: StreakState) {
-    ForjaCard(background = Fx.heroBg, border = Color(0xFF3A2216), padding = androidx.compose.foundation.layout.PaddingValues(22.dp)) {
+private fun HeroHabit(
+    modifier: Modifier, done: Boolean, count: Int, caption: String, cta: String,
+    color: Color, deep: Color, idle: Color, pulse: Boolean,
+    icon: @Composable () -> Unit, onClick: () -> Unit,
+) {
+    val t = rememberInfiniteTransition(label = "hero")
+    val glow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "glow")
+    val bd by animateColorAsState(if (done) color else if (pulse) color.copy(alpha = 0.25f + 0.45f * glow) else idle, tween(250), label = "hbd")
+    val pop by animateFloatAsState(if (done) 1f else 0.96f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 300f), label = "pop")
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier.heightIn(min = 214.dp).scale(pop).pressable(onClick).clip(shape)
+            .background(if (done) Brush.linearGradient(listOf(deep, Fx.Surface)) else Brush.linearGradient(listOf(Fx.Surface, Fx.Surface)))
+            .border(2.dp, bd, shape).padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        icon()
+        Column {
+            AnimatedContent(count, transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) }, label = "count") { n ->
+                Text("$n", style = MaterialTheme.typography.displayLarge)
+            }
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(999.dp)).background(if (done) color else color.copy(alpha = 0.14f)),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (done) { Icon(Icons.Rounded.Check, null, tint = Fx.Bg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
+            Text(cta, style = MaterialTheme.typography.labelMedium, color = if (done) Fx.Bg else color)
+        }
+    }
+}
+
+@Composable
+private fun TodayCard(label: String, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, action: String?, onAction: () -> Unit) {
+    ForjaCard(border = Fx.Line) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Flame(size = 88.dp, lit = s.train > 0)
-            Spacer(Modifier.width(18.dp))
-            Column {
-                AnimatedContent(
-                    targetState = s.train,
-                    transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
-                    label = "streak",
-                ) { n -> Text("$n", style = MaterialTheme.typography.displayLarge) }
-                Text(if (s.train == 1) "día seguido entrenando" else "días seguidos entrenando", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF4D9C8))
-                Spacer(Modifier.height(6.dp))
-                Text("Récord: ${s.bestTrain} · Escudos: ${s.shields}/2", style = MaterialTheme.typography.bodySmall, color = Fx.Blue)
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
+        }
+        if (action != null) {
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(action, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow, onClick = onAction)
+        }
+    }
+}
+
+private data class TourStep(val title: String, val text: String, val top: Boolean)
+
+private val tour = listOf(
+    TourStep("Tus dos rachas", "Lo más importante del día: tocar \"Entrené\" y \"Comí sano\". Así crecen tus rachas.", false),
+    TourStep("Lo que toca hoy", "Aquí ves tu rutina o tu deporte del día. Los días de descanso no rompen la racha.", true),
+    TourStep("Tu semana y tus escudos", "Cada 7 días seguidos ganas un escudo (máximo 2). Si fallas un día, te protege solo.", true),
+)
+
+@Composable
+private fun TourOverlay(step: Int, onNext: () -> Unit, onSkip: () -> Unit) {
+    val st = tour[step.coerceIn(0, tour.lastIndex)]
+    Box(
+        Modifier.fillMaxSize().background(Color(0xB8080809)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
+            .padding(20.dp),
+        contentAlignment = if (st.top) Alignment.TopCenter else Alignment.BottomCenter,
+    ) {
+        AnimatedContent(step, transitionSpec = { (scaleIn(initialScale = 0.9f) + fadeIn()) togetherWith fadeOut() }, label = "tour") { _ ->
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 40.dp).clip(RoundedCornerShape(24.dp)).background(Fx.Surface2)
+                    .border(1.dp, Fx.Ember, RoundedCornerShape(24.dp)).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LogoMark(34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(st.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text("${step + 1}/${tour.size}", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
+                }
+                Text(st.text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onSkip) { Text("Saltar", color = Fx.Sub) }
+                    Spacer(Modifier.weight(1f))
+                    PrimaryButton(if (step >= tour.lastIndex) "¡Entendido!" else "Siguiente", onClick = onNext)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WeekStrip(s: StreakState) {
+private fun WeekStrip(s: StreakState, profile: Profile) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         s.week.forEach { d ->
+            val sport = profile.sportOn(d.date.dayOfWeek.value)
             val bg by animateColorAsState(
                 when {
                     d.trained -> Fx.Ember
@@ -286,48 +403,14 @@ private fun WeekStrip(s: StreakState) {
                     when {
                         d.trained -> Icon(Icons.Rounded.Check, null, tint = Fx.Bg, modifier = Modifier.size(18.dp))
                         d.shield -> Icon(Icons.Rounded.Shield, null, tint = Fx.Bg, modifier = Modifier.size(16.dp))
+                        sport != null -> Text(sport.sport.label.take(3).uppercase(), style = MaterialTheme.typography.labelSmall, color = Fx.Ember)
                         d.rest -> Text("·", color = Fx.Sub)
+                        else -> Text("GYM", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.size(5.dp).clip(CircleShape).background(if (d.ateWell) Fx.Lime else Color.Transparent))
             }
-        }
-    }
-}
-
-@Composable
-private fun DoneCard() {
-    ForjaCard(color = Fx.EmberDeep, border = Fx.Ember) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Flame(40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("¡Entrenamiento listo!", style = MaterialTheme.typography.titleLarge)
-                Text("Tu racha está a salvo hoy. Hidrátate y descansa bien.", style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HabitToggle(title: String, subtitle: String, checked: Boolean, color: Color, deep: Color, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (checked) deep else Fx.Surface, tween(250), label = "hbg")
-    val bd by animateColorAsState(if (checked) color else Fx.Line, tween(250), label = "hbd")
-    val dot by animateColorAsState(if (checked) color else Fx.Surface2, tween(250), label = "hdot")
-    val pop by animateFloatAsState(if (checked) 1f else 0.6f, spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = 400f), label = "pop")
-    Row(
-        Modifier.fillMaxWidth().pressable(onClick).clip(RoundedCornerShape(22.dp)).background(bg)
-            .border(1.dp, bd, RoundedCornerShape(22.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(38.dp).scale(if (checked) pop else 1f).clip(CircleShape).background(dot), contentAlignment = Alignment.Center) {
-            if (checked) Icon(Icons.Rounded.Check, null, tint = Fx.Bg, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
     }
 }
@@ -434,11 +517,11 @@ fun sliderColors() = SliderDefaults.colors(thumbColor = Fx.Ember, activeTrackCol
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun QuickLogSheet(onDismiss: () -> Unit, onOpenFull: () -> Unit) {
+private fun QuickLogSheet(initialType: SessionType, initialTitle: String?, initialMinutes: Int, onDismiss: () -> Unit, onOpenFull: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
-    var type by remember { mutableStateOf(SessionType.GYM) }
-    var minutes by remember { mutableFloatStateOf(45f) }
+    var type by remember { mutableStateOf(initialType) }
+    var minutes by remember { mutableFloatStateOf(initialMinutes.toFloat().coerceIn(5f, 180f)) }
     var effort by remember { mutableFloatStateOf(6f) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -453,7 +536,8 @@ private fun QuickLogSheet(onDismiss: () -> Unit, onOpenFull: () -> Unit) {
             Text("¿Qué tan duro fue? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
             Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
             PrimaryButton("Guardar y sumar a mi racha", Modifier.fillMaxWidth()) {
-                scope.launch { repo.logSession(type, type.label, minutes.toInt(), effort.toInt(), ""); onDismiss() }
+                val title = if (initialTitle != null && (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO)) initialTitle else type.label
+                scope.launch { repo.logSession(type, title, minutes.toInt(), effort.toInt(), ""); onDismiss() }
             }
             SecondaryButton("Registro completo (deporte, notas, historial)", Modifier.fillMaxWidth(), onClick = onOpenFull)
         }

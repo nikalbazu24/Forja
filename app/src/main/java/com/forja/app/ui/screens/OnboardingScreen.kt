@@ -1,6 +1,27 @@
 package com.forja.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.Hiking
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pool
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.SportsBasketball
+import androidx.compose.material.icons.rounded.SportsMartialArts
+import androidx.compose.material.icons.rounded.SportsSoccer
+import androidx.compose.material.icons.rounded.SportsTennis
+import androidx.compose.material.icons.rounded.SportsVolleyball
+import androidx.compose.runtime.LaunchedEffect
+import com.forja.app.data.Sport
+import com.forja.app.data.SportPlan
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
@@ -96,18 +117,26 @@ import com.forja.app.ui.components.Wordmark
 import com.forja.app.ui.theme.Fx
 import kotlinx.coroutines.launch
 
-private const val STEPS = 7
+private const val STEPS = 7   // pasos del formulario; el 8 es el plan en vivo
+
+private data class Slide(val title: String, val text: String)
+
+private val slides = listOf(
+    Slide("Forja tu ritmo", "Una app para moverte todos los días: gimnasio, deporte o una caminata. Todo suma."),
+    Slide("Rachas que te sostienen", "Marca cada día que entrenas y que comes sin chatarra. Los escudos te salvan si fallas uno."),
+    Slide("Un plan que te entiende", "Tus objetivos, tus deportes y tu salud arman la rutina. Te explicamos el porqué de cada día."),
+)
 
 @Composable
 fun OnboardingScreen() {
-    val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableIntStateOf(0) }
     var p by remember { mutableStateOf(Profile()) }
+    val pager = rememberPagerState { slides.size }
 
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        if (step > 0) {
-            val progress by animateFloatAsState(step / STEPS.toFloat(), tween(350), label = "ob")
+        if (step in 1..STEPS) {
+            val progress by animateFloatAsState(step / (STEPS + 1f), tween(350), label = "ob")
             Box(Modifier.fillMaxWidth().padding(20.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fx.Surface2)) {
                 Box(Modifier.fillMaxWidth(progress).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fx.brandH))
             }
@@ -120,21 +149,30 @@ fun OnboardingScreen() {
             },
             label = "onboarding", modifier = Modifier.weight(1f),
         ) { s ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (s == 0) Welcome() else ProfileStep(s, p) { p = it }
+            when (s) {
+                0 -> Intro(pager)
+                STEPS + 1 -> PlanPreview(p, onAdjust = { step = 2 })
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ProfileStep(s, p) { p = it }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (step > 0) SecondaryButton("Atrás") { step-- }
-            PrimaryButton(
-                when (step) { 0 -> "Empezar"; STEPS -> "Crear mi plan"; else -> "Siguiente" },
-                Modifier.weight(1f),
-                enabled = (step != 1 || p.name.isNotBlank()) && (step != 2 || p.goals.isNotEmpty()),
-            ) {
-                if (step < STEPS) step++ else scope.launch {
-                    // Primero la rutina: al guardar el perfil esta pantalla se cierra.
-                    repo.generateRoutine(p)
-                    repo.settings.saveProfile(p)
+        if (step <= STEPS) {
+            Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (step > 0) SecondaryButton("Atrás") { step-- }
+                PrimaryButton(
+                    when {
+                        step == 0 && pager.currentPage < slides.lastIndex -> "Siguiente"
+                        step == 0 -> "Crear mi perfil"
+                        step == STEPS -> "Forjar mi plan"
+                        else -> "Siguiente"
+                    },
+                    Modifier.weight(1f),
+                    enabled = (step != 1 || p.name.isNotBlank()) && (step != 2 || p.goals.isNotEmpty()),
+                ) {
+                    if (step == 0 && pager.currentPage < slides.lastIndex) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    else step++
                 }
             }
         }
@@ -142,16 +180,96 @@ fun OnboardingScreen() {
 }
 
 @Composable
-private fun Welcome() {
-    Spacer(Modifier.height(60.dp))
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        LogoMark(132.dp, beating = true)
-        Wordmark(64)
-        Text("Forja tu ritmo.", style = MaterialTheme.typography.headlineMedium, color = Fx.Soft)
-        Text(
-            "Rutinas a tu medida, ejercicios explicados desde cero y rachas que te mantienen constante. Primero, conozcámonos: toma 2 minutos.",
-            style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center,
-        )
+private fun Intro(pager: PagerState) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(48.dp))
+        LogoMark(120.dp, beating = true)
+        Spacer(Modifier.height(18.dp))
+        Wordmark(56)
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f)) { page ->
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(slides[page].title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                Text(slides[page].text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, textAlign = TextAlign.Center)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            repeat(slides.size) { i ->
+                val w by animateDpAsState(if (pager.currentPage == i) 24.dp else 8.dp, tween(250), label = "dot")
+                Box(Modifier.width(w).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (pager.currentPage == i) Fx.Ember else Fx.Line))
+            }
+        }
+    }
+}
+
+/** La rutina se arma en vivo, día por día, explicando el porqué; el usuario la aprueba. */
+@Composable
+private fun PlanPreview(p: Profile, onAdjust: () -> Unit) {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
+    var plan by remember { mutableStateOf<com.forja.app.data.RoutinePlan?>(null) }
+    var shown by remember { mutableIntStateOf(0) }
+    var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(p) {
+        val generated = repo.previewRoutine(p)
+        plan = generated
+        for (i in 1..generated.days.size) { delay(550); shown = i }
+        delay(300); shown = generated.days.size + 1
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(top = 28.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Forjando tu plan…", style = MaterialTheme.typography.headlineLarge)
+        Text("${p.allGoals.joinToString(" + ") { it.label }} · ${p.minutesPerSession} min por sesión", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        Spacer(Modifier.height(4.dp))
+        plan?.days?.take(shown)?.forEach { d -> PlanLine(d) }
+        val pl = plan
+        AnimatedVisibility(pl != null && shown > pl.days.size, enter = fadeIn() + expandVertically()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (pl != null) InfoBox(pl.summary, color = Fx.Lime, title = "Por qué así")
+                InfoBox("Forja te orienta, pero no reemplaza a un profesional de salud. Ante dolor en el pecho, mareo o dolor agudo, detente y consulta.", color = Fx.Danger)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Ajustar", onClick = onAdjust)
+                    PrimaryButton(if (saving) "Guardando…" else "¡Me gusta, vamos!", Modifier.weight(1f), enabled = !saving) {
+                        val ready = pl ?: return@PrimaryButton
+                        saving = true
+                        scope.launch { repo.approvePlan(ready, p) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val dayShort = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
+
+@Composable
+private fun PlanLine(d: com.forja.app.data.RoutineDay) {
+    val color = when {
+        d.sport != null -> Fx.Ember
+        d.title.startsWith("Cardio") || d.title.startsWith("Fondo") -> Fx.Lime
+        d.title.startsWith("Core") -> Fx.Blue
+        else -> Fx.Gold
+    }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    AnimatedVisibility(visible, enter = fadeIn(tween(350)) + slideInHorizontally(tween(350)) { -it / 6 }) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Text(dayShort[(d.weekday - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelMedium, color = color)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (d.sport != null) d.title else "${d.title} · ${d.estimatedMinutes} min", style = MaterialTheme.typography.titleSmall)
+                Text(d.why, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
+        }
     }
 }
 
@@ -194,8 +312,8 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             }
         }
         4 -> {
-            Title("Tu tiempo", "Elige días realistas. Los demás serán descanso y no romperán tu racha.")
-            Text("Días que vas a entrenar", style = MaterialTheme.typography.titleSmall)
+            Title("Tus días de rutina", "Gimnasio o entrenamiento en casa. Tus deportes los agregas en el último paso.")
+            Text("Días de rutina", style = MaterialTheme.typography.titleSmall)
             val names = listOf("L", "M", "M", "J", "V", "S", "D")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (1..7).forEach { d ->
@@ -243,18 +361,79 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             if (p.gentleOnly) InfoBox("Tu rutina será suave. Muéstrala a tu médico antes de empezar.", color = Fx.Gold, title = "Importante")
         }
         else -> {
-            Title("Todo listo", "Revisa que esté bien.")
-            InfoBox(
-                "${p.name}, ${p.age} años\nObjetivos: ${p.allGoals.joinToString { it.label }} · Nivel: ${p.level.label}\n${p.trainingDays.size} días por semana, ${p.minutesPerSession} min\n" +
-                    "Equipamiento: ${p.equipment.joinToString { it.label }}" +
-                    (if (p.conditions.isNotEmpty()) "\nCuidados: ${p.conditions.joinToString { it.label }}" else ""),
-                color = Fx.Gold, title = "Tu perfil",
-            )
-            InfoBox(
-                "Forja te orienta, pero no reemplaza a un profesional de salud. Si sientes dolor en el pecho, mareo, falta de aire anormal o dolor agudo, detente y consulta.",
-                color = Fx.Danger, title = "Seguridad primero",
-            )
+            Title("¿Practicas algún deporte?", "Se suma a tu plan: esos días tu deporte es el entrenamiento y cuenta para tu racha. Si no practicas, sigue.")
+            Sport.entries.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { sp ->
+                        val on = p.sportPlans.any { it.sport == sp }
+                        val (icon, color) = sportLook(sp)
+                        SportTile(sp.label, icon, color, on, Modifier.weight(1f)) {
+                            onChange(p.copy(sportPlans = if (on) p.sportPlans.filter { it.sport != sp } else p.sportPlans + SportPlan(sp, emptyList())))
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            val names = listOf("L", "M", "M", "J", "V", "S", "D")
+            p.sportPlans.forEach { sp ->
+                val color = sportLook(sp.sport).second
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Fx.Surface)
+                        .border(1.dp, if (sp.days.isEmpty()) Fx.Gold else Fx.Line, RoundedCornerShape(20.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("${sp.sport.label} · ¿qué días?", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..7).forEach { d ->
+                            Pill(names[d - 1], d in sp.days, Modifier.weight(1f)) {
+                                val days = if (d in sp.days) sp.days - d else (sp.days + d).sorted()
+                                onChange(p.copy(sportPlans = p.sportPlans.map { if (it.sport == sp.sport) it.copy(days = days) else it }))
+                            }
+                        }
+                    }
+                    Text("Duración", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(45, 60, 90, 120).forEach { m ->
+                            Pill("$m min", sp.minutes == m, Modifier.weight(1f)) {
+                                onChange(p.copy(sportPlans = p.sportPlans.map { if (it.sport == sp.sport) it.copy(minutes = m) else it }))
+                            }
+                        }
+                    }
+                    val overlap = sp.days.filter { it in p.trainingDays }
+                    if (overlap.isNotEmpty()) Text("Esos días no te ponemos gimnasio: tu deporte es el entrenamiento.", style = MaterialTheme.typography.bodySmall, color = color)
+                    if (sp.days.isEmpty()) Text("Elige al menos un día para sumarlo al plan.", style = MaterialTheme.typography.bodySmall, color = Fx.Gold)
+                }
+            }
         }
+    }
+}
+
+private fun sportLook(s: Sport): Pair<ImageVector, Color> = when (s) {
+    Sport.BASKETBALL -> Icons.Rounded.SportsBasketball to Fx.Ember
+    Sport.FOOTBALL -> Icons.Rounded.SportsSoccer to Fx.Lime
+    Sport.VOLLEYBALL -> Icons.Rounded.SportsVolleyball to Fx.Gold
+    Sport.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun to Color(0xFF5DA9FF)
+    Sport.SWIMMING -> Icons.Rounded.Pool to Color(0xFF5DA9FF)
+    Sport.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike to Color(0xFFFF4F9A)
+    Sport.TENNIS -> Icons.Rounded.SportsTennis to Fx.Lime
+    Sport.MARTIAL -> Icons.Rounded.SportsMartialArts to Fx.Magenta
+    Sport.DANCE -> Icons.Rounded.MusicNote to Color(0xFFB78CFF)
+    Sport.YOGA -> Icons.Rounded.SelfImprovement to Fx.Lime
+    Sport.CLIMBING -> Icons.Rounded.Landscape to Fx.Gold
+    Sport.HIKING -> Icons.Rounded.Hiking to Fx.Lime
+}
+
+@Composable
+private fun SportTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (bd, tint) = optionColors(color, selected)
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.heightIn(min = 92.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint)
+            .border(1.5.dp, bd, shape).padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BouncyIcon(icon, color, selected, 40.dp, 24.dp, CircleShape)
+        Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -286,7 +465,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         TopBar("Mi perfil", onBack)
         if (saved == null) return@Column
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            (1..6).forEach { ProfileStep(it, p) { np -> p = np } }
+            (1..7).forEach { ProfileStep(it, p) { np -> p = np } }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Crear una rutina nueva con estos datos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Switch(regenerate, { regenerate = it }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
