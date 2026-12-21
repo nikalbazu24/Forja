@@ -1,0 +1,364 @@
+package com.forja.app.ui.screens
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.forja.app.BuildConfig
+import com.forja.app.LocalRepo
+import com.forja.app.data.SessionEntry
+import com.forja.app.data.SessionType
+import com.forja.app.data.WidgetStyle
+import com.forja.app.domain.StreakState
+import com.forja.app.ui.components.Flame
+import com.forja.app.ui.components.ForjaCard
+import com.forja.app.ui.components.InfoBox
+import com.forja.app.ui.components.LogoMark
+import com.forja.app.ui.components.Pill
+import com.forja.app.ui.components.PrimaryButton
+import com.forja.app.ui.components.SecondaryButton
+import com.forja.app.ui.components.SectionTitle
+import com.forja.app.ui.components.TopBar
+import com.forja.app.ui.components.Wordmark
+import com.forja.app.ui.components.pressable
+import com.forja.app.ui.theme.Fx
+import com.forja.app.widget.DualWidgetReceiver
+import com.forja.app.widget.StreakWidgetReceiver
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun MoreScreen(nav: NavController) {
+    val repo = LocalRepo.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val reminders by repo.settings.reminders.collectAsState(initial = true)
+    val streak by repo.streaks.collectAsState(initial = StreakState())
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Spacer(Modifier.height(12.dp))
+        Text("Más", style = MaterialTheme.typography.headlineLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Mejor racha", "${streak.bestTrain}", Fx.Ember, Modifier.weight(1f))
+            Stat("Comida sana", "${streak.bestFood}", Fx.Lime, Modifier.weight(1f))
+            Stat("Escudos", "${streak.shields}/2", Fx.Blue, Modifier.weight(1f))
+        }
+        MenuRow(Icons.Rounded.EditNote, "Registro de actividad", "Deportes, gimnasio, asistencia e historial") { nav.navigate("log") }
+        MenuRow(Icons.Rounded.Widgets, "Widgets", "Lleva tus rachas a la pantalla de inicio") { nav.navigate("widgets") }
+        MenuRow(Icons.Rounded.Person, "Mi perfil y objetivo", "Edad, nivel, días, equipamiento y salud") { nav.navigate("profile") }
+        ForjaCard(padding = PaddingValues(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Notifications, null, tint = Fx.Gold)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Recordatorio diario (20:00)", style = MaterialTheme.typography.titleSmall)
+                    Text("Solo si te falta marcar algo del día", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                }
+                Switch(reminders, { scope.launch { repo.settings.setReminders(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
+            }
+        }
+        MenuRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con la información de tu teléfono") {
+            val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
+            val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LogoMark(44.dp)
+            Spacer(Modifier.height(6.dp))
+            Wordmark(22)
+            Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
+    ForjaCard(modifier, padding = PaddingValues(14.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
+    }
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    ForjaCard(onClick = onClick, padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Fx.EmberDeep), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Fx.Ember)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
+        }
+    }
+}
+
+// ─────────────────────────── Registro de actividad ───────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LogScreen(onBack: () -> Unit) {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
+    val sessions by repo.sessions.collectAsState(initial = emptyList())
+    var type by remember { mutableStateOf(SessionType.SPORT_TEAM) }
+    var title by remember { mutableStateOf("") }
+    var minutes by remember { mutableFloatStateOf(60f) }
+    var effort by remember { mutableFloatStateOf(6f) }
+    var notes by remember { mutableStateOf("") }
+    var daysAgo by remember { mutableStateOf(0) }
+    val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
+
+    Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        TopBar("Registro", onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ForjaCard {
+                Text("Nueva actividad", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SessionType.entries.filter { it != SessionType.ROUTINE }.forEach { t -> Pill(t.label, type == t) { type = t } }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    title, { title = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = colors,
+                    label = { Text(if (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO) "¿Qué deporte? (ej: fútbol, tenis)" else "Nombre (opcional)") },
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("¿Cuándo?", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Hoy", daysAgo == 0) { daysAgo = 0 }
+                    Pill("Ayer", daysAgo == 1) { daysAgo = 1 }
+                    Pill("Anteayer", daysAgo == 2) { daysAgo = 2 }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Duración: ${minutes.toInt()} min", style = MaterialTheme.typography.titleSmall)
+                Slider(minutes, { minutes = it }, valueRange = 5f..240f, steps = 46, colors = sliderColors())
+                Text("Esfuerzo: ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
+                Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
+                OutlinedTextField(notes, { notes = it }, label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), colors = colors)
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton("Guardar", Modifier.fillMaxWidth()) {
+                    val name = title.trim().ifBlank { type.label }.replaceFirstChar { it.uppercase() }
+                    scope.launch {
+                        repo.logSession(type, name, minutes.toInt(), effort.toInt(), notes, repo.today().minusDays(daysAgo.toLong()))
+                        title = ""; notes = ""
+                    }
+                }
+            }
+
+            // Resumen del mes y asistencia por deporte
+            val monthStart = LocalDate.now().withDayOfMonth(1).toEpochDay()
+            val month = sessions.filter { it.epochDay >= monthStart }
+            SectionTitle("Este mes")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat("Sesiones", "${month.size}", Fx.Ember, Modifier.weight(1f))
+                Stat("Minutos", "${month.sumOf { it.minutes }}", Fx.Gold, Modifier.weight(1f))
+                Stat("Días activos", "${month.map { it.epochDay }.distinct().size}", Fx.Lime, Modifier.weight(1f))
+            }
+            val bySport = month.filter { it.type == SessionType.SPORT_TEAM.name || it.type == SessionType.SPORT_SOLO.name }
+                .groupBy { it.title }.mapValues { it.value.size }
+            if (bySport.isNotEmpty()) {
+                ForjaCard {
+                    Text("Asistencia por deporte", style = MaterialTheme.typography.titleSmall, color = Fx.Gold)
+                    bySport.forEach { (sport, n) -> Text("$sport: $n ${if (n == 1) "vez" else "veces"}", style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+            SectionTitle("Historial")
+            if (sessions.isEmpty()) InfoBox("Aún no registras actividades. ¡La primera es la más importante!")
+            sessions.take(60).forEach { s -> SessionRow(s) { scope.launch { repo.deleteSession(s) } } }
+        }
+    }
+}
+
+private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "CL"))
+
+@Composable
+private fun SessionRow(s: SessionEntry, onDelete: () -> Unit) {
+    val type = runCatching { SessionType.valueOf(s.type) }.getOrDefault(SessionType.OTHER)
+    ForjaCard(padding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (type == SessionType.ROUTINE) Fx.Ember else Fx.Gold))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.title, style = MaterialTheme.typography.titleSmall)
+                Text("${LocalDate.ofEpochDay(s.epochDay).format(dateFmt)} · ${s.minutes} min · esfuerzo ${s.effort}/10", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                if (s.notes.isNotBlank()) Text(s.notes, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            }
+            IconButton(onDelete) { Icon(Icons.Rounded.DeleteOutline, "Borrar", tint = Fx.Sub) }
+        }
+    }
+}
+
+// ─────────────────────────── Widgets ───────────────────────────
+
+private val accents = listOf(0xFFFF6A2B, 0xFFE0307A, 0xFFFFB23F, 0xFF9BE15D, 0xFF5DA9FF, 0xFFB78CFF)
+
+@Composable
+fun WidgetsScreen(onBack: () -> Unit) {
+    val repo = LocalRepo.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val style by repo.settings.widgetStyle.collectAsState(initial = WidgetStyle())
+    val streak by repo.streaks.collectAsState(initial = StreakState())
+    fun save(w: WidgetStyle) = scope.launch {
+        repo.settings.setWidgetStyle(w)
+        com.forja.app.widget.WidgetUpdater.updateAll(context)
+    }
+    Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding()) {
+        TopBar("Widgets", onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Vista previa
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2B1D6B), Color(0xFF1B1442))))
+                    .padding(18.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WidgetPreviewSmall(style, streak, Modifier.width(120.dp))
+                    WidgetPreviewDual(style, streak, Modifier.weight(1f))
+                }
+            }
+            SectionTitle("Color")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                accents.forEach { c ->
+                    val ring by animateColorAsState(if (style.accent == c) Fx.Text else Color.Transparent, tween(200), label = "ring")
+                    Box(
+                        Modifier.size(44.dp).pressable({ save(style.copy(accent = c)) }).clip(CircleShape)
+                            .border(3.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(Color(c)),
+                    )
+                }
+            }
+            SectionTitle("Fondo")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill("Oscuro", !style.light, Modifier.weight(1f)) { save(style.copy(light = false)) }
+                Pill("Claro", style.light, Modifier.weight(1f)) { save(style.copy(light = true)) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Mostrar racha de comida", style = MaterialTheme.typography.titleSmall)
+                    Text("En el widget grande puedes tocarla para marcar \"Comí bien\" sin abrir la app.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                }
+                Switch(style.showFood, { save(style.copy(showFood = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
+            }
+            val manager = remember { AppWidgetManager.getInstance(context) }
+            if (manager.isRequestPinAppWidgetSupported) {
+                PrimaryButton("Agregar widget de racha", Modifier.fillMaxWidth()) {
+                    manager.requestPinAppWidget(ComponentName(context, StreakWidgetReceiver::class.java), null, null)
+                }
+                SecondaryButton("Agregar widget de rachas y semana", Modifier.fillMaxWidth()) {
+                    manager.requestPinAppWidget(ComponentName(context, DualWidgetReceiver::class.java), null, null)
+                }
+            }
+            InfoBox("También puedes mantener presionado un espacio vacío de tu pantalla de inicio → Widgets → Forja.", title = "Agregar a mano")
+        }
+    }
+}
+
+@Composable
+private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, modifier: Modifier) {
+    val bg = if (style.light) Color(0xFFF4F1EC) else Color(0xFF121317)
+    val fg = if (style.light) Color(0xFF0E0F12) else Fx.Text
+    Column(
+        modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Flame(30.dp)
+        Text("${s.train}", style = MaterialTheme.typography.headlineLarge, color = fg)
+        Text("días de racha", style = MaterialTheme.typography.labelSmall, color = if (style.light) Color(0xFF5A5650) else Fx.Sub)
+    }
+}
+
+@Composable
+private fun WidgetPreviewDual(style: WidgetStyle, s: StreakState, modifier: Modifier) {
+    val bg = if (style.light) Color(0xFFF4F1EC) else Color(0xFF121317)
+    val fg = if (style.light) Color(0xFF0E0F12) else Fx.Text
+    val sub = if (style.light) Color(0xFF5A5650) else Fx.Sub
+    val off = if (style.light) Color(0xFFD9D4CC) else Fx.Surface2
+    Column(modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text("Entreno", style = MaterialTheme.typography.labelSmall, color = sub)
+                Text("${s.train}", style = MaterialTheme.typography.headlineMedium, color = fg)
+            }
+            if (style.showFood) Column(horizontalAlignment = Alignment.End) {
+                Text("Comida", style = MaterialTheme.typography.labelSmall, color = sub)
+                Text("${s.food}", style = MaterialTheme.typography.headlineMedium, color = fg)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            s.week.forEach { d -> Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(if (d.trained || d.shield) Color(style.accent) else off)) }
+        }
+    }
+}

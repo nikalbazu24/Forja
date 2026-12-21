@@ -1,0 +1,75 @@
+package com.forja.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "forja_settings")
+
+val ForjaJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+/** Preferencias pequeñas: perfil, personalidad del coach, widgets y contadores de racha. */
+class Settings(private val context: Context) {
+    private object K {
+        val onboarded = booleanPreferencesKey("onboarded")
+        val profile = stringPreferencesKey("profile")
+        val personality = stringPreferencesKey("personality")
+        val widget = stringPreferencesKey("widget_style")
+        val shields = intPreferencesKey("shields")
+        val lastSettled = longPreferencesKey("last_settled_day")
+        val lastAward = intPreferencesKey("last_shield_award")
+        val bestTrain = intPreferencesKey("best_train")
+        val bestFood = intPreferencesKey("best_food")
+        val reminders = booleanPreferencesKey("reminders")
+    }
+
+    private val ds get() = context.dataStore
+
+    val onboarded: Flow<Boolean> = ds.data.map { it[K.onboarded] ?: false }
+    val profile: Flow<Profile> = ds.data.map { p ->
+        p[K.profile]?.let { runCatching { ForjaJson.decodeFromString<Profile>(it) }.getOrNull() } ?: Profile()
+    }
+    val personality: Flow<Personality> = ds.data.map { p ->
+        p[K.personality]?.let { runCatching { Personality.valueOf(it) }.getOrNull() } ?: Personality.MOTIVATOR
+    }
+    val widgetStyle: Flow<WidgetStyle> = ds.data.map { p ->
+        p[K.widget]?.let { runCatching { ForjaJson.decodeFromString<WidgetStyle>(it) }.getOrNull() } ?: WidgetStyle()
+    }
+    val shields: Flow<Int> = ds.data.map { it[K.shields] ?: 0 }
+    val bestTrain: Flow<Int> = ds.data.map { it[K.bestTrain] ?: 0 }
+    val bestFood: Flow<Int> = ds.data.map { it[K.bestFood] ?: 0 }
+    val reminders: Flow<Boolean> = ds.data.map { it[K.reminders] ?: true }
+
+    suspend fun saveProfile(p: Profile) = ds.edit {
+        it[K.profile] = ForjaJson.encodeToString(p)
+        it[K.onboarded] = true
+    }
+    suspend fun setPersonality(p: Personality) = ds.edit { it[K.personality] = p.name }
+    suspend fun setWidgetStyle(w: WidgetStyle) = ds.edit { it[K.widget] = ForjaJson.encodeToString(w) }
+    suspend fun setReminders(on: Boolean) = ds.edit { it[K.reminders] = on }
+
+    suspend fun shieldsNow(): Int = ds.data.first()[K.shields] ?: 0
+    suspend fun setShields(n: Int) = ds.edit { it[K.shields] = n.coerceIn(0, MAX_SHIELDS) }
+    suspend fun lastSettled(): Long? = ds.data.first()[K.lastSettled]
+    suspend fun setLastSettled(day: Long) = ds.edit { it[K.lastSettled] = day }
+    suspend fun lastAward(): Int = ds.data.first()[K.lastAward] ?: 0
+    suspend fun setLastAward(n: Int) = ds.edit { it[K.lastAward] = n }
+    suspend fun updateBest(train: Int, food: Int) = ds.edit {
+        if (train > (it[K.bestTrain] ?: 0)) it[K.bestTrain] = train
+        if (food > (it[K.bestFood] ?: 0)) it[K.bestFood] = food
+    }
+
+    companion object { const val MAX_SHIELDS = 2 }
+}

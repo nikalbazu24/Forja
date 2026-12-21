@@ -1,0 +1,102 @@
+package com.forja.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.forja.app.data.ForjaRepository
+import com.forja.app.ui.components.LogoMark
+import com.forja.app.ui.screens.ExerciseDetailScreen
+import com.forja.app.ui.screens.LogScreen
+import com.forja.app.ui.screens.MainTabs
+import com.forja.app.ui.screens.OnboardingScreen
+import com.forja.app.ui.screens.ProfileScreen
+import com.forja.app.ui.screens.WidgetsScreen
+import com.forja.app.ui.screens.WorkoutScreen
+import com.forja.app.ui.theme.ForjaTheme
+import com.forja.app.ui.theme.Fx
+
+val LocalRepo = staticCompositionLocalOf<ForjaRepository> { error("Repositorio no disponible") }
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val repo = (application as ForjaApp).repo
+        setContent {
+            ForjaTheme {
+                CompositionLocalProvider(LocalRepo provides repo) {
+                    Box(Modifier.fillMaxSize().background(Fx.Bg)) { ForjaRoot() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForjaRoot() {
+    val repo = LocalRepo.current
+    val onboarded: Boolean? by repo.settings.onboarded.collectAsState(initial = null)
+    LaunchedEffect(Unit) { repo.settleStreaks() }
+
+    AnimatedContent(
+        targetState = onboarded,
+        transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(250)) },
+        label = "root",
+    ) { state ->
+        when (state) {
+            null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LogoMark(88.dp, beating = true) }
+            false -> OnboardingScreen()
+            true -> AppNav()
+        }
+    }
+}
+
+@Composable
+private fun AppNav() {
+    val nav = rememberNavController()
+    val enter = slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(320))
+    val exit = slideOutHorizontally(tween(320)) { -it / 5 } + fadeOut(tween(200))
+    val popEnter = slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))
+    val popExit = slideOutHorizontally(tween(320)) { it / 3 } + fadeOut(tween(200))
+    NavHost(
+        navController = nav, startDestination = "tabs",
+        enterTransition = { enter }, exitTransition = { exit },
+        popEnterTransition = { popEnter }, popExitTransition = { popExit },
+    ) {
+        composable("tabs") { MainTabs(nav) }
+        composable("workout/{day}", arguments = listOf(navArgument("day") { type = NavType.IntType })) {
+            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, onExit = { nav.popBackStack() })
+        }
+        composable("exercise/{id}") {
+            ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+        }
+        composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
+        composable("widgets") { WidgetsScreen(onBack = { nav.popBackStack() }) }
+        composable("profile") { ProfileScreen(onBack = { nav.popBackStack() }) }
+    }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Forja</string>
+    <string name="widget_streak_name">Forja · Racha</string>
+    <string name="widget_dual_name">Forja · Rachas y semana</string>
+    <string name="widget_streak_desc">Tu racha de entrenamiento</string>
+    <string name="widget_dual_desc">Racha de entreno, de comida sana y tu semana</string>
+</resources>

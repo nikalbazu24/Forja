@@ -1,0 +1,108 @@
+package com.forja.app.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Un día del calendario: rachas y chequeo de cómo te sientes. */
+@Entity(tableName = "days")
+data class DayEntry(
+    @PrimaryKey val epochDay: Long,
+    val trained: Boolean = false,
+    val ateWell: Boolean = false,
+    val shieldUsedTrain: Boolean = false,
+    val shieldUsedFood: Boolean = false,
+    val checkinDone: Boolean = false,
+    val sleepHours: Float = 0f,
+    val energy: Int = 3,      // 1..5
+    val soreness: Int = 1,    // 1..5
+    val stress: Int = 2,      // 1..5
+    val waterGlasses: Int = 0,
+    val pain: Boolean = false,
+    val painNote: String = "",
+)
+
+/** Una sesión de actividad física registrada. */
+@Entity(tableName = "sessions")
+data class SessionEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val type: String,
+    val title: String,
+    val minutes: Int,
+    val effort: Int,          // 1..10 (qué tan duro se sintió)
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "routines")
+data class RoutineEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val active: Boolean = true,
+    val planJson: String,
+)
+
+@Dao
+interface ForjaDao {
+    @Query("SELECT * FROM days WHERE epochDay = :day")
+    fun dayFlow(day: Long): Flow<DayEntry?>
+
+    @Query("SELECT * FROM days WHERE epochDay = :day")
+    suspend fun day(day: Long): DayEntry?
+
+    @Query("SELECT * FROM days WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay")
+    fun daysFlow(from: Long, to: Long): Flow<List<DayEntry>>
+
+    @Query("SELECT * FROM days WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay")
+    suspend fun days(from: Long, to: Long): List<DayEntry>
+
+    @Upsert
+    suspend fun upsertDay(day: DayEntry)
+
+    @Insert
+    suspend fun insertSession(s: SessionEntry): Long
+
+    @Query("DELETE FROM sessions WHERE id = :id")
+    suspend fun deleteSession(id: Long)
+
+    @Query("SELECT * FROM sessions ORDER BY epochDay DESC, createdAt DESC LIMIT :limit")
+    fun sessionsFlow(limit: Int = 200): Flow<List<SessionEntry>>
+
+    @Query("SELECT * FROM sessions WHERE epochDay >= :from ORDER BY epochDay DESC")
+    suspend fun sessionsSince(from: Long): List<SessionEntry>
+
+    @Query("SELECT COUNT(*) FROM sessions WHERE epochDay = :day")
+    suspend fun sessionCount(day: Long): Int
+
+    @Query("SELECT * FROM routines WHERE active = 1 ORDER BY createdAt DESC LIMIT 1")
+    fun activeRoutineFlow(): Flow<RoutineEntry?>
+
+    @Query("SELECT * FROM routines WHERE active = 1 ORDER BY createdAt DESC LIMIT 1")
+    suspend fun activeRoutine(): RoutineEntry?
+
+    @Query("UPDATE routines SET active = 0")
+    suspend fun deactivateRoutines()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRoutine(r: RoutineEntry): Long
+}
+
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 1, exportSchema = true)
+abstract class ForjaDatabase : RoomDatabase() {
+    abstract fun dao(): ForjaDao
+
+    companion object {
+        fun create(context: Context): ForjaDatabase =
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").build()
+    }
+}

@@ -1,0 +1,59 @@
+name: Compilar y publicar Forja
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK
+        id: build
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Guardar registro del error (rama ci-logs)
+        if: failure()
+        run: |
+          { echo "run ${GITHUB_RUN_NUMBER} commit ${GITHUB_SHA}"; echo "=== ERRORES ==="; grep -E "^e: |error:|What went wrong|FAILURE|Exception" build.log | head -150; echo "=== FINAL ==="; tail -120 build.log; } > ci-log.txt
+          git config user.name "forja-ci"
+          git config user.email "forja-ci@users.noreply.github.com"
+          cp ci-log.txt /tmp/ci-log.txt
+          git checkout --orphan ci-logs
+          git rm -rf . > /dev/null
+          cp /tmp/ci-log.txt ci-log.txt
+          git add ci-log.txt
+          git commit -m "Registro de compilación ${GITHUB_RUN_NUMBER}"
+          git push -f origin ci-logs
+
+      - name: Preparar APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/Forja-v0.1.${GITHUB_RUN_NUMBER}.apk"
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Forja v0.1.${{ github.run_number }}
+          body: |
+            Versión automática de Forja compilada desde el commit ${{ github.sha }}.
+            ${{ github.event.head_commit.message }}
+          files: out/*.apk
+          make_latest: true

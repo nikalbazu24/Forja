@@ -1,0 +1,20 @@
+package com.forja.app
+
+import android.app.Application
+import com.forja.app.crash.CrashReporter
+import com.forja.app.data.ForjaDatabase
+import com.forja.app.data.ForjaRepository
+import com.forja.app.data.Settings
+import com.forja.app.work.DailyWorker
+
+class ForjaApp : Application() {
+    lateinit var repo: ForjaRepository
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        CrashReporter.install(this)
+        repo = ForjaRepository(this, ForjaDatabase.create(this), Settings(this))
+        DailyWorker.schedule(this)
+    }
+}
