@@ -26,7 +26,7 @@ Todo sale de `ui/theme/Theme.kt` (`Fx` colores con tema claro y oscuro, `Rx` for
 - **Color:** fondo neutro, tarjetas blancas y un solo color de acción (`Fx.Action`, naranjo). La tinta (`Fx.Ink`) marca lo elegido.
 - **Letra:** Saira Stencil solo en el logo y el título de cada pantalla; Figtree en todo lo demás.
 - **Firma:** el anillo por tramos (`SegRing`: días de la semana o series) y el cuerpo (`BodyFigure`, `BodyThumb`: músculos que se trabajan).
-- **Navegación:** Inicio, Entrenar, Progreso, Coach y Perfil en la barra flotante. Equipo y el resto de los apartados se abren desde Inicio, "Ir a", y desde Perfil.
+- **Navegación:** Inicio, Entrenar, Progreso, Coach y Perfil en la barra flotante. Equipo y el resto de los apartados se abren desde Inicio, "Ir a", y desde Perfil. El tema, los avisos, los widgets y las actualizaciones están en Perfil, Ajustes.
 
 ## Ramas
 - `main`: publica una versión en Releases con cada cambio.

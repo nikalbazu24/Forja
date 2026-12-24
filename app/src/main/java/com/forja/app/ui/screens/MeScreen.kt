@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -143,7 +144,7 @@ fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
     fun change(l: ProfileLook) { draft = l; scope.launch { repo.settings.setLook(l) } }
     val open = { customize = true; scope.launch { scroll.animateScrollTo(0) }; Unit }
 
-    Column(Modifier.fillMaxSize().background(Fx.Bg).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding()) {
         TopBar("Perfil", onBack) { RoundButton(Icons.Rounded.Settings, "Ajustes", Modifier.padding(end = 8.dp)) { nav.navigate("settings") } }
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 18.dp).padding(bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface)) {

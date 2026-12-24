@@ -164,7 +164,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                 }
                 AnimatedVisibility(p.level != Level.BEGINNER) {
                     Section("Cómo repartes los músculos") {
-                        Split.entries.forEach { sp -> val (icon, color) = splitLook(sp); Option(icon, color, sp.label, sp.sub, p.split == sp, if (sp == Split.AUTO) "Recomendado" else null) { p = p.copy(split = sp) } }
+                        Split.entries.forEach { sp -> val (icon, color) = splitLook(sp); Option(icon, color, sp.label, if (sp == Split.AUTO) "Recomendado. ${sp.sub}" else sp.sub, p.split == sp) { p = p.copy(split = sp) } }
                         val n = p.gymDays.size.coerceIn(2, 6); val week = splitWeek(p.split, n)
                         if (week.isNotEmpty()) { Label("Así quedaría tu semana ($n días)"); Text(week.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
                     }

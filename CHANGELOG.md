@@ -1,5 +1,12 @@
 # Cambios
 
+## Entrada, perfil y ajustes (diciembre de 2026)
+- Animación de entrada con el latido y el hexágono del ícono. Se salta con un toque y se puede apagar en Ajustes.
+- Perfil personalizable: color y dibujo de portada, foto, inicial o ícono, frase, datos y logros favoritos.
+- Mis datos con el mismo diseño del resto de la app, con todos los datos y colores de antes. La rutina solo se rearma si cambias algo que la afecta.
+- Ajustes: tema, avisos, widgets, animación, actualizaciones y reporte de problemas, en el botón del engranaje de Perfil.
+- Marcar varias actividades en un mismo día.
+
 ## Rediseño "Aire" (diciembre de 2026)
 ### Nuevo
 - Inicio con el cuerpo y los músculos que tocan hoy, dentro del anillo de tu semana. Al tocar un músculo se ve de cerca y el cuerpo se da vuelta solo.
