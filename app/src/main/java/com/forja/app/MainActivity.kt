@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repo = (application as ForjaApp).repo
         Invite.parse(intent?.data)?.let { Invite.code = it }
+        if (savedInstanceState == null) intent?.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
         setContent {
             ForjaTheme {
                 CompositionLocalProvider(LocalRepo provides repo) {
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         Invite.parse(intent.data)?.let { Invite.code = it }
+        intent.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
     }
 }
 
@@ -90,6 +92,21 @@ private fun ForjaRoot() {
 @Composable
 private fun AppNav() {
     val nav = rememberNavController()
+    val repo = LocalRepo.current
+    // Una notificación abre directo lo que hay que hacer.
+    LaunchedEffect(com.forja.app.work.DeepLink.route) {
+        val asked = com.forja.app.work.DeepLink.route ?: return@LaunchedEffect
+        val target = when (asked) {
+            "hoy" -> repo.todayRoute()
+            "corta" -> repo.todayRoute(express = true)
+            "inicio" -> null
+            "comida", "cambiar" -> { com.forja.app.ui.screens.SessionFlags.openOnHome = asked; null }
+            else -> asked
+        }
+        nav.popBackStack("tabs", inclusive = false)
+        if (target != null) nav.navigate(target)
+        com.forja.app.work.DeepLink.route = null
+    }
     var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
     LaunchedEffect(Unit) {
         val info = com.forja.app.update.Updater.check()
@@ -121,6 +138,17 @@ private fun AppNav() {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
+        composable("classes") { com.forja.app.ui.screens.ClassesScreen { nav.popBackStack() } }
+        composable("injury") { com.forja.app.ui.screens.InjuryScreen { nav.popBackStack() } }
+        composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }
+        composable("records") { com.forja.app.ui.screens.RecordsScreen { nav.popBackStack() } }
+        composable("measures?add={add}", arguments = listOf(navArgument("add") { type = NavType.BoolType; defaultValue = false })) {
+            com.forja.app.ui.screens.MeasuresScreen(it.arguments?.getBoolean("add") == true) { nav.popBackStack() }
+        }
+        composable(
+            "diary?tab={tab}&back={back}",
+            arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 }, navArgument("back") { type = NavType.IntType; defaultValue = 0 }),
+        ) { com.forja.app.ui.screens.DiaryScreen(it.arguments?.getInt("tab") ?: 0, it.arguments?.getInt("back") ?: 0) { nav.popBackStack() } }
         composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
         composable("exercises") {
             Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding()) {

@@ -32,6 +32,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Healing
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
@@ -106,21 +111,16 @@ fun MoreScreen(nav: NavController) {
             Stat("Comida sana", "${streak.bestFood}", Fx.Lime, Modifier.weight(1f))
             Stat("Escudos", "${streak.shields}/2", Fx.Blue, Modifier.weight(1f))
         }
+        MenuRow(Icons.Rounded.CalendarMonth, "Tu registro", "Calendario, días pasados y resumen del mes") { nav.navigate("diary") }
+        MenuRow(Icons.Rounded.Straighten, "Mis medidas", "Evaluaciones del gimnasio y tu evolución") { nav.navigate("measures") }
+        MenuRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca dónde te duele y ajusto tu rutina") { nav.navigate("injury") }
+        MenuRow(Icons.Rounded.Groups, "Clases del gimnasio", "Zumba, Body Pump, HIIT y más") { nav.navigate("classes") }
+        MenuRow(Icons.Rounded.EmojiEvents, "Mis marcas", "Tu mejor peso en cada ejercicio") { nav.navigate("records") }
         MenuRow(Icons.Rounded.EditNote, "Registro de actividad", "Deportes, gimnasio, asistencia e historial") { nav.navigate("log") }
         MenuRow(Icons.Rounded.Widgets, "Widgets", "Lleva tus rachas a la pantalla de inicio") { nav.navigate("widgets") }
         MenuRow(Icons.Rounded.Person, "Mi perfil y objetivo", "Edad, nivel, días, equipamiento y salud") { nav.navigate("profile") }
         MenuRow(Icons.Rounded.CloudUpload, "Respaldo con Google", "Guarda tus rachas y recupéralas en otro teléfono") { nav.navigate("backup") }
-        ForjaCard(padding = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Notifications, null, tint = Fx.Gold)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Recordatorio diario (20:00)", style = MaterialTheme.typography.titleSmall)
-                    Text("Solo si te falta marcar algo del día", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                }
-                Switch(reminders, { scope.launch { repo.settings.setReminders(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
-            }
-        }
+        MenuRow(Icons.Rounded.Notifications, "Avisos", if (reminders) "Tono, horas y qué quieres que te recuerde" else "Están apagados") { nav.navigate("alerts") }
         var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
         var checking by remember { mutableStateOf(false) }
         var upToDate by remember { mutableStateOf(false) }
@@ -199,7 +199,7 @@ fun LogScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     title, { title = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = colors,
-                    label = { Text(if (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO) "¿Qué deporte? (ej: fútbol, tenis)" else "Nombre (opcional)") },
+                    label = { Text(if (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO) "¿Qué deporte? (ej: fútbol, tenis)" else if (type == SessionType.CLASS) "¿Qué clase? (ej: Zumba)" else "Nombre (opcional)") },
                 )
                 Spacer(Modifier.height(10.dp))
                 Text("¿Cuándo?", style = MaterialTheme.typography.titleSmall)

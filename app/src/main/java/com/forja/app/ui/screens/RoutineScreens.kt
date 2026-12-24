@@ -96,6 +96,9 @@ import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Healing
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
@@ -142,13 +145,15 @@ private data class WeekSlot(
     val day: RoutineDay?,
     val entry: DayEntry?,
     val moved: Boolean,
+    val classes: List<com.forja.app.data.ClassPlan> = emptyList(),
 ) {
-    val kind: Int get() = when { day == null -> 0; day.sport != null -> 2; else -> 1 } // 0 descanso · 1 gym · 2 deporte
+    // 0 descanso · 1 gym · 2 deporte · 3 clase
+    val kind: Int get() = when { day == null -> if (classes.isNotEmpty()) 3 else 0; day.sport != null -> 2; else -> 1 }
     val done: Boolean get() = entry?.trained == true
 }
 
-private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; else -> Fx.Lime }
-private fun kindIcon(k: Int) = when (k) { 1 -> Icons.Rounded.FitnessCenter; 2 -> Icons.Rounded.SportsBasketball; else -> Icons.Rounded.Bedtime }
+private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; 3 -> com.forja.app.ui.components.JunkPink; else -> Fx.Lime }
+private fun kindIcon(k: Int) = when (k) { 1 -> Icons.Rounded.FitnessCenter; 2 -> Icons.Rounded.SportsBasketball; 3 -> Icons.Rounded.Groups; else -> Icons.Rounded.Bedtime }
 
 private val moodNames = listOf("", "Agotado", "Bajón", "Normal", "Bien", "A tope")
 private val moodColors = listOf(Fx.Sub, Fx.Blue, Color(0xFFB78CFF), Fx.Gold, Fx.Lime, Fx.Ember)
@@ -163,6 +168,7 @@ fun RoutineScreen(nav: NavController) {
     val profile by repo.profile.collectAsState(initial = Profile())
     val weekEntries by repo.weekFlow().collectAsState(initial = emptyList())
     val sessions by repo.sessions.collectAsState(initial = emptyList())
+    val injuries by repo.activeInjuries.collectAsState(initial = emptyList())
     var busy by remember { mutableStateOf(false) }
     var reasons by remember { mutableStateOf<List<String>?>(null) }
     var confirmNew by remember { mutableStateOf(false) }
@@ -197,13 +203,8 @@ fun RoutineScreen(nav: NavController) {
     val slots = (1..7).map { wd ->
         val date = monday.plusDays((wd - 1).toLong())
         val e = weekEntries.firstOrNull { it.epochDay == date.toEpochDay() }
-        val base = p.days.indexOfFirst { it.weekday == wd }
-        val idx = when {
-            e?.swappedTraining == true && e.routineOverride in p.days.indices -> e.routineOverride
-            e?.swappedRest == true -> -1
-            else -> base
-        }
-        WeekSlot(date, idx, p.days.getOrNull(idx), e, moved = e?.swappedRest == true || e?.swappedTraining == true)
+        val r = com.forja.app.domain.DayResolver.resolve(p, profile, e, date, injuries)
+        WeekSlot(date, r.index, r.day, e, moved = e?.swappedRest == true || e?.swappedTraining == true, classes = r.classes)
     }
     val planned = slots.count { it.kind != 0 }
     val doneCount = slots.count { it.kind != 0 && it.done }
@@ -250,6 +251,10 @@ fun RoutineScreen(nav: NavController) {
                     },
                     onEvolve = { scope.launch { reasons = repo.evolveRoutine() } },
                 )
+                s.classes.forEach { c -> ClassLine(c) { nav.navigate("classes") } }
+                injuries.firstOrNull()?.takeIf { s.kind == 1 }?.let { i ->
+                    InfoBox("Cambié los ejercicios que exigen ${com.forja.app.domain.InjuryRules.label(i)}.", color = Fx.Gold, title = "Rutina ajustada por tu lesión")
+                }
                 if (s.kind == 1 && s.day != null) ExerciseTabs(s.day) { block, pos -> sheet = Triple(s.index, block, pos) }
             }
         }
@@ -269,6 +274,11 @@ fun RoutineScreen(nav: NavController) {
 
         // Herramientas
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolTile("Clases", Icons.Rounded.Groups, com.forja.app.ui.components.JunkPink, Modifier.weight(1f)) { nav.navigate("classes") }
+            ToolTile("Mis marcas", Icons.Rounded.EmojiEvents, Fx.Gold, Modifier.weight(1f)) { nav.navigate("records") }
+            ToolTile("Lesiones", Icons.Rounded.Healing, Fx.Danger, Modifier.weight(1f)) { nav.navigate("injury") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ToolTile("Ejercicios", Icons.Rounded.MenuBook, Fx.Blue, Modifier.weight(1f)) { nav.navigate("exercises") }
             ToolTile("Evolucionar", Icons.Rounded.AutoGraph, Fx.Lime, Modifier.weight(1f)) { scope.launch { reasons = repo.evolveRoutine() } }
             ToolTile("Ajustes", Icons.Rounded.Tune, Fx.Gold, Modifier.weight(1f)) { showSettings = true }
@@ -278,7 +288,7 @@ fun RoutineScreen(nav: NavController) {
 
     // Detalle de un ejercicio
     sheet?.let { (di, b, pos) ->
-        val d = p.days.getOrNull(di)
+        val d = slots.firstOrNull { it.index == di }?.day
         val pe = d?.let { listOf(it.warmup, it.main, it.cooldown).getOrNull(b)?.getOrNull(pos) }
         val ex = pe?.let { ExerciseLibrary.get(it.exerciseId) }
         if (pe == null || ex == null) { sheet = null; return@let }
@@ -287,8 +297,14 @@ fun RoutineScreen(nav: NavController) {
                 onTechnique = { sheet = null; nav.navigate("exercise/${ex.id}") },
                 onSwap = {
                     scope.launch {
-                        val name = repo.swapExercise(di, b, pos)
-                        toast = if (name != null) "Cambié ${ex.name} por $name." else "No encontré otro ejercicio parecido con tu equipamiento."
+                        // La posición real en el plan: lo que ves puede estar ajustado por una clase o una lesión.
+                        val at = p.days.getOrNull(di)?.let { listOf(it.warmup, it.main, it.cooldown)[b].indexOfFirst { x -> x.exerciseId == ex.id } } ?: -1
+                        val name = if (at >= 0) repo.swapExercise(di, b, at) else null
+                        toast = when {
+                            at < 0 -> "${ex.name} está ahí mientras te recuperas. Vuelve solo al original."
+                            name != null -> "Cambié ${ex.name} por $name."
+                            else -> "No encontré otro ejercicio parecido con tu equipamiento."
+                        }
                         sheet = null
                     }
                 })
@@ -380,9 +396,10 @@ private fun DayHero(
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(c).padding(horizontal = 8.dp, vertical = 2.dp))
             if (s.moved) Tag("Cambiado", Fx.Gold)
         }
-        Text(when { d == null -> "Descanso"; d.sport != null -> d.sport.label; else -> d.title }, style = MaterialTheme.typography.headlineMedium)
+        Text(when { d == null && s.classes.isNotEmpty() -> s.classes.joinToString(" + ") { it.name }; d == null -> "Descanso"; d.sport != null -> d.sport.label; else -> d.title }, style = MaterialTheme.typography.headlineMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
+                d == null && s.classes.isNotEmpty() -> { HeroChip(Icons.Rounded.Groups, "Clase", c); HeroChip(Icons.Rounded.Schedule, s.classes.joinToString(" y ") { it.time }, c) }
                 d == null -> HeroChip(Icons.Rounded.DirectionsWalk, "Caminata o movilidad opcional", c)
                 d.sport != null -> { HeroChip(Icons.Rounded.SportsBasketball, "Tu deporte", c); HeroChip(Icons.Rounded.Schedule, "~${d.estimatedMinutes} min", c) }
                 else -> {
@@ -392,7 +409,7 @@ private fun DayHero(
                 }
             }
         }
-        val whyText = d?.why?.takeIf { it.isNotBlank() } ?: if (d == null) "El músculo crece mientras descansas. Una caminata suave de 20 minutos ayuda a recuperarte, y los días de descanso no rompen tu racha." else ""
+        val whyText = d?.why?.takeIf { it.isNotBlank() } ?: if (d == null && s.classes.isEmpty()) "El músculo crece mientras descansas. Una caminata suave de 20 minutos ayuda a recuperarte, y los días de descanso no rompen tu racha." else ""
         if (whyText.isNotBlank()) {
             Row(Modifier.pressable({ why = !why }).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Info, null, tint = c, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
@@ -408,7 +425,23 @@ private fun DayHero(
             Modifier.fillMaxWidth(), enabled = d.sport == null || isToday,
             icon = if (d.sport != null) Icons.Rounded.Check else Icons.Rounded.PlayArrow, onClick = onStart,
         )
-        else if (d != null && isPast) Text("Este día quedó sin registrar. Si lo hiciste, márcalo desde Inicio.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        else if (d != null && isPast) Text("Este día quedó sin registrar. Si lo hiciste, márcalo en Más → Tu registro.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+    }
+}
+
+@Composable
+private fun ClassLine(c: com.forja.app.data.ClassPlan, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().pressable(onClick).clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
+            .border(1.5.dp, com.forja.app.ui.components.JunkPink.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Groups, null, tint = com.forja.app.ui.components.JunkPink); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${c.time} · ${c.name}", style = MaterialTheme.typography.titleSmall)
+            Text(com.forja.app.data.GymClasses.get(c.name).focus, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
     }
 }
 
@@ -620,13 +653,27 @@ private enum class Phase { WORK, REST, DONE }
 @Composable
 fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExit: () -> Unit) {
     val repo = LocalRepo.current
-    val scope = rememberCoroutineScope()
     val plan by repo.activeRoutine.collectAsState(initial = null)
-    val day = plan?.days?.getOrNull(dayIndex)?.let { com.forja.app.domain.MoodRules.apply(it, adaptation) }
-    if (day == null) {
+    val profile by repo.profile.collectAsState(initial = null)
+    val injuries by repo.activeInjuries.collectAsState(initial = null)
+    var guided by rememberSaveable { mutableStateOf(false) }
+    val raw = plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
+    if (raw == null || prof == null || hurt == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return
     }
+    val day = remember(raw, prof.classPlans, hurt, adaptation) {
+        val d = com.forja.app.domain.DayResolver.adjust(raw, prof.classesOn(repo.today()), hurt, prof)
+        com.forja.app.domain.MoodRules.apply(d, adaptation)
+    }
+    if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(day, onExit)
+    else ChecklistWorkout(day, onGuided = { guided = true }, onExit = onExit)
+}
+
+@Composable
+private fun GuidedWorkout(day: RoutineDay, onExit: () -> Unit) {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
     val steps = remember(day) {
         (day.warmup.map { it to "Calentamiento" } + day.main.map { it to "Principal" } + day.cooldown.map { it to "Vuelta a la calma" })
             .mapNotNull { (pe, b) -> ExerciseLibrary.get(pe.exerciseId)?.let { Step(pe, it, b) } }
@@ -668,7 +715,7 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
         ) { (i, ph, st) ->
             when (ph) {
                 Phase.DONE -> FinishView(day, startedAt) { minutes, effort, notes, feel ->
-                    scope.launch { repo.logSession(SessionType.ROUTINE, day.title, minutes, effort, notes, feel = feel); onExit() }
+                    scope.launch { repo.finishRoutine(day.title, minutes, effort, notes, feel); onExit() }
                 }
                 Phase.REST -> RestView(steps[i].pe.restSeconds, nextLabel = "${steps[i].ex.name} · serie ${st + 1} de ${steps[i].pe.sets}") {
                     set = st + 1; phase = Phase.WORK
@@ -774,7 +821,7 @@ private fun RestView(seconds: Int, nextLabel: String, onNext: () -> Unit) {
 }
 
 @Composable
-private fun FinishView(day: RoutineDay, startedAt: Long, onSave: (minutes: Int, effort: Int, notes: String, feel: List<String>) -> Unit) {
+internal fun FinishView(day: RoutineDay, startedAt: Long, extra: @Composable () -> Unit = {}, onSave: (minutes: Int, effort: Int, notes: String, feel: List<String>) -> Unit) {
     val minutes = ((System.currentTimeMillis() - startedAt) / 60000L).toInt().coerceAtLeast(1)
     var effort by remember { mutableFloatStateOf(7f) }
     var notes by remember { mutableStateOf("") }
@@ -787,6 +834,7 @@ private fun FinishView(day: RoutineDay, startedAt: Long, onSave: (minutes: Int, 
         Flame(120.dp)
         Text("¡Forjado!", style = MaterialTheme.typography.displayMedium)
         Text("${day.title} · $minutes min", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
+        extra()
         ForjaCard(Modifier.fillMaxWidth()) {
             Text("¿Qué tan duro se sintió? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
             Text(effortLabel(effort.toInt()), style = MaterialTheme.typography.bodySmall, color = Fx.Sub)

@@ -28,7 +28,7 @@ class LocalRoutineEngine : RoutineEngine {
 
     override suspend fun generate(profile: Profile): RoutinePlan {
         val pool = ExerciseLibrary.available(profile)
-        val gymDays = profile.gymDays.ifEmpty { if (profile.sportPlans.isEmpty()) scheduleDays(profile, profile.daysPerWeek.coerceIn(2, 6)) else emptyList() }
+        val gymDays = profile.gymDays.ifEmpty { if (profile.sportPlans.isEmpty() && profile.classPlans.none { it.weekly }) scheduleDays(profile, profile.daysPerWeek.coerceIn(2, 6)) else emptyList() }
         val count = gymDays.size.coerceAtMost(6)
         val secondary = profile.allGoals.drop(1)
         val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }

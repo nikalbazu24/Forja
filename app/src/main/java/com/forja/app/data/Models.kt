@@ -70,12 +70,15 @@ data class Profile(
     val sports: List<String> = emptyList(),          // (antiguo, sin uso)
     val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
     val split: Split = Split.AUTO,                     // cómo repartir los músculos (intermedio+)
+    val classPlans: List<ClassPlan> = emptyList(),    // clases del gimnasio (semanales o de un solo día)
 ) {
     val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
     /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */
-    val gymDays: List<Int> get() = (trainingDays - sportDays.toSet()).distinct().sorted()
+    val gymDays: List<Int> get() = (trainingDays - sportDays.toSet() - classPlans.filter { it.weekly && it.mode == ClassMode.REPLACE }.map { it.weekday }.toSet()).distinct().sorted()
     /** Días activos (gimnasio + deporte): los demás son descanso y no rompen la racha. */
-    val activeDays: List<Int> get() = (trainingDays + sportDays).distinct().sorted()
+    val activeDays: List<Int> get() = (trainingDays + sportDays + classPlans.filter { it.weekly }.map { it.weekday }).distinct().sorted()
+    /** Clases que tocan en una fecha (sin las que avisaste que no ibas), por hora. */
+    fun classesOn(date: java.time.LocalDate): List<ClassPlan> = classPlans.filter { it.on(date) }.sortedBy { it.minuteOfDay }
     fun sportOn(weekday: Int): SportPlan? = sportPlans.firstOrNull { weekday in it.days }
 
     val gentleOnly: Boolean
@@ -133,6 +136,7 @@ enum class SessionType(val label: String) {
     GYM("Gimnasio"),
     SPORT_TEAM("Deporte grupal"),
     SPORT_SOLO("Deporte individual"),
+    CLASS("Clase de gimnasio"),
     CARDIO("Caminar / trotar / bici"),
     OTHER("Otro"),
 }

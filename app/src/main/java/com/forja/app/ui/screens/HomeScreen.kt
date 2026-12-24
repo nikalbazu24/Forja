@@ -22,7 +22,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Healing
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -126,7 +130,11 @@ import java.util.Locale
 private val es = Locale("es", "CL")
 
 /** Recuerda cosas solo mientras la app está abierta. */
-object SessionFlags { var askedNotifications = false }
+object SessionFlags {
+    var askedNotifications = false
+    /** Lo que una notificación pidió abrir en Inicio: "comida" o "cambiar". */
+    var openOnHome by mutableStateOf<String?>(null)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,6 +149,9 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val personality by repo.settings.personality.collectAsState(initial = com.forja.app.data.Personality.MOTIVATOR)
     val tourDone by repo.settings.tourDone.collectAsState(initial = true)
 
+    val injuries by repo.activeInjuries.collectAsState(initial = emptyList())
+    val sessions by repo.sessions.collectAsState(initial = emptyList())
+    var showFood by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showCheckin by remember { mutableStateOf(false) }
     var crash by remember { mutableStateOf(CrashReporter.pending(context)) }
@@ -157,13 +168,14 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val date = repo.today()
     val weekday = date.dayOfWeek.value
     val sportToday = profile.sportOn(weekday)
-    val todayPlanIndex = when {
-        today?.swappedRest == true -> -1
-        (today?.routineOverride ?: -1) >= 0 -> today!!.routineOverride
-        else -> plan?.days?.indexOfFirst { it.weekday == weekday && it.sport == null } ?: -1
-    }
+    val resolved = com.forja.app.domain.DayResolver.resolve(plan, profile, today, date, injuries)
+    val todayPlanIndex = if (resolved.day != null && resolved.day.sport == null) resolved.index else -1
     val restDay = StreakRules.isRestDay(date, profile.activeDays, today)
     var showChange by remember { mutableStateOf(false) }
+    LaunchedEffect(SessionFlags.openOnHome) {
+        when (SessionFlags.openOnHome) { "comida" -> showFood = true; "cambiar" -> showChange = true }
+        SessionFlags.openOnHome = null
+    }
     val trained = today?.trained == true
     val ate = today?.ateWell == true
 
@@ -223,10 +235,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 HeroHabit(
                     modifier = Modifier.weight(1f), done = ate, count = streak.food,
                     caption = if (streak.food == 1) "día sin chatarra" else "días sin chatarra",
-                    cta = if (ate) "Comí sano" else "Marcar: comí sano",
+                    cta = when (today?.foodLevel) { 2 -> "Más o menos"; 3 -> "Hubo chatarra"; else -> if (ate) "Comí sano" else "¿Cómo comí hoy?" },
                     color = Fx.Lime, deep = Color(0xFF2C4416), idle = Color(0xFF22301A), pulse = false,
                     icon = { Icon(Icons.Rounded.Eco, null, tint = if (ate) Fx.Lime else Fx.Sub, modifier = Modifier.size(44.dp)) },
-                    onClick = { scope.launch { repo.setAteWell(!ate) } },
+                    onClick = { showFood = true },
                 )
             }
             AnimatedVisibility(trained && ate, enter = scaleIn(spring(dampingRatio = 0.5f)) + fadeIn(), exit = fadeOut()) {
@@ -239,8 +251,19 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 )
             }
 
+            PendingCard(today, injuries, nav)
+
             // Lo que toca hoy
+            resolved.classes.forEach { c ->
+                val done = sessions.any { it.epochDay == date.toEpochDay() && it.type == SessionType.CLASS.name && it.title == c.name }
+                TodayCard(
+                    "CLASE · ${c.time}", c.name, if (done) "¡Hecha! Ya cuenta para tu racha." else com.forja.app.data.GymClasses.get(c.name).focus,
+                    Icons.Rounded.Groups, com.forja.app.ui.components.JunkPink, action = if (done) null else "Ya fui, marcar hecha",
+                    secondary = "Ver mis clases", onSecondary = { nav.navigate("classes") },
+                ) { scope.launch { repo.logSession(SessionType.CLASS, c.name, com.forja.app.data.GymClasses.get(c.name).minutes, 7, "") } }
+            }
             when {
+                resolved.replaced || (resolved.classes.isNotEmpty() && resolved.day == null && today?.swappedRest != true) -> Unit
                 today?.swappedRest == true -> TodayCard(
                     "HOY", "Cambiaste hoy por descanso", "Tu rutina quedó para otro día de esta semana. Tu racha está a salvo.",
                     Icons.Rounded.SwapHoriz, Fx.Blue, action = null, secondary = "Deshacer el cambio",
@@ -257,7 +280,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
                 plan != null && todayPlanIndex >= 0 -> {
                     val adaptation = today?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
-                    val d = com.forja.app.domain.MoodRules.apply(plan!!.days[todayPlanIndex], adaptation)
+                    val d = com.forja.app.domain.MoodRules.apply(resolved.day!!, adaptation)
                     TodayCard("HOY TOCA", d.title, "${d.focus} · ~${d.estimatedMinutes} min" + if ((today?.routineOverride ?: -1) >= 0) " · movida a hoy" else "",
                         Icons.Rounded.FitnessCenter, Fx.Gold,
                         action = if (trained) null else "Empezar entrenamiento",
@@ -270,6 +293,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             }
 
             WeekStrip(streak, profile)
+            SecondaryButton("Ver mi calendario y días pasados", Modifier.fillMaxWidth(), icon = Icons.Rounded.CalendarMonth) { nav.navigate("diary") }
             WaterCard(today, profile) { delta -> scope.launch { repo.addWater(delta) } }
             CheckinCard(today) { showCheckin = true }
 
@@ -299,6 +323,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             onDismiss = { showLog = false }, onOpenFull = { showLog = false; nav.navigate("log") },
         )
     }
+    if (showFood) FoodSheet(today) { showFood = false }
     if (showCheckin) CheckinSheet(today, onDismiss = { showCheckin = false })
     if (showChange) ChangeTodaySheet(
         profile = profile, routineIndex = todayPlanIndex,
@@ -321,6 +346,24 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             confirmButton = { TextButton({ CrashReporter.send(context, report, note); crash = null }) { Text("Enviar reporte") } },
             dismissButton = { TextButton({ CrashReporter.clear(context); crash = null }) { Text("Ahora no") } },
         )
+    }
+}
+
+/** Un solo pendiente a la vez: seguimiento de lesión, días sin marcar o medidas. */
+@Composable
+private fun PendingCard(today: DayEntry?, injuries: List<com.forja.app.domain.Injury>, nav: NavController) {
+    val repo = LocalRepo.current
+    var missing by remember { mutableStateOf<List<java.time.LocalDate>>(emptyList()) }
+    LaunchedEffect(today) { missing = repo.missingDays() }
+    val measures by repo.measures.collectAsState(initial = emptyList())
+    val weeks by repo.settings.measureWeeks.collectAsState(initial = 4)
+    val now = repo.today().toEpochDay()
+    val due = injuries.firstOrNull { now >= it.nextCheck }
+    val last = measures.lastOrNull()
+    when {
+        due != null -> TodayCard("SEGUIMIENTO", "¿Cómo sigue ${com.forja.app.domain.InjuryRules.label(due)}?", "Con tu respuesta ajusto la rutina.", Icons.Rounded.Healing, Fx.Danger, action = null, secondary = "Responder", onSecondary = { nav.navigate("injury") }) {}
+        missing.isNotEmpty() -> TodayCard("POR MARCAR", if (missing.size == 1) "Te falta marcar un día" else "Te faltan ${missing.size} días por marcar", "Si entrenaste o comiste sano, aún puedes recuperar tu racha.", Icons.Rounded.CalendarMonth, Fx.Gold, action = null, secondary = "Ponerme al día", onSecondary = { nav.navigate("diary") }) {}
+        last != null && now - last.epochDay >= weeks * 7 -> TodayCard("MEDIDAS", "Toca medirte de nuevo", "Pasaron ${(now - last.epochDay) / 7} semanas desde tu última evaluación.", Icons.Rounded.Straighten, com.forja.app.ui.components.SkyBlue, action = null, secondary = "Agregar evaluación", onSecondary = { nav.navigate("measures?add=true") }) {}
     }
 }
 
@@ -543,7 +586,12 @@ private fun CheckinSheet(day: DayEntry?, onDismiss: () -> Unit) {
                 Switch(pain, { pain = it }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Danger))
             }
             AnimatedVisibility(pain, enter = expandVertically() + fadeIn()) {
-                OutlinedTextField(painNote, { painNote = it }, label = { Text("¿Dónde te duele?") }, modifier = Modifier.fillMaxWidth())
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(painNote, { painNote = it }, label = { Text("¿Dónde te duele?") }, modifier = Modifier.fillMaxWidth())
+                    SecondaryButton("Marcarlo en el cuerpo y ajustar mi rutina", Modifier.fillMaxWidth(), icon = Icons.Rounded.Healing) {
+                        scope.launch { repo.saveCheckin(sleep, energy, soreness, stress, pain, painNote); onDismiss(); com.forja.app.work.DeepLink.route = "injury" }
+                    }
+                }
             }
             PrimaryButton("Guardar chequeo", Modifier.fillMaxWidth()) {
                 scope.launch { repo.saveCheckin(sleep, energy, soreness, stress, pain, painNote); onDismiss() }

@@ -6,6 +6,7 @@ import com.forja.app.data.ForjaDatabase
 import com.forja.app.data.ForjaRepository
 import com.forja.app.data.Settings
 import com.forja.app.work.DailyWorker
+import kotlinx.coroutines.launch
 
 class ForjaApp : Application() {
     lateinit var repo: ForjaRepository
@@ -22,9 +23,10 @@ class ForjaApp : Application() {
         repo = ForjaRepository(this, ForjaDatabase.create(this), Settings(this))
         social = com.forja.app.data.SocialRepository(this, repo)
         backup = com.forja.app.backup.GoogleBackup(this, repo, social)
-        repo.onChanged = { social.pushSoon(appScope); backup.backupSoon(appScope) }
+        repo.onChanged = { social.pushSoon(appScope); backup.backupSoon(appScope); appScope.launch { runCatching { com.forja.app.work.Reminders.schedule(this@ForjaApp) } } }
         if (com.forja.app.data.SocialApi.enabled) com.forja.app.data.SocialRepository.schedule(this)
         DailyWorker.schedule(this)
+        appScope.launch { runCatching { com.forja.app.work.Reminders.schedule(this@ForjaApp) } }
         com.forja.app.update.Updater.schedule(this)
     }
 }

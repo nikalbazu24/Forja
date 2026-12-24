@@ -37,7 +37,13 @@ data class DayEntry(
     val routineOverride: Int = -1,         // índice del día de rutina que se hace aquí (si se movió)
     val mood: Int = 0,                     // ánimo del día 1..5 (0 = sin responder)
     val adaptation: String = "",           // adaptación elegida para la rutina de hoy
-)
+    val foodLevel: Int = 0,                // 0 sin marcar · 1 sano · 2 más o menos · 3 chatarra
+    val foodWhat: String = "",             // qué fue (etiquetas separadas por coma)
+    val foodWhy: String = "",              // qué pasó (etiquetas separadas por coma)
+) {
+    /** Día sin ninguna marca: ni entrenamiento ni comida. */
+    val blank: Boolean get() = !trained && !ateWell && foodLevel == 0
+}
 
 /** Una sesión de actividad física registrada. */
 @kotlinx.serialization.Serializable
@@ -63,8 +69,64 @@ data class RoutineEntry(
     val planJson: String,
 )
 
+/** Una serie marcada en el checklist. En ejercicios por tiempo, reps guarda los segundos. */
+@kotlinx.serialization.Serializable
+@Entity(tableName = "set_logs", primaryKeys = ["epochDay", "exerciseId", "setIndex"])
+data class SetLog(
+    val epochDay: Long,
+    val exerciseId: String,
+    val setIndex: Int,
+    val weight: Float,
+    val reps: Int,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** Una evaluación de medidas (la del gimnasio o la tuya). */
+@kotlinx.serialization.Serializable
+@Entity(tableName = "measures")
+data class MeasureEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val valuesJson: String,
+    val notes: String = "",
+    val photo: String = "",
+)
+
+/** Un dolor o lesión, con su seguimiento (ver Injury). */
+@kotlinx.serialization.Serializable
+@Entity(tableName = "injuries")
+data class InjuryEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val json: String,
+    val active: Boolean = true,
+)
+
 @Dao
 interface ForjaDao {
+    // ── Checklist ──
+    @Upsert suspend fun upsertSet(s: SetLog)
+    @Query("DELETE FROM set_logs WHERE epochDay = :day AND exerciseId = :ex AND setIndex = :i") suspend fun deleteSet(day: Long, ex: String, i: Int)
+    @Query("SELECT * FROM set_logs WHERE epochDay = :day") suspend fun setsOn(day: Long): List<SetLog>
+    @Query("SELECT * FROM set_logs WHERE exerciseId = :ex AND epochDay = (SELECT MAX(epochDay) FROM set_logs WHERE exerciseId = :ex AND epochDay < :before) ORDER BY setIndex")
+    suspend fun lastSets(ex: String, before: Long): List<SetLog>
+    @Query("SELECT * FROM set_logs WHERE exerciseId = :ex AND epochDay < :before ORDER BY weight DESC, reps DESC LIMIT 1")
+    suspend fun bestSet(ex: String, before: Long): SetLog?
+    @Query("SELECT * FROM set_logs ORDER BY epochDay") fun allSetsFlow(): Flow<List<SetLog>>
+
+    // ── Medidas ──
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeasure(m: MeasureEntry): Long
+    @Query("DELETE FROM measures WHERE id = :id") suspend fun deleteMeasure(id: Long)
+    @Query("SELECT * FROM measures ORDER BY epochDay, id") fun measuresFlow(): Flow<List<MeasureEntry>>
+
+    // ── Lesiones ──
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertInjury(i: InjuryEntry): Long
+    @Query("DELETE FROM injuries WHERE id = :id") suspend fun deleteInjury(id: Long)
+    @Query("SELECT * FROM injuries ORDER BY active DESC, epochDay DESC, id DESC") fun injuriesFlow(): Flow<List<InjuryEntry>>
+
+    @Query("SELECT MIN(epochDay) FROM days") suspend fun firstDay(): Long?
+    @Query("SELECT * FROM sessions WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay") suspend fun sessionsBetween(from: Long, to: Long): List<SessionEntry>
+    @Query("DELETE FROM sessions WHERE epochDay = :day AND type = :type AND title = :title") suspend fun deleteSessionNamed(day: Long, type: String, title: String)
     @Query("SELECT * FROM days WHERE epochDay = :day")
     fun dayFlow(day: Long): Flow<DayEntry?>
 
@@ -120,6 +182,15 @@ interface ForjaDao {
     @Query("SELECT * FROM days") suspend fun allDays(): List<DayEntry>
     @Query("SELECT * FROM sessions") suspend fun allSessions(): List<SessionEntry>
     @Query("SELECT * FROM routines") suspend fun allRoutines(): List<RoutineEntry>
+    @Query("SELECT * FROM set_logs") suspend fun allSets(): List<SetLog>
+    @Query("SELECT * FROM measures") suspend fun allMeasures(): List<MeasureEntry>
+    @Query("SELECT * FROM injuries") suspend fun allInjuries(): List<InjuryEntry>
+    @Query("DELETE FROM set_logs") suspend fun clearSets()
+    @Query("DELETE FROM measures") suspend fun clearMeasures()
+    @Query("DELETE FROM injuries") suspend fun clearInjuries()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSets(l: List<SetLog>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeasures(l: List<MeasureEntry>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertInjuries(l: List<InjuryEntry>)
     @Query("DELETE FROM days") suspend fun clearDays()
     @Query("DELETE FROM sessions") suspend fun clearSessions()
     @Query("DELETE FROM routines") suspend fun clearRoutines()
@@ -128,13 +199,26 @@ interface ForjaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutines(l: List<RoutineEntry>)
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class], version = 4, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class], version = 5, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+
+        /** v5: comida detallada, checklist con pesos, medidas y lesiones. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE days ADD COLUMN foodLevel INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE days ADD COLUMN foodWhat TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE days ADD COLUMN foodWhy TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE days SET foodLevel = 1 WHERE ateWell = 1")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `set_logs` (`epochDay` INTEGER NOT NULL, `exerciseId` TEXT NOT NULL, `setIndex` INTEGER NOT NULL, `weight` REAL NOT NULL, `reps` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`epochDay`, `exerciseId`, `setIndex`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `measures` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, `valuesJson` TEXT NOT NULL, `notes` TEXT NOT NULL, `photo` TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `injuries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, `json` TEXT NOT NULL, `active` INTEGER NOT NULL)")
+            }
+        }
 
         /** v4: cómo se sintió cada sesión. */
         val MIGRATION_3_4 = object : Migration(3, 4) {

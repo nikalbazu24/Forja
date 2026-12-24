@@ -71,13 +71,13 @@ class ForjaRepository(
     }
 
     suspend fun setAteWell(value: Boolean, date: LocalDate = today()) {
-        dao.upsertDay(dayOrNew(date).copy(ateWell = value))
+        dao.upsertDay(dayOrNew(date).copy(ateWell = value, foodLevel = if (value) 1 else 0))
         afterChange()
     }
 
     suspend fun toggleAteWellToday() {
         val d = dayOrNew(today())
-        dao.upsertDay(d.copy(ateWell = !d.ateWell))
+        dao.upsertDay(d.copy(ateWell = !d.ateWell, foodLevel = if (d.ateWell) 0 else 1))
         afterChange()
     }
 
@@ -148,7 +148,8 @@ class ForjaRepository(
         val pe = blocks.getOrNull(block)?.getOrNull(pos) ?: return null
         val cur = ExerciseLibrary.get(pe.exerciseId) ?: return null
         val used = blocks.flatten().map { it.exerciseId }.toSet()
-        val pool = ExerciseLibrary.available(p).filter { it.id !in used && it.kind == cur.kind }
+        val hurt = activeInjuries.first()
+        val pool = ExerciseLibrary.available(p).filter { it.id !in used && it.kind == cur.kind && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
         val alt = (pool.filter { it.pattern == cur.pattern }.ifEmpty { pool.filter { e -> e.primary.any { it in cur.primary } } }).randomOrNull() ?: return null
         val npe = pe.copy(
             exerciseId = alt.id,
@@ -208,17 +209,123 @@ class ForjaRepository(
         val p = settings.profile.first()
         val t = today()
         val d = dao.day(t.toEpochDay())
-        val plan = activeRoutine.first()
-        p.sportOn(t.dayOfWeek.value)?.let { if (d?.swappedRest != true) return TodayInfo(it.sport.label, "Tu deporte · ${it.minutes} min", "sport") }
+        val r = resolvedToday()
+        val cls = r.classes.firstOrNull()
+        if (cls != null && (r.replaced || r.day == null)) return TodayInfo(cls.name, "Clase a las ${cls.time}", "class")
         if (d?.swappedRest == true) return TodayInfo("Descanso", "Cambiaste hoy por descanso", "rest")
-        val idx = if ((d?.routineOverride ?: -1) >= 0) d!!.routineOverride else plan?.days?.indexOfFirst { it.weekday == t.dayOfWeek.value && it.sport == null } ?: -1
-        val day = plan?.days?.getOrNull(idx) ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
+        val day = r.day ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
             else TodayInfo("Día libre", "Cualquier actividad cuenta", "free")
+        day.sport?.let { return TodayInfo(it.label, "Tu deporte · ${day.estimatedMinutes} min", "sport") }
         val adapt = d?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
         val a = com.forja.app.domain.MoodRules.apply(day, adapt)
         val names = a.main.mapNotNull { ExerciseLibrary.get(it.exerciseId)?.name }.take(3).joinToString(", ")
-        return TodayInfo("${a.title} · ${a.estimatedMinutes} min", names, "gym")
+        return TodayInfo("${a.title} · ${a.estimatedMinutes} min", (if (cls != null) "${cls.name} ${cls.time} · " else "") + names, "gym")
     }
+
+    suspend fun resolvedToday(): com.forja.app.domain.ResolvedDay =
+        com.forja.app.domain.DayResolver.resolve(activeRoutine.first(), settings.profile.first(), dao.day(today().toEpochDay()), today(), activeInjuries.first())
+
+    /** Pantalla que corresponde a lo que toca hoy (para abrirla directo desde una notificación). */
+    suspend fun todayRoute(express: Boolean = false): String? {
+        val r = resolvedToday()
+        val a = if (express) "EXPRESS" else dao.day(today().toEpochDay())?.adaptation?.takeIf { it.isNotBlank() } ?: "NORMAL"
+        return when {
+            r.day != null && r.day.sport == null -> "workout/${r.index}?adapt=$a"
+            r.classes.isNotEmpty() -> "classes"
+            else -> null
+        }
+    }
+
+    // ───────── Comida, días pasados y resumen ─────────
+
+    fun daysBetween(from: LocalDate, to: LocalDate): Flow<List<DayEntry>> = dao.daysFlow(from.toEpochDay(), to.toEpochDay())
+    suspend fun sessionsBetween(from: LocalDate, to: LocalDate) = dao.sessionsBetween(from.toEpochDay(), to.toEpochDay())
+
+    suspend fun goodFoodDays(from: LocalDate, to: LocalDate): Int = dao.days(from.toEpochDay(), to.toEpochDay()).count { it.ateWell }
+
+    suspend fun setFood(level: Int, what: List<String> = emptyList(), why: List<String> = emptyList(), date: LocalDate = today()) {
+        dao.upsertDay(dayOrNew(date).withFood(level, what, why))
+        afterChange()
+    }
+
+    private fun DayEntry.withFood(level: Int, what: List<String>, why: List<String>) =
+        copy(foodLevel = level, ateWell = level == 1, foodWhat = what.joinToString(","), foodWhy = why.joinToString(","))
+
+    /** Guarda o corrige un día. Si un escudo ya lo había protegido y no hacía falta, vuelve a tus escudos. */
+    suspend fun saveDay(date: LocalDate, activity: SessionType?, title: String, minutes: Int, trained: Boolean, food: Int, what: List<String>, why: List<String>) {
+        if (activity != null && dao.sessionCount(date.toEpochDay()) == 0)
+            dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = activity.name, title = title, minutes = minutes, effort = 6))
+        var d = dayOrNew(date).copy(trained = trained).withFood(food, what, why)
+        var back = 0
+        if (d.shieldUsedTrain && d.trained) { d = d.copy(shieldUsedTrain = false); back++ }
+        if (d.shieldUsedFood && (d.ateWell || d.foodLevel == 2)) { d = d.copy(shieldUsedFood = false); back++ }
+        dao.upsertDay(d)
+        if (back > 0) settings.setShields(settings.shieldsNow() + back)
+        afterChange()
+    }
+
+    /** Días sin ninguna marca en las últimas dos semanas (desde que usas la app). */
+    suspend fun missingDays(): List<LocalDate> {
+        val t = today()
+        val first = dao.firstDay() ?: return emptyList()
+        val from = maxOf(first, t.minusDays(14).toEpochDay())
+        val known = dao.days(from, t.minusDays(1).toEpochDay()).associateBy { it.epochDay }
+        return (from until t.toEpochDay()).filter { known[it]?.blank != false }.map { LocalDate.ofEpochDay(it) }
+    }
+
+    // ───────── Clases ─────────
+
+    /** Guarda las clases. Si cambian tus días de rutina, la rearma para repartir lo que quedó sin entrenar. */
+    suspend fun saveClassPlans(change: (List<ClassPlan>) -> List<ClassPlan>): Boolean {
+        val old = settings.profile.first()
+        val limit = today().minusDays(30).toEpochDay()
+        val new = old.copy(classPlans = change(old.classPlans).filter { it.weekly || (it.date ?: 0) >= limit })
+        settings.saveProfile(new)
+        val rebuild = old.gymDays != new.gymDays && activeRoutine.first() != null
+        if (rebuild) generateRoutine(new)
+        afterChange()
+        return rebuild
+    }
+
+    // ───────── Checklist ─────────
+
+    suspend fun setsToday() = dao.setsOn(today().toEpochDay())
+    suspend fun lastSets(ex: String) = dao.lastSets(ex, today().toEpochDay())
+    suspend fun bestSet(ex: String) = dao.bestSet(ex, today().toEpochDay())
+    suspend fun markSet(ex: String, index: Int, weight: Float, reps: Int) = dao.upsertSet(SetLog(today().toEpochDay(), ex, index, weight, reps))
+    suspend fun unmarkSet(ex: String, index: Int) = dao.deleteSet(today().toEpochDay(), ex, index)
+    val allSets: Flow<List<SetLog>> = dao.allSetsFlow()
+
+    /** Guarda la rutina de hoy; si ya la habías terminado, la actualiza en vez de duplicarla. */
+    suspend fun finishRoutine(title: String, minutes: Int, effort: Int, notes: String, feel: List<String>) {
+        dao.deleteSessionNamed(today().toEpochDay(), SessionType.ROUTINE.name, title)
+        logSession(SessionType.ROUTINE, title, minutes, effort, notes, feel = feel)
+    }
+
+    // ───────── Medidas ─────────
+
+    val measures: Flow<List<MeasureEntry>> = dao.measuresFlow()
+    suspend fun saveMeasure(m: MeasureEntry) {
+        dao.insertMeasure(m)
+        com.forja.app.domain.MeasureRules.values(m)["peso"]?.let { w ->
+            if (measures.first().none { it.epochDay > m.epochDay }) settings.saveProfile(settings.profile.first().copy(weightKg = w))
+        }
+        onChanged?.invoke()
+    }
+    suspend fun deleteMeasure(id: Long) { dao.deleteMeasure(id); onChanged?.invoke() }
+
+    // ───────── Lesiones ─────────
+
+    val injuries: Flow<List<com.forja.app.domain.Injury>> = dao.injuriesFlow().map { l ->
+        l.mapNotNull { e -> runCatching { ForjaJson.decodeFromString<com.forja.app.domain.Injury>(e.json).copy(id = e.id, active = e.active) }.getOrNull() }
+    }
+    val activeInjuries: Flow<List<com.forja.app.domain.Injury>> = injuries.map { l -> l.filter { it.active } }
+    suspend fun saveInjury(i: com.forja.app.domain.Injury): Long {
+        val id = dao.insertInjury(InjuryEntry(id = i.id, epochDay = i.day, json = ForjaJson.encodeToString(i), active = i.active))
+        WidgetUpdater.updateAll(context); onChanged?.invoke()
+        return id
+    }
+    suspend fun deleteInjury(id: Long) { dao.deleteInjury(id); WidgetUpdater.updateAll(context); onChanged?.invoke() }
 
     suspend fun toggleTrainedToday() {
         val d = dayOrNew(today())

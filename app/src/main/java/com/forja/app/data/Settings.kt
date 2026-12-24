@@ -35,6 +35,10 @@ class Settings(private val context: Context) {
         val reminders = booleanPreferencesKey("reminders")
         val tourDone = booleanPreferencesKey("tour_done")
         val photo = stringPreferencesKey("photo")
+        val gym = stringPreferencesKey("gym_schedule")
+        val alerts = stringPreferencesKey("alert_prefs")
+        val foodGoal = stringPreferencesKey("food_goal")      // "AAAA-MM|máximo de días"
+        val measureWeeks = intPreferencesKey("measure_weeks")
     }
 
     private val ds get() = context.dataStore
@@ -57,6 +61,15 @@ class Settings(private val context: Context) {
     suspend fun setTourDone() = ds.edit { it[K.tourDone] = true }
     val photo: Flow<String> = ds.data.map { it[K.photo].orEmpty() }
     suspend fun setPhoto(p: String) = ds.edit { it[K.photo] = p }
+
+    val gym: Flow<GymSchedule> = ds.data.map { p -> p[K.gym]?.let { runCatching { ForjaJson.decodeFromString<GymSchedule>(it) }.getOrNull() } ?: GymSchedule() }
+    suspend fun setGym(g: GymSchedule) = ds.edit { it[K.gym] = ForjaJson.encodeToString(g) }
+    val alerts: Flow<AlertPrefs> = ds.data.map { p -> p[K.alerts]?.let { runCatching { ForjaJson.decodeFromString<AlertPrefs>(it) }.getOrNull() } ?: AlertPrefs() }
+    suspend fun setAlerts(a: AlertPrefs) = ds.edit { it[K.alerts] = ForjaJson.encodeToString(a) }
+    val foodGoal: Flow<String> = ds.data.map { it[K.foodGoal].orEmpty() }
+    suspend fun setFoodGoal(v: String) = ds.edit { it[K.foodGoal] = v }
+    val measureWeeks: Flow<Int> = ds.data.map { it[K.measureWeeks] ?: 4 }
+    suspend fun setMeasureWeeks(n: Int) = ds.edit { it[K.measureWeeks] = n }
 
     /** Todo lo guardado en ajustes, como texto, para el respaldo. */
     suspend fun exportPrefs(): Map<String, String> = ds.data.first().asMap().mapKeys { it.key.name }.mapValues { (k, v) -> typeOf(v) + v.toString() }

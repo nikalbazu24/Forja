@@ -33,7 +33,7 @@ object StreakRules {
     fun trainOk(d: DayEntry?, date: LocalDate, trainingDays: List<Int>): Boolean =
         (d?.trained == true) || (d?.shieldUsedTrain == true) || isRestDay(date, trainingDays, d)
 
-    fun foodOk(d: DayEntry?): Boolean = (d?.ateWell == true) || (d?.shieldUsedFood == true)
+    fun foodOk(d: DayEntry?): Boolean = (d?.ateWell == true) || (d?.shieldUsedFood == true) || (d?.foodLevel == 2)
 
     fun compute(days: Map<Long, DayEntry>, today: LocalDate, trainingDays: List<Int>, shields: Int, bestTrain: Int, bestFood: Int): StreakState {
         fun count(ok: (LocalDate) -> Boolean, needRealDay: (LocalDate) -> Boolean): Int {

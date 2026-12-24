@@ -298,6 +298,29 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         return ForjaJson.decodeFromString(ListSerializer(Nudge.serializer()), res)
     }
 
+    val canShare: Flow<Boolean> = account.map { it != null && SocialApi.enabled }
+
+    /** Cuenta un avance a tu equipo (una vez por tipo y día). */
+    suspend fun shareProgress(kind: String, text: String) {
+        val a = account.first() ?: return
+        SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to statsJson(), "p_event_kind" to JsonPrimitive(kind), "p_event_text" to JsonPrimitive(text.take(140))))
+        runCatching { refreshAll() }
+    }
+
+    private suspend fun statsJson(): JsonObject {
+        val s = repo.currentStreaks()
+        val day = repo.dayFlow().first()
+        val trained = day?.trained == true
+        val perfect = trained && day?.ateWell == true
+        return buildJsonObject {
+            put("streak", s.train); put("best", s.bestTrain); put("food", s.food)
+            put("active_total", repo.activeDaysCount()); put("perfect_total", repo.perfectDaysCount())
+            put("week", buildJsonArray { s.week.forEach { add(JsonPrimitive(it.trained)) } })
+            put("trained_today", trained); put("perfect_today", perfect)
+            put("station", if (!trained) "" else stationFor(repo.lastSessionToday(), day?.adaptation.orEmpty()))
+        }
+    }
+
     /** Sube tus estadísticas públicas y, si corresponde, una "chispa" para tus amigos. */
     suspend fun pushStats() {
         val a = account.first() ?: return
@@ -306,18 +329,13 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val day = repo.dayFlow().first()
         val trained = day?.trained == true
         val perfect = trained && day?.ateWell == true
-        val stats = buildJsonObject {
-            put("streak", s.train); put("best", s.bestTrain); put("food", s.food)
-            put("active_total", repo.activeDaysCount()); put("perfect_total", repo.perfectDaysCount())
-            put("week", buildJsonArray { s.week.forEach { add(JsonPrimitive(it.trained)) } })
-            put("trained_today", trained); put("perfect_today", perfect)
-            put("station", if (!trained) "" else stationFor(repo.lastSessionToday(), day?.adaptation.orEmpty()))
-        }
+        val stats = statsJson()
         val events = mutableListOf<Pair<String, String>>()
         if (trained) {
             val last = repo.lastSessionToday()
             events += "train" to when {
                 last == null -> "marcó su entrenamiento de hoy."
+                last.type == SessionType.CLASS.name -> "fue a ${last.title} · ${last.minutes} min."
                 last.type == SessionType.SPORT_TEAM.name || last.type == SessionType.SPORT_SOLO.name -> "jugó ${last.title.lowercase()} · ${last.minutes} min."
                 else -> "completó ${last.title} · ${last.minutes} min."
             }
@@ -341,6 +359,9 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         last ?: return "rack"
         val t = last.title.lowercase()
         return when {
+            last.type == SessionType.CLASS.name -> when (GymClasses.get(last.title).work) {
+                ClassWork.MOBILITY -> "mat"; ClassWork.STRENGTH -> "rack"; else -> "cardio"
+            }
             last.type == SessionType.SPORT_TEAM.name || last.type == SessionType.SPORT_SOLO.name -> "court"
             listOf("cardio", "correr", "trote", "bici", "hiit", "natación", "caminata").any { it in t } -> "cardio"
             listOf("movilidad", "yoga", "estir", "descanso").any { it in t } -> "mat"

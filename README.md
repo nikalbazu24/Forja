@@ -7,8 +7,10 @@ Cada cambio en `main` se compila solo y se publica en **Releases** como APK.
 
 ## Arquitectura
 - Kotlin + Jetpack Compose (Material 3, tema propio "Latido de brasa")
-- Room (días, sesiones, rutinas) + DataStore (perfil, coach, widgets)
-- WorkManager (cierre diario de rachas y recordatorio 20:00)
+- Room (días, sesiones, rutinas, series del checklist, medidas, lesiones) + DataStore (perfil, coach, widgets, horario del gimnasio, avisos)
+- WorkManager (cierre diario de rachas) + AlarmManager (avisos, en `work/Reminders.kt`)
+- `domain/DayResolver.kt` decide lo que toca cada día (rutina + clases + lesiones)
+- `domain/Injuries.kt` ajusta la rutina por dolor o lesión con reglas locales: `readNote` y `level` son los puntos donde conectar la IA
 - Glance (widgets de pantalla de inicio)
 - Reporte de errores: al cerrarse inesperadamente, la app ofrece abrir un *issue* en este repo con el error.
 
