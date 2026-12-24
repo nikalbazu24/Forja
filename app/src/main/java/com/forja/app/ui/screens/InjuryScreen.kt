@@ -26,11 +26,12 @@ import com.forja.app.domain.Injury
 import com.forja.app.domain.InjuryRules
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val levelColors = listOf(Fx.Lime, Fx.Gold, Color(0xFFFF7A66))
+private val levelColors get() = listOf(Fx.Lime, Fx.Gold, Fx.Danger)
 private val shortDate = DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale("es", "CL"))
 private const val DISCLAIMER = "Este informe ordena lo que sientes. No es un diagnóstico ni reemplaza la evaluación de un médico o kinesiólogo."
 
@@ -108,9 +109,9 @@ fun FollowUpCard(i: Injury) {
 private fun PainScale(value: Int, onPick: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         (0..10).forEach { n ->
-            val c = if (n < 4) Fx.Lime else if (n < 8) Fx.Gold else Color(0xFFFF5C4A)
+            val c = if (n < 4) Fx.Lime else if (n < 8) Fx.Gold else Fx.Danger
             Box(
-                Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(10.dp)).background(if (n == value) c else c.copy(alpha = 0.16f)).pressable({ onPick(n) }),
+                Modifier.weight(1f).height(46.dp).clip(Rx.Small).background(if (n == value) c else c.copy(alpha = 0.16f)).pressable({ onPick(n) }),
                 contentAlignment = Alignment.Center,
             ) { Text("$n", style = MaterialTheme.typography.labelMedium, color = if (n == value) Fx.Bg else c) }
         }
@@ -154,7 +155,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
                     Chips(listOf("Todo", "Torso", "Brazo der.", "Brazo izq.", "Piernas"), listOf(listOf("Todo", "Torso", "Brazo der.", "Brazo izq.", "Piernas")[zoom])) { t ->
                         zoom = listOf("Todo", "Torso", "Brazo der.", "Brazo izq.", "Piernas").indexOf(t)
                     }
-                    Box(Modifier.fillMaxWidth().height(500.dp).clip(RoundedCornerShape(24.dp)).background(Fx.Surface)) {
+                    Box(Modifier.fillMaxWidth().height(500.dp).clip(Rx.Card).background(Fx.Surface)) {
                         BodyPicker((if (seg == 0) "m" else "b") + (if (back) "b" else "f"), bodyZoom(zoom, back), sel.toSet(), Modifier.fillMaxSize().padding(vertical = 8.dp)) { id ->
                             sel = if (id in sel) sel - id else sel + id
                         }
@@ -164,7 +165,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
                     }
                     sel.mapNotNull { BodyAtlas.get(it) }.forEach { z ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x14FF5C4A)).border(1.5.dp, Color(0x77FF5C4A), RoundedCornerShape(16.dp)).padding(start = 14.dp),
+                            Modifier.fillMaxWidth().clip(Rx.Control).background(Color(0x14FF5C4A)).border(1.5.dp, Color(0x77FF5C4A), Rx.Control).padding(start = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -186,7 +187,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
                     Label("¿Hace cuánto?"); Chips(InjuryRules.sinceOptions, listOf(since)) { since = it }
                     Label("¿Cuánto duele de 0 a 10?"); PainScale(pain) { pain = it }
                     Label("¿Cuándo duele más?"); Chips(InjuryRules.worseOptions, worse) { worse = if (it in worse) worse - it else worse + it }
-                    Label("¿Notas algo de esto?"); Chips(InjuryRules.flagOptions, draft.flags, Color(0xFFFF5C4A)) { flags = if (it in flags) flags - it else flags + it }
+                    Label("¿Notas algo de esto?"); Chips(InjuryRules.flagOptions, draft.flags, Fx.Danger) { flags = if (it in flags) flags - it else flags + it }
                     PrimaryButton("Ver mi informe", Modifier.fillMaxWidth()) { step = 2 }
                 }
                 else -> {
@@ -222,7 +223,7 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Row {
                 Text(k, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(58.dp).padding(top = 2.dp),
-                    color = when (k) { "Entra", "Sigue" -> Fx.Lime; "Ojo" -> Fx.Gold; else -> Color(0xFFFF7A66) })
+                    color = when (k) { "Entra", "Sigue" -> Fx.Lime; "Ojo" -> Fx.Gold; else -> Fx.Danger })
                 Text(t, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.weight(1f))
             }
         }

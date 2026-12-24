@@ -88,58 +88,68 @@ import com.forja.app.ui.components.TopBar
 import com.forja.app.ui.components.Wordmark
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.components.Group
+import com.forja.app.ui.components.Hair
+import com.forja.app.ui.components.LineRow
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Perfil: tus datos, cómo se ve y se comporta la app, y ayuda. */
 @Composable
-fun MoreScreen(nav: NavController) {
+fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
     val repo = LocalRepo.current
     val context = LocalContext.current
+    val app = context.applicationContext as com.forja.app.ForjaApp
     val scope = rememberCoroutineScope()
     val reminders by repo.settings.reminders.collectAsState(initial = true)
     val streak by repo.streaks.collectAsState(initial = StreakState())
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Spacer(Modifier.height(12.dp))
-        Text("Más", style = MaterialTheme.typography.headlineLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Mejor racha", "${streak.bestTrain}", Fx.Ember, Modifier.weight(1f))
-            Stat("Comida sana", "${streak.bestFood}", Fx.Lime, Modifier.weight(1f))
-            Stat("Escudos", "${streak.shields}/2", Fx.Blue, Modifier.weight(1f))
+    val profile by repo.profile.collectAsState(initial = com.forja.app.data.Profile())
+    val photo by repo.settings.photo.collectAsState(initial = "")
+    val theme by repo.settings.theme.collectAsState(initial = "SYSTEM")
+    val google by app.backup.state.collectAsState(initial = com.forja.app.backup.BackupState(null, 0))
+    var photoSheet by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var upToDate by remember { mutableStateOf(false) }
+    com.forja.app.ui.components.ScreenScaffold("Perfil", onBack) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.forja.app.ui.components.MyPhotoButton(profile.name, photo, 76.dp) { photoSheet = true }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(profile.name.ifBlank { "Tu nombre" }, style = MaterialTheme.typography.headlineSmall)
+                Text(profile.allGoals.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+            }
         }
-        MenuRow(Icons.Rounded.CalendarMonth, "Tu registro", "Calendario, días pasados y resumen del mes") { nav.navigate("diary") }
-        MenuRow(Icons.Rounded.Straighten, "Mis medidas", "Evaluaciones del gimnasio y tu evolución") { nav.navigate("measures") }
-        MenuRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca dónde te duele y ajusto tu rutina") { nav.navigate("injury") }
-        MenuRow(Icons.Rounded.Groups, "Clases del gimnasio", "Zumba, Body Pump, HIIT y más") { nav.navigate("classes") }
-        MenuRow(Icons.Rounded.EmojiEvents, "Mis marcas", "Tu mejor peso en cada ejercicio") { nav.navigate("records") }
-        MenuRow(Icons.Rounded.EditNote, "Registro de actividad", "Deportes, gimnasio, asistencia e historial") { nav.navigate("log") }
-        MenuRow(Icons.Rounded.Widgets, "Widgets", "Lleva tus rachas a la pantalla de inicio") { nav.navigate("widgets") }
-        MenuRow(Icons.Rounded.Person, "Mi perfil y objetivo", "Edad, nivel, días, equipamiento y salud") { nav.navigate("profile") }
-        MenuRow(Icons.Rounded.CloudUpload, "Respaldo con Google", "Guarda tus rachas y recupéralas en otro teléfono") { nav.navigate("backup") }
-        MenuRow(Icons.Rounded.Notifications, "Avisos", if (reminders) "Tono, horas y qué quieres que te recuerde" else "Están apagados") { nav.navigate("alerts") }
-        var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
-        var checking by remember { mutableStateOf(false) }
-        var upToDate by remember { mutableStateOf(false) }
-        MenuRow(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión actual ${BuildConfig.VERSION_NAME}") {
-            if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
+        if (photoSheet) com.forja.app.ui.components.PhotoSheet(photo.isNotBlank(), onDismiss = { photoSheet = false }) { ph -> scope.launch { app.social.setPhoto(ph) } }
+        Text("Mejor racha: ${streak.bestTrain} días entrenando y ${streak.bestFood} sin chatarra. Tienes ${streak.shields} de 2 escudos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+
+        Text("Lo tuyo", style = MaterialTheme.typography.titleLarge)
+        Group {
+            LineRow(Icons.Rounded.Person, "Datos, objetivo y días", "Nivel, equipamiento, deportes y salud", Fx.Ember, onClick = { nav.navigate("profile") }); Hair()
+            LineRow(Icons.Rounded.CloudUpload, if (google.email == null) "Iniciar sesión con Google" else "Respaldo con Google", google.email ?: "Para no perder nada si cambias de teléfono", Fx.Sky, onClick = { nav.navigate("backup") }); Hair()
+            LineRow(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue, onClick = { nav.navigate("team") }); Hair()
+            LineRow(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet, onClick = { nav.navigate("measures") }); Hair()
+            LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
+            LineRow(androidx.compose.material.icons.Icons.Rounded.Groups, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
+        }
+        Text("La app", style = MaterialTheme.typography.titleLarge)
+        com.forja.app.ui.components.Segmented(com.forja.app.ui.theme.ThemeMode.entries.map { it.label }, com.forja.app.ui.theme.ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(com.forja.app.ui.theme.ThemeMode.entries[i].name) } }
+        Group {
+            LineRow(Icons.Rounded.Notifications, "Avisos", if (reminders) "Tono, horas y qué recordar" else "Están apagados", Fx.Gold, onClick = { nav.navigate("alerts") }); Hair()
+            LineRow(Icons.Rounded.Widgets, "Widgets", "Tu racha en la pantalla de inicio", Fx.Blue, onClick = { nav.navigate("widgets") }); Hair()
+            LineRow(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión ${BuildConfig.VERSION_NAME}", Fx.Lime, onClick = {
+                if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
+            }); Hair()
+            LineRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con los datos de tu teléfono", Fx.Sub, onClick = {
+                val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
+                val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            })
         }
         update?.let { UpdateDialog(it) { update = null } }
-        MenuRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con la información de tu teléfono") {
-            val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
-            val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoMark(44.dp)
-            Spacer(Modifier.height(6.dp))
-            Wordmark(22)
-            Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
-        }
     }
 }
 
@@ -148,23 +158,6 @@ private fun Stat(label: String, value: String, color: Color, modifier: Modifier)
     ForjaCard(modifier, padding = PaddingValues(14.dp)) {
         Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
-    }
-}
-
-@Composable
-private fun MenuRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    ForjaCard(onClick = onClick, padding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Fx.EmberDeep), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Fx.Ember)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            }
-            Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
-        }
     }
 }
 
@@ -185,7 +178,7 @@ fun LogScreen(onBack: () -> Unit) {
     val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
 
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        TopBar("Registro", onBack)
+        TopBar("Historial", onBack)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -289,7 +282,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                Modifier.fillMaxWidth().clip(Rx.Card)
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(theme.gradient.first()).copy(alpha = 0.45f), Color(0xFF1B1442))))
                     .padding(18.dp),
             ) {
@@ -324,7 +317,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
             val manager = remember { AppWidgetManager.getInstance(context) }
             com.forja.app.widget.WidgetCatalog.forEach { w ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -355,7 +348,7 @@ private fun widgetColors(style: WidgetStyle): Triple<Color, Color, Color> {
 private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, modifier: Modifier) {
     val (bg, fg, sub) = widgetColors(style)
     Column(
-        modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(10.dp),
+        modifier.height(120.dp).clip(Rx.Card).background(bg).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Flame(30.dp, lit = s.train > 0)
@@ -369,7 +362,7 @@ private fun WidgetPreviewDual(style: WidgetStyle, s: StreakState, modifier: Modi
     val (bg, fg, sub) = widgetColors(style)
     val accent = Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, 4)].accent)
     val off = if (style.background == 1) Color(0xFFD9D4CC) else Fx.Surface2
-    Column(modifier.height(120.dp).clip(RoundedCornerShape(24.dp)).background(bg).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.height(120.dp).clip(Rx.Card).background(bg).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text("Entreno", style = MaterialTheme.typography.labelSmall, color = sub)

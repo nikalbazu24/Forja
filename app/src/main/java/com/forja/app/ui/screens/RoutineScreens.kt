@@ -33,12 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoGraph
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,33 +75,17 @@ import com.forja.app.ui.components.SecondaryButton
 import com.forja.app.ui.components.SectionTitle
 import com.forja.app.ui.components.Tag
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.components.CoachNote
+import com.forja.app.ui.components.Group
+import com.forja.app.ui.components.Hair
+import com.forja.app.ui.components.LineRow
+import com.forja.app.ui.theme.Rx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.rounded.Accessibility
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Healing
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.SelfImprovement
-import androidx.compose.material.icons.rounded.SportsBasketball
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -152,11 +131,11 @@ private data class WeekSlot(
     val done: Boolean get() = entry?.trained == true
 }
 
-private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; 3 -> com.forja.app.ui.components.JunkPink; else -> Fx.Lime }
+private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; 3 -> com.forja.app.ui.components.JunkPink; else -> Fx.Violet }
 private fun kindIcon(k: Int) = when (k) { 1 -> Icons.Rounded.FitnessCenter; 2 -> Icons.Rounded.SportsBasketball; 3 -> Icons.Rounded.Groups; else -> Icons.Rounded.Bedtime }
 
 private val moodNames = listOf("", "Agotado", "Bajón", "Normal", "Bien", "A tope")
-private val moodColors = listOf(Fx.Sub, Fx.Blue, Color(0xFFB78CFF), Fx.Gold, Fx.Lime, Fx.Ember)
+private val moodColors get() = listOf(Fx.Sub, Fx.Blue, Fx.Violet, Fx.Gold, Fx.Lime, Fx.Ember)
 val feelOptions = listOf("Con energía", "Normal", "Cansado", "Con molestias", "Me faltó tiempo", "Récord personal")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,7 +149,7 @@ fun RoutineScreen(nav: NavController) {
     val sessions by repo.sessions.collectAsState(initial = emptyList())
     val injuries by repo.activeInjuries.collectAsState(initial = emptyList())
     var busy by remember { mutableStateOf(false) }
-    var reasons by remember { mutableStateOf<List<String>?>(null) }
+    var proposal by remember { mutableStateOf<Pair<com.forja.app.data.RoutinePlan?, List<String>>?>(null) }
     var confirmNew by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
@@ -181,7 +160,7 @@ fun RoutineScreen(nav: NavController) {
     val p = plan
     if (p == null) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 24.dp + com.forja.app.ui.theme.LocalBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Tu plan a medida", style = MaterialTheme.typography.headlineLarge)
@@ -211,14 +190,14 @@ fun RoutineScreen(nav: NavController) {
     val slot = slots[selected - 1]
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 24.dp + com.forja.app.ui.theme.LocalBarSpace.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Encabezado
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Semana ${p.week} · ${profile.allGoals.joinToString(" + ") { it.label }}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, maxLines = 1)
-                Text("Tu rutina", style = MaterialTheme.typography.headlineLarge)
+                Text("Para ${profile.allGoals.joinToString(" y ") { it.label.lowercase() }}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, maxLines = 1)
+                Text("Entrenar", style = MaterialTheme.typography.headlineLarge)
             }
             ProgressRing(if (planned == 0) 0f else doneCount / planned.toFloat(), 60.dp, stroke = 6.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -249,7 +228,7 @@ fun RoutineScreen(nav: NavController) {
                             nav.navigate("workout/${s.index}?adapt=$adapt")
                         }
                     },
-                    onEvolve = { scope.launch { reasons = repo.evolveRoutine() } },
+                    onEvolve = { scope.launch { proposal = repo.proposeEvolution() } },
                 )
                 s.classes.forEach { c -> ClassLine(c) { nav.navigate("classes") } }
                 injuries.firstOrNull()?.takeIf { s.kind == 1 }?.let { i ->
@@ -273,15 +252,13 @@ fun RoutineScreen(nav: NavController) {
         }
 
         // Herramientas
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("Clases", Icons.Rounded.Groups, com.forja.app.ui.components.JunkPink, Modifier.weight(1f)) { nav.navigate("classes") }
-            ToolTile("Mis marcas", Icons.Rounded.EmojiEvents, Fx.Gold, Modifier.weight(1f)) { nav.navigate("records") }
-            ToolTile("Lesiones", Icons.Rounded.Healing, Fx.Danger, Modifier.weight(1f)) { nav.navigate("injury") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("Ejercicios", Icons.Rounded.MenuBook, Fx.Blue, Modifier.weight(1f)) { nav.navigate("exercises") }
-            ToolTile("Evolucionar", Icons.Rounded.AutoGraph, Fx.Lime, Modifier.weight(1f)) { scope.launch { reasons = repo.evolveRoutine() } }
-            ToolTile("Ajustes", Icons.Rounded.Tune, Fx.Gold, Modifier.weight(1f)) { showSettings = true }
+        Group {
+            LineRow(Icons.Rounded.EditNote, "Editar mi rutina", "Ejercicios, orden, series y descansos", Fx.Ember, onClick = { nav.navigate("routine_edit?day=${slot.index}") }); Hair()
+            LineRow(Icons.Rounded.AutoGraph, "Evolucionar", "Reviso tus series y te propongo cambios", Fx.Lime, onClick = { scope.launch { proposal = repo.proposeEvolution() } }); Hair()
+            LineRow(Icons.Rounded.MenuBook, "Ejercicios", "Buscar, guardar favoritos y ver la técnica", Fx.Sky, onClick = { nav.navigate("exercises") }); Hair()
+            LineRow(Icons.Rounded.Groups, "Clases", "Horario de tu gimnasio", Fx.Pink, onClick = { nav.navigate("classes") }); Hair()
+            LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto los ejercicios", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
+            LineRow(Icons.Rounded.Tune, "Tipo de rutina y cuidados", "Cómo se reparte tu semana", Fx.Blue, onClick = { showSettings = true })
         }
         toast?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Fx.Lime, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
     }
@@ -338,12 +315,13 @@ fun RoutineScreen(nav: NavController) {
         }
     }
 
-    reasons?.let { list ->
+    proposal?.let { (next, list) ->
         AlertDialog(
-            onDismissRequest = { reasons = null },
-            title = { Text("Evolución de tu rutina") },
-            text = { Text(list.joinToString("\n\n")) },
-            confirmButton = { TextButton({ reasons = null }) { Text("Entendido") } },
+            onDismissRequest = { proposal = null }, containerColor = Fx.Surface,
+            title = { Text(if (next == null) "Tu rutina sigue igual" else "Cambios que te propongo") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { list.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) } } },
+            confirmButton = { TextButton({ if (next != null) scope.launch { repo.applyPlan(next); toast = "Listo: tu rutina quedó actualizada." }; proposal = null }) { Text(if (next == null) "Entendido" else "Aplicar cambios", color = Fx.Ember) } },
+            dismissButton = if (next != null) ({ TextButton({ proposal = null }) { Text("Dejar como está", color = Fx.Sub) } }) else null,
         )
     }
     if (confirmNew) {
@@ -359,19 +337,13 @@ fun RoutineScreen(nav: NavController) {
 
 @Composable
 private fun WeekChip(s: WeekSlot, selected: Boolean, isToday: Boolean, onClick: () -> Unit) {
-    val c = kindColor(s.kind)
-    val letter = "LMXJVSD"[s.date.dayOfWeek.value - 1].toString()
-    Column(
-        Modifier.width(44.dp).heightIn(min = 72.dp).pressable(onClick).clip(RoundedCornerShape(16.dp))
-            .background(if (selected) c.copy(alpha = 0.14f) else Fx.Surface)
-            .border(1.5.dp, if (selected) c else Fx.Line, RoundedCornerShape(16.dp)).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(letter, style = MaterialTheme.typography.labelMedium, color = if (isToday) Fx.Ember else if (selected) Fx.Text else Fx.Sub)
-        Box(Modifier.size(26.dp).clip(CircleShape).background(if (s.done) Fx.Lime else c.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), null, tint = if (s.done) Fx.Bg else c, modifier = Modifier.size(16.dp))
+    val name = s.date.dayOfWeek.getDisplayName(TextStyle.FULL, esL)
+    Column(Modifier.width(46.dp).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("LMXJVSD"[s.date.dayOfWeek.value - 1].toString(), style = MaterialTheme.typography.labelMedium, color = if (isToday) Fx.Ember else if (selected) Fx.Text else Fx.Sub)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(if (selected) Fx.Ink else if (s.done) Fx.Action else Fx.Surface), contentAlignment = Alignment.Center) {
+            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), "$name${if (s.done) ", hecho" else ""}", tint = if (selected) Fx.OnInk else if (s.done) Color.White else if (s.kind == 0) Fx.Sub else Fx.Text, modifier = Modifier.size(21.dp))
         }
-        Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) Fx.Ember else Color.Transparent))
+        Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) Fx.Action else Color.Transparent))
     }
 }
 
@@ -383,17 +355,12 @@ private fun DayHero(
     val c = kindColor(s.kind)
     val d = s.day
     var why by remember { mutableStateOf(false) }
-    val dayName = s.date.dayOfWeek.getDisplayName(TextStyle.FULL, esL).uppercase(esL)
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(Brush.verticalGradient(listOf(c.copy(alpha = 0.18f), Fx.Surface)))
-            .border(1.5.dp, c.copy(alpha = 0.35f), RoundedCornerShape(26.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val dayName = s.date.dayOfWeek.getDisplayName(TextStyle.FULL, esL).replaceFirstChar { it.uppercase() }
+    ForjaCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(dayName, style = MaterialTheme.typography.labelMedium, color = c)
-            if (isToday) Text("HOY", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(c).padding(horizontal = 8.dp, vertical = 2.dp))
+            if (isToday) Text("Hoy", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
+                modifier = Modifier.clip(Rx.Control).background(c).padding(horizontal = 8.dp, vertical = 2.dp))
             if (s.moved) Tag("Cambiado", Fx.Gold)
         }
         Text(when { d == null && s.classes.isNotEmpty() -> s.classes.joinToString(" + ") { it.name }; d == null -> "Descanso"; d.sport != null -> d.sport.label; else -> d.title }, style = MaterialTheme.typography.headlineMedium)
@@ -425,15 +392,15 @@ private fun DayHero(
             Modifier.fillMaxWidth(), enabled = d.sport == null || isToday,
             icon = if (d.sport != null) Icons.Rounded.Check else Icons.Rounded.PlayArrow, onClick = onStart,
         )
-        else if (d != null && isPast) Text("Este día quedó sin registrar. Si lo hiciste, márcalo en Más → Tu registro.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-    }
+        else if (d != null && isPast) Text("Este día quedó sin registrar. Si lo hiciste, márcalo en Progreso, Calendario.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+    } }
 }
 
 @Composable
 private fun ClassLine(c: com.forja.app.data.ClassPlan, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().pressable(onClick).clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
-            .border(1.5.dp, com.forja.app.ui.components.JunkPink.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().pressable(onClick).clip(Rx.Control).background(Fx.Surface)
+            .border(1.5.dp, com.forja.app.ui.components.JunkPink.copy(alpha = 0.45f), Rx.Control).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Groups, null, tint = com.forja.app.ui.components.JunkPink); Spacer(Modifier.width(12.dp))
@@ -448,7 +415,7 @@ private fun ClassLine(c: com.forja.app.data.ClassPlan, onClick: () -> Unit) {
 @Composable
 private fun HeroChip(icon: ImageVector, text: String, c: Color) {
     Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Fx.Bg.copy(alpha = 0.55f)).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.clip(Rx.Control).background(Fx.Surface2).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = c, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(5.dp))
@@ -465,7 +432,7 @@ private fun DoneSummary(s: WeekSlot, today: List<SessionEntry>, all: List<Sessio
     val feel = today.flatMap { it.feel.split(",") }.map { it.trim() }.filter { it.isNotBlank() }.distinct()
     val note = today.map { it.notes.trim() }.firstOrNull { it.isNotBlank() }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Fx.Bg.copy(alpha = 0.55f)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Bg.copy(alpha = 0.55f)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -484,7 +451,7 @@ private fun DoneSummary(s: WeekSlot, today: List<SessionEntry>, all: List<Sessio
             feel.forEach { f ->
                 val fc = when (f) { "Con energía", "Récord personal" -> Fx.Lime; "Cansado", "Con molestias" -> Fx.Gold; else -> Fx.Blue }
                 Text(f, style = MaterialTheme.typography.labelMedium, color = fc,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(fc.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                    modifier = Modifier.clip(Rx.Control).background(fc.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp))
             }
         }
         note?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, fontStyle = FontStyle.Italic) }
@@ -500,7 +467,7 @@ private fun DoneSummary(s: WeekSlot, today: List<SessionEntry>, all: List<Sessio
 
 @Composable
 private fun StatBox(value: String, label: String, c: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Fx.Surface).padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(Rx.Small).background(Fx.Surface).padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleMedium, color = c, maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
     }
@@ -572,43 +539,30 @@ private fun ExerciseTabs(d: RoutineDay, onOpen: (block: Int, pos: Int) -> Unit) 
     var tab by rememberSaveable(d.title) { mutableIntStateOf(1) }
     val blocks = listOf("Calentar" to d.warmup, "Principal" to d.main, "Calma" to d.cooldown)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(Rx.Round).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             blocks.forEachIndexed { i, (name, list) ->
                 val on = tab == i
                 Box(
-                    Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(999.dp)).background(if (on) Fx.Ember else Color.Transparent).pressable({ tab = i }),
+                    Modifier.weight(1f).heightIn(min = 46.dp).clip(Rx.Round).background(if (on) Fx.Ink else Color.Transparent).pressable({ tab = i }),
                     contentAlignment = Alignment.Center,
-                ) { Text("$name ${list.size}", style = MaterialTheme.typography.labelLarge, color = if (on) Fx.Bg else Fx.Sub) }
+                ) { Text("$name ${list.size}", style = MaterialTheme.typography.labelLarge, color = if (on) Fx.OnInk else Fx.Sub) }
             }
         }
+        if (blocks[tab].second.isEmpty()) Text("Hoy no hay ejercicios en esta parte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, modifier = Modifier.padding(vertical = 14.dp))
         blocks[tab].second.forEachIndexed { pos, pe ->
             val ex = ExerciseLibrary.get(pe.exerciseId) ?: return@forEachIndexed
-            val c = when (tab) { 0 -> Fx.Blue; 2 -> Fx.Lime; else -> Fx.Ember }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 62.dp).pressable({ onOpen(tab, pos) }).clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
-                    .border(1.5.dp, Fx.Line, RoundedCornerShape(18.dp)).padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Icon(exIcon(ex), null, tint = c, modifier = Modifier.size(24.dp))
+            ForjaCard(onClick = { onOpen(tab, pos) }, padding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.forja.app.ui.components.BodyThumb(ex.primary, ex.secondary, 72.dp); Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ex.name, style = MaterialTheme.typography.titleMedium)
+                        Text(ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    }
+                    Text(dose(pe), style = MaterialTheme.typography.titleSmall, color = Fx.Soft, modifier = Modifier.padding(horizontal = 10.dp))
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(ex.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                    Text(ex.primary.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub, maxLines = 1)
-                }
-                Text(dose(pe), style = MaterialTheme.typography.labelLarge, color = Fx.Gold)
-                Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub, modifier = Modifier.size(20.dp))
             }
         }
     }
-}
-
-private fun exIcon(ex: Exercise): ImageVector = when (ex.kind) {
-    com.forja.app.data.ExKind.CARDIO -> Icons.Rounded.DirectionsRun
-    com.forja.app.data.ExKind.MOBILITY -> Icons.Rounded.SelfImprovement
-    com.forja.app.data.ExKind.CORE -> Icons.Rounded.Accessibility
-    else -> Icons.Rounded.FitnessCenter
 }
 
 @Composable
@@ -632,26 +586,14 @@ private fun ExerciseSheet(pe: PlannedExercise, ex: Exercise, onTechnique: () -> 
     }
 }
 
-@Composable
-private fun ToolTile(name: String, icon: ImageVector, c: Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.heightIn(min = 84.dp).pressable(onClick).clip(RoundedCornerShape(20.dp)).background(Fx.Surface)
-            .border(1.5.dp, Fx.Line, RoundedCornerShape(20.dp)).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, tint = c, modifier = Modifier.size(24.dp)); Spacer(Modifier.height(6.dp))
-        Text(name, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
 // ─────────────────────────── Entrenamiento guiado ───────────────────────────
 
-private data class Step(val pe: PlannedExercise, val ex: Exercise, val block: String)
+private data class Step(val pe: PlannedExercise, val ex: Exercise, val block: String, val key: String)
 
 private enum class Phase { WORK, REST, DONE }
 
 @Composable
-fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExit: () -> Unit) {
+fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExercise: (String) -> Unit = {}, onExit: () -> Unit) {
     val repo = LocalRepo.current
     val plan by repo.activeRoutine.collectAsState(initial = null)
     val profile by repo.profile.collectAsState(initial = null)
@@ -666,163 +608,152 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
         val d = com.forja.app.domain.DayResolver.adjust(raw, prof.classesOn(repo.today()), hurt, prof)
         com.forja.app.domain.MoodRules.apply(d, adaptation)
     }
-    if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(day, onExit)
-    else ChecklistWorkout(day, onGuided = { guided = true }, onExit = onExit)
+    val state by repo.workout.collectAsState(initial = null)
+    if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(sessionDay(day, state), onList = { guided = false }, onExit)
+    else ChecklistWorkout(day, dayIndex, adaptation.name, onGuided = { guided = true }, onExercise = onExercise, onExit = onExit)
 }
 
+/** Un ejercicio a la vez, con sus pasos. Guarda las mismas series que la lista: se puede cambiar de vista sin perder nada. */
 @Composable
-private fun GuidedWorkout(day: RoutineDay, onExit: () -> Unit) {
+private fun GuidedWorkout(day: RoutineDay, onList: () -> Unit, onExit: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val steps = remember(day) {
-        (day.warmup.map { it to "Calentamiento" } + day.main.map { it to "Principal" } + day.cooldown.map { it to "Vuelta a la calma" })
-            .mapNotNull { (pe, b) -> ExerciseLibrary.get(pe.exerciseId)?.let { Step(pe, it, b) } }
+        (day.warmup.map { it to "Calentar" } + day.main.map { it to "Principal" } + day.cooldown.map { it to "Calma" })
+            .mapNotNull { (pe, b) -> ExerciseLibrary.get(pe.exerciseId)?.let { Step(pe, it, b, (when (b) { "Calentar" -> "cal:"; "Calma" -> "cool:"; else -> "" }) + it.id) } }
     }
-    val startedAt = remember { System.currentTimeMillis() }
-    var index by remember { mutableIntStateOf(0) }
+    val ws by repo.workout.collectAsState(initial = null)
+    var index by remember { mutableIntStateOf(-1) }
     var set by remember { mutableIntStateOf(1) }
     var phase by remember { mutableStateOf(Phase.WORK) }
-    var confirmExit by remember { mutableStateOf(false) }
+    var restUntil by remember { mutableStateOf(0L) }
+    val weights = remember { androidx.compose.runtime.mutableStateMapOf<String, Float>() }
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    LaunchedEffect(steps) {
+        if (index >= 0) return@LaunchedEffect
+        val done = repo.setsToday().groupBy { it.exerciseId }
+        steps.forEach { s -> (done[s.key]?.maxByOrNull { it.setIndex }?.weight ?: repo.lastSets(s.key).maxOfOrNull { it.weight })?.let { weights[s.key] = it } }
+        val i = steps.indexOfFirst { (done[it.key]?.size ?: 0) < it.pe.sets }
+        if (i < 0) { index = steps.lastIndex; phase = Phase.DONE } else { index = i; set = (done[steps[i].key]?.size ?: 0) + 1 }
+    }
+    val leave = { com.forja.app.work.RestNotice.cancel(context); onExit() }
+    BackHandler { leave() }
+    if (index < 0) { Box(Modifier.fillMaxSize().background(Fx.Bg)); return }
 
-    BackHandler { if (phase == Phase.DONE) onExit() else confirmExit = true }
-
-    fun next() {
+    fun advance(skipRest: Boolean) {
         val s = steps[index]
         if (set < s.pe.sets) {
-            if (s.pe.restSeconds > 0) phase = Phase.REST else set++
-        } else if (index < steps.lastIndex) {
-            index++; set = 1; phase = Phase.WORK
-        } else phase = Phase.DONE
+            if (s.pe.restSeconds >= 5 && !skipRest) { restUntil = System.currentTimeMillis() + s.pe.restSeconds * 1000L; phase = Phase.REST; com.forja.app.work.RestNotice.show(context, restUntil) } else set++
+        } else if (index < steps.lastIndex) { index++; set = 1; phase = Phase.WORK } else phase = Phase.DONE
+    }
+    fun done() {
+        val s = steps[index]; val n = set - 1
+        scope.launch { repo.markSet(s.key, n, if (usesWeight(s.ex)) weights[s.key] ?: 0f else 0f, if (s.pe.seconds > 0) s.pe.seconds else s.pe.reps) }
+        advance(false)
     }
 
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ if (phase == Phase.DONE) onExit() else confirmExit = true }) { Icon(Icons.Rounded.Close, "Salir", tint = Fx.Text) }
-            Text(day.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text("${(index + 1).coerceAtMost(steps.size)}/${steps.size}", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
-            Spacer(Modifier.width(12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ leave() }) { Icon(Icons.Rounded.Close, "Salir y guardar", tint = Fx.Text) }
+            Text(day.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1)
+            TextButton(onList) { Text("Ver lista", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) }
         }
         val progress by animateFloatAsState(if (phase == Phase.DONE) 1f else index / steps.size.toFloat(), tween(400), label = "wp")
-        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fx.Surface2)) {
-            Box(Modifier.fillMaxWidth(progress).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fx.brandH))
-        }
-
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fx.Ring)) }
         AnimatedContent(
             targetState = Triple(index, phase, if (phase == Phase.DONE) 0 else set),
-            transitionSpec = { (slideInHorizontally(tween(320)) { it / 4 } + fadeIn(tween(320))) togetherWith (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(200))) },
-            label = "workout",
-            modifier = Modifier.weight(1f),
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "workout", modifier = Modifier.weight(1f),
         ) { (i, ph, st) ->
             when (ph) {
-                Phase.DONE -> FinishView(day, startedAt) { minutes, effort, notes, feel ->
-                    scope.launch { repo.finishRoutine(day.title, minutes, effort, notes, feel); onExit() }
+                Phase.DONE -> FinishView(day, ((ws?.elapsedMs() ?: 0L) / 60000L).toInt().coerceAtLeast(1), { e -> com.forja.app.domain.Insights.afterWorkout(steps.size, steps.size, 0, 0, e) }) { minutes, effort, notes, feel ->
+                    scope.launch { repo.finishRoutine(day.title, minutes, effort, notes, feel); leave() }
                 }
-                Phase.REST -> RestView(steps[i].pe.restSeconds, nextLabel = "${steps[i].ex.name} · serie ${st + 1} de ${steps[i].pe.sets}") {
-                    set = st + 1; phase = Phase.WORK
+                Phase.REST -> RestView(restUntil, steps[i].pe.restSeconds, "${steps[i].ex.name}, serie ${st + 1} de ${steps[i].pe.sets}", { restUntil += 15_000; com.forja.app.work.RestNotice.show(context, restUntil) }) {
+                    com.forja.app.work.RestNotice.cancel(context); set = st + 1; phase = Phase.WORK
                 }
-                Phase.WORK -> WorkView(steps[i], st, onDone = { next() })
+                Phase.WORK -> WorkView(steps[i], st, "${i + 1} de ${steps.size}", weights[steps[i].key] ?: 0f, { weights[steps[i].key] = it }, onSkip = { if (index < steps.lastIndex) { index++; set = 1 } else phase = Phase.DONE }, onDone = { done() })
             }
         }
-    }
-
-    if (confirmExit) {
-        AlertDialog(
-            onDismissRequest = { confirmExit = false },
-            title = { Text("¿Salir del entrenamiento?") },
-            text = { Text("No se guardará esta sesión. Si hiciste parte, puedes registrarla desde \"Entrené\" en Inicio.") },
-            confirmButton = { TextButton({ confirmExit = false; onExit() }) { Text("Salir") } },
-            dismissButton = { TextButton({ confirmExit = false }) { Text("Seguir entrenando") } },
-        )
     }
 }
 
 @Composable
-private fun WorkView(step: Step, set: Int, onDone: () -> Unit) {
+private fun WorkView(step: Step, set: Int, place: String, weight: Float, onWeight: (Float) -> Unit, onSkip: () -> Unit, onDone: () -> Unit) {
     var showHow by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Tag(step.block, Fx.Gold)
-        Text(step.ex.name, style = MaterialTheme.typography.displayMedium)
-        Text(if (step.pe.sets > 1) "Serie $set de ${step.pe.sets}" else "Una sola vez", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
-        if (step.pe.note.isNotBlank()) Text(step.pe.note, style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
-        if (step.pe.reason.isNotBlank()) InfoBox(step.pe.reason, color = Fx.Lime, title = "Por qué está en tu rutina")
-
-        if (step.pe.seconds > 0) {
-            TimerBlock(step.pe.seconds, onDone)
-        } else {
-            ForjaCard(Modifier.fillMaxWidth(), color = Fx.Surface) {
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Ejercicio $place", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+            Text(step.ex.name, style = MaterialTheme.typography.displayMedium)
+            Text(if (step.pe.sets > 1) "Serie $set de ${step.pe.sets}" else "Una sola vez", style = MaterialTheme.typography.titleLarge, color = Fx.Soft)
+            if (step.pe.note.isNotBlank()) Text(step.pe.note, style = MaterialTheme.typography.bodyLarge, color = Fx.Gold)
+            if (step.pe.seconds > 0) TimerBlock(step.pe.seconds, "${step.key}$set", onDone)
+            else ForjaCard {
                 Text("${step.pe.reps}", style = MaterialTheme.typography.displayLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Text("repeticiones", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                if (usesWeight(step.ex)) { Text("Peso (kg)", style = MaterialTheme.typography.labelMedium, color = Fx.Sub, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), textAlign = TextAlign.Center); WeightField(weight, com.forja.app.domain.Progression.step(step.ex), Modifier.fillMaxWidth(), onWeight) }
             }
-            PrimaryButton("Serie lista", Modifier.fillMaxWidth(), onClick = onDone)
+            SecondaryButton(if (showHow) "Ocultar los pasos" else "¿Cómo se hace?", Modifier.fillMaxWidth()) { showHow = !showHow }
+            AnimatedVisibility(showHow, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    step.ex.steps.forEachIndexed { n, s -> Text("${n + 1}. $s", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }
+                    InfoBox(step.ex.safety, color = Fx.Gold, title = "Cuidado"); InfoBox(step.ex.easier, color = Fx.Lime, title = "Si te cuesta")
+                    BodyMap(step.ex.primary, step.ex.secondary, Modifier.fillMaxWidth().padding(horizontal = 40.dp), showLegend = false)
+                }
+            }
         }
-
-        BodyMap(step.ex.primary, step.ex.secondary, Modifier.fillMaxWidth().padding(horizontal = 40.dp), showLegend = false)
-        SecondaryButton(if (showHow) "Ocultar instrucciones" else "¿Cómo se hace?", Modifier.fillMaxWidth()) { showHow = !showHow }
-        AnimatedVisibility(showHow, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                step.ex.steps.forEachIndexed { n, s -> Text("${n + 1}. $s", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }
-                InfoBox(step.ex.breathing, title = "Respiración")
-                InfoBox(step.ex.safety, color = Fx.Gold, title = "Cuidado")
-                InfoBox(step.ex.easier, color = Fx.Lime, title = "Si te cuesta")
-            }
+        Column(Modifier.fillMaxWidth().background(Fx.Surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            PrimaryButton(if (step.pe.seconds > 0) "Terminé" else "Serie lista", Modifier.fillMaxWidth(), icon = Icons.Rounded.Check, onClick = onDone)
+            Text("Saltar este ejercicio", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().pressable(onSkip).padding(vertical = 12.dp))
         }
     }
 }
 
+/** Cuenta desde una hora fija: si el teléfono se bloquea, el tiempo sigue siendo el real. */
 @Composable
-private fun TimerBlock(total: Int, onDone: () -> Unit) {
-    var left by remember(total) { mutableIntStateOf(total) }
-    var running by remember(total) { mutableStateOf(false) }
-    LaunchedEffect(running, left) {
-        if (running && left > 0) { delay(1000); left-- }
-        if (running && left == 0) { running = false; onDone() }
+private fun TimerBlock(total: Int, id: String, onDone: () -> Unit) {
+    var left by remember(id) { mutableIntStateOf(total) }
+    var running by remember(id) { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(running, id) {
+        if (!running) return@LaunchedEffect
+        val end = System.currentTimeMillis() + left * 1000L
+        while (left > 0) { delay(200); left = ((end - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0) }
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        running = false; onDone()
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ProgressRing(progress = 1f - left / total.toFloat(), size = 210.dp) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(formatTime(left), style = MaterialTheme.typography.displayMedium)
-                Text(if (running) "¡Vamos!" else "Listo cuando tú", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(if (running) "Pausar" else if (left < total) "Seguir" else "Empezar", Modifier.width(180.dp),
-                icon = if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) { running = !running }
-            SecondaryButton("Terminé", icon = Icons.Rounded.SkipNext) { running = false; onDone() }
-        }
+        ProgressRing(progress = 1f - left / total.toFloat(), size = 200.dp) { Text(formatTime(left), style = MaterialTheme.typography.displayMedium) }
+        SecondaryButton(if (running) "Pausar" else if (left < total) "Seguir" else "Empezar el tiempo", Modifier.fillMaxWidth(), icon = if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) { running = !running }
     }
 }
 
-fun formatTime(s: Int): String = "%d:%02d".format(s / 60, s % 60)
+fun formatTime(s: Int): String = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 
 @Composable
-private fun RestView(seconds: Int, nextLabel: String, onNext: () -> Unit) {
-    var left by remember { mutableIntStateOf(seconds) }
-    LaunchedEffect(left) {
-        if (left > 0) { delay(1000); left-- } else onNext()
+private fun RestView(until: Long, total: Int, nextLabel: String, onMore: () -> Unit, onNext: () -> Unit) {
+    var left by remember(until) { mutableIntStateOf(((until - System.currentTimeMillis() + 999) / 1000).toInt()) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(until) {
+        while (left > 0) { delay(200); left = ((until - System.currentTimeMillis() + 999) / 1000).toInt() }
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onNext()
     }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("Descanso", style = MaterialTheme.typography.headlineLarge)
+        Text("Descansa", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(20.dp))
-        ProgressRing(progress = left / seconds.toFloat(), size = 230.dp) {
-            Text(formatTime(left), style = MaterialTheme.typography.displayLarge)
-        }
+        ProgressRing(progress = left / total.coerceAtLeast(1).toFloat(), size = 230.dp) { Text(formatTime(left.coerceAtLeast(0)), style = MaterialTheme.typography.displayLarge) }
         Spacer(Modifier.height(20.dp))
-        Text("Respira profundo y toma agua.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
-        Text("Sigue: $nextLabel", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, textAlign = TextAlign.Center)
+        Text("Sigue: $nextLabel", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("+15 s") { left += 15 }
-            PrimaryButton("Saltar descanso", icon = Icons.Rounded.SkipNext, onClick = onNext)
-        }
+        PrimaryButton("Saltar descanso", Modifier.fillMaxWidth(), onClick = onNext)
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton("15 segundos más", Modifier.fillMaxWidth(), onClick = onMore)
     }
 }
 
 @Composable
-internal fun FinishView(day: RoutineDay, startedAt: Long, extra: @Composable () -> Unit = {}, onSave: (minutes: Int, effort: Int, notes: String, feel: List<String>) -> Unit) {
-    val minutes = ((System.currentTimeMillis() - startedAt) / 60000L).toInt().coerceAtLeast(1)
+internal fun FinishView(day: RoutineDay, minutes: Int, reading: (Int) -> String, extra: @Composable () -> Unit = {}, onSave: (minutes: Int, effort: Int, notes: String, feel: List<String>) -> Unit) {
     var effort by remember { mutableFloatStateOf(7f) }
     var notes by remember { mutableStateOf("") }
     var feel by remember { mutableStateOf(setOf<String>()) }
@@ -831,15 +762,16 @@ internal fun FinishView(day: RoutineDay, startedAt: Long, extra: @Composable () 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(10.dp))
-        Flame(120.dp)
-        Text("¡Forjado!", style = MaterialTheme.typography.displayMedium)
-        Text("${day.title} · $minutes min", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
+        Medal(true, 104.dp)
+        Text("Sesión terminada", style = MaterialTheme.typography.headlineMedium)
+        Text("${day.title}, $minutes ${if (minutes == 1) "minuto" else "minutos"}", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
+        CoachNote("Tu coach", reading(effort.toInt()))
         extra()
         ForjaCard(Modifier.fillMaxWidth()) {
             Text("¿Qué tan duro se sintió? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
             Text(effortLabel(effort.toInt()), style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
-            Text("Esto ayuda a que tu rutina evolucione: si todo se siente fácil, subimos; si fue durísimo, ajustamos.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Text("Con esto decido cuándo proponerte subir o bajar la exigencia.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         ForjaCard(Modifier.fillMaxWidth()) {
             Text("¿Cómo te sentiste? (opcional)", style = MaterialTheme.typography.titleSmall)
@@ -849,13 +781,13 @@ internal fun FinishView(day: RoutineDay, startedAt: Long, extra: @Composable () 
                 feelOptions.forEach { f ->
                     val on = f in feel
                     Text(f, style = MaterialTheme.typography.labelLarge, color = if (on) Fx.Bg else Fx.Soft,
-                        modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(999.dp)).background(if (on) Fx.Ember else Fx.Surface2)
+                        modifier = Modifier.heightIn(min = 40.dp).clip(Rx.Control).background(if (on) Fx.Ember else Fx.Surface2)
                             .pressable({ feel = if (on) feel - f else feel + f }).padding(horizontal = 14.dp, vertical = 10.dp))
                 }
             }
         }
         OutlinedTextField(notes, { notes = it }, label = { Text("Notas (molestias, pesos usados…)") }, modifier = Modifier.fillMaxWidth())
-        PrimaryButton("Guardar y sumar a mi racha", Modifier.fillMaxWidth()) { onSave(minutes, effort.toInt(), notes, feel.toList()) }
+        PrimaryButton("Guardar sesión", Modifier.fillMaxWidth()) { onSave(minutes, effort.toInt(), notes, feel.toList()) }
     }
 }
 

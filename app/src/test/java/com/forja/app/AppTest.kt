@@ -18,6 +18,7 @@ import com.forja.app.domain.*
 import com.forja.app.ui.screens.*
 import com.forja.app.ui.theme.ForjaTheme
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.ThemeMode
 import com.forja.app.work.Alert
 import com.forja.app.work.Reminders
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -73,8 +74,8 @@ class AppTest {
         day.main.forEach { pe -> dao.upsertSet(SetLog(today.minusDays(7).toEpochDay(), pe.exerciseId, 0, 10f, 10)) }
     }
 
-    private fun show(name: String, act: () -> Unit = {}, c: @Composable () -> Unit) {
-        rule.setContent { ForjaTheme { CompositionLocalProvider(LocalRepo provides repo) { Box(Modifier.fillMaxSize().background(Fx.Bg)) { c() } } } }
+    private fun show(name: String, dark: Boolean = false, act: () -> Unit = {}, c: @Composable () -> Unit) {
+        rule.setContent { ForjaTheme(if (dark) ThemeMode.DARK else ThemeMode.LIGHT) { CompositionLocalProvider(LocalRepo provides repo) { Box(Modifier.fillMaxSize().background(Fx.Bg)) { c() } } } }
         rule.mainClock.autoAdvance = true
         repeat(15) { Thread.sleep(80); rule.waitForIdle() }
         captureScreenRoboImage("shots/$name.png")
@@ -168,25 +169,94 @@ class AppTest {
             repo.settings.setLastSettled(today.toEpochDay() - 4); repo.settleStreaks()
             assertTrue(repo.dayFlow(today.minusDays(1)).first()!!.swappedRest)
         }
-        show("pausa") { HomeScreen(rememberNavController()) {} }
+        show("pausa", act = { rule.onAllNodesWithText("Vas bien").assertCountEquals(0) }) { HomeScreen(rememberNavController()) {} }
     }
 
     @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
     @Test fun routine() { seed(); show("rutina") { RoutineScreen(rememberNavController()) } }
-    @Test fun more() { seed(); show("mas") { MoreScreen(rememberNavController()) } }
+    @Test fun me() { seed(); show("perfil") { MeScreen(rememberNavController()) {} } }
+    @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
+        rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithText("Frente").performClick(); snap("x"); rule.onNodeWithText("Espalda").assertExists()
+    }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeNew() { runBlocking { repo.settings.saveProfile(profile); repo.settings.setTourDone(); repo.generateRoutine() }; show("inicio_nuevo") { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeBack() { runBlocking { repo.settings.saveProfile(profile.copy(trainingDays = listOf(today.dayOfWeek.value), sportPlans = emptyList())); repo.settings.setTourDone(); repo.generateRoutine()
+        repo.backupDao.insertSession(SessionEntry(epochDay = today.toEpochDay() - 12, type = "ROUTINE", title = "Tren superior", minutes = 40, effort = 6)) }; show("inicio_vuelta") { HomeScreen(rememberNavController()) {} } }
+    @Test fun progress() { seed(); show("progreso") { ProgressScreen(rememberNavController()) } }
+    @Test fun progressDark() { seed(); show("progreso_noche", dark = true) { ProgressScreen(rememberNavController()) } }
+    @Test fun strength() { seed(); show("fuerza", act = { rule.onAllNodesWithText("Es tu marca base", substring = true).onFirst().performClick(); snap("fuerza_abierta") }) { StrengthScreen({}) {} } }
+    @Test fun muscles() { seed(); show("musculos") { MusclesScreen {} } }
+    @Test fun achievements() { seed(); show("logros") { AchievementsScreen {} } }
+    @Test fun library() { seed(); show("ejercicios", act = { rule.onNodeWithText("Espalda").performClick(); rule.onNodeWithText("Más filtros").performClick(); snap("ejercicios_filtros") }) { androidx.compose.foundation.layout.Column { ExercisesScreen(rememberNavController()) {} } } }
+    @Test fun edit() { seed(); val i = runBlocking { repo.resolvedToday().index }; show("editar", act = {
+        val before = runBlocking { repo.activeRoutine.first() }!!.days[i].main
+        rule.onAllNodesWithContentDescription("Más").onFirst().performClick(); snap("x")
+        val after = runBlocking { repo.activeRoutine.first() }!!.days[i].main
+        assertEquals(before[0].sets + 1, after[0].sets)
+        rule.onNodeWithText("Deshacer").performClick(); snap("x")
+        assertEquals(before, runBlocking { repo.activeRoutine.first() }!!.days[i].main)
+        rule.onNodeWithText("Agregar un ejercicio").performScrollTo().performClick(); snap("editar_agregar")
+    }) { RoutineEditScreen(i, rememberNavController()) {} } }
+    @Test fun coachScreen() { seed(); show("coach", act = {
+        rule.onNodeWithText("¿Cómo voy?").performClick(); snap("coach_respuesta")
+        rule.onNodeWithContentDescription("Ajustes del coach").performClick(); snap("coach_ajustes")
+    }) { CoachScreen(rememberNavController()) } }
+    @Test fun onboarding() { show("bienvenida", act = {
+        rule.onNodeWithText("Siguiente").performClick(); snap("x"); rule.onNodeWithText("Siguiente").performClick(); snap("x")
+        rule.onNodeWithText("Crear mi perfil").performClick(); snap("bienvenida_nombre")
+    }) { OnboardingScreen() } }
+    @Test fun profileEdit() { seed(); show("perfil_datos") { ProfileScreen {} } }
+
+    @Test fun coachAnswers() = runBlocking {
+        seed()
+        val qs = listOf("¿Qué me toca hoy?", "¿Cómo voy?", "cuanto peso uso en sentadilla goblet", "cuando subo de peso", "como hago la sentadilla", "estoy cansado", "quiero retomar", "me duele la rodilla", "me duele el pecho y me falta el aire", "quiero dejar de comer", "cual es la capital de francia", "hola")
+        qs.forEach { q -> val r = repo.coachReply(q, Personality.MOTIVATOR); println("COACH: $q => ${r.replace("\n", " / ")}"); assertTrue(r.length > 10) }
+        assertTrue(repo.coachReply("¿Cuándo subo el peso?", Personality.MOTIVATOR).contains("dos sesiones seguidas"))
+        assertTrue(repo.coachReply("me duele el pecho y me falta el aire", Personality.SERGEANT).contains("131"))
+    }
+
+    @Test fun progression() = runBlocking {
+        val ex = ExerciseLibrary.all.first { it.equipment == Equipment.DUMBBELLS && !it.timed && it.kind == ExKind.STRENGTH }
+        val pe = PlannedExercise(ex.id, 2, 10)
+        fun day(d: Long, w: Float, r: Int) = listOf(SetLog(d, ex.id, 0, w, r), SetLog(d, ex.id, 1, w, r))
+        assertNull(Progression.suggest(pe, day(1, 10f, 10), emptyList(), null))
+        assertEquals(11f, Progression.suggest(pe, day(1, 10f, 10) + day(3, 10f, 11), emptyList(), null)!!.weight)
+        assertNull(Progression.suggest(pe, day(1, 10f, 10) + day(3, 10f, 9), emptyList(), null))
+        assertEquals(9f, Progression.suggest(pe, day(3, 10f, 6), emptyList(), null)!!.weight)
+        assertNull(Progression.suggest(pe, day(1, 10f, 10) + day(3, 10f, 10), emptyList(), DayEntry(4, checkinDone = true, pain = true)))
+        val plan = RoutinePlan("x", Goal.TONE, listOf(RoutineDay("A", "", 1, emptyList(), listOf(pe), emptyList(), 20)), emptyList())
+        val ses = listOf(1L, 3L).map { SessionEntry(epochDay = it, type = "ROUTINE", title = "A", minutes = 30, effort = 7) }
+        assertEquals(11, LocalRoutineEngine().evolve(plan, profile, ses, day(3, 10f, 10)).first.days[0].main[0].reps)
+        assertSame(plan, LocalRoutineEngine().evolve(plan, profile, ses, emptyList()).first)
+    }
+
+    @Test fun achievementsRules() = runBlocking {
+        val ses = (listOf(0L, 1L, 2L, 20L)).map { SessionEntry(epochDay = today.toEpochDay() - 30 + it, type = "GYM", title = "x", minutes = 30, effort = 5) }
+        val a = Achievements.all(Snapshot(today, profile, null, emptyList(), ses, emptyList(), emptyList(), null)).associateBy { it.id }
+        assertTrue(a["first"]!!.earned && a["back"]!!.earned && !a["ten"]!!.earned); assertEquals(4, a["ten"]!!.now)
+        assertFalse(Achievements.all(Snapshot(today, profile, null, emptyList(), emptyList(), emptyList(), emptyList(), null)).any { it.earned })
+    }
+
+    @Test fun sessionSurvives() = runBlocking {
+        seed(); val i = repo.resolvedToday().index
+        repo.openWorkout(i, "NORMAL", "Prueba"); repo.updateWorkout { it.copy(startedAt = it.startedAt - 600_000, pausedAt = it.startedAt - 300_000, swaps = mapOf("a" to "b")) }
+        val w = repo.openWorkout(i, "NORMAL", "Prueba")
+        assertEquals("b", w.swaps["a"]); assertEquals(300_000L, w.elapsedMs())
+        repo.finishRoutine("Prueba", 5, 5, "", emptyList()); assertNull(repo.workout.first())
+    }
     @Test fun alerts() { seed(); show("avisos") { AlertsScreen {} } }
     @Test fun measures() { seed(); show("medidas") { MeasuresScreen {} } }
-    @Test fun diary() { seed(); show("registro", {
+    @Test fun diary() { seed(); show("registro", act = {
         rule.onNodeWithText("Ponerme al día").performClick(); snap("registro_dia")
     }) { DiaryScreen {} } }
     @Test fun summary() { seed(); show("resumen") { DiaryScreen(1, if (today.dayOfMonth < 12) 1 else 0) {} } }
-    @Test fun classes() { seed(); show("clases", {
+    @Test fun classes() { seed(); show("clases", act = {
         rule.onAllNodesWithText("Clases del ${weekdayNames[today.dayOfWeek.value - 1]}").onFirst().assertExists()
         rule.onNodeWithText(GymSchedule.pianura.on(today.dayOfWeek.value).first().time).performClick(); snap("clases_agregar")
         rule.onNodeWithText("Agregar a mi semana").performClick(); snap("clases_agregada")
         assertEquals(1, runBlocking { repo.profile.first() }.classPlans.size)
     }) { ClassesScreen {} } }
-    @Test fun injury() { seed(); show("lesion", {
+    @Test fun injury() { seed(); show("lesion", act = {
         rule.onNodeWithText("Huesos y articulaciones").performClick(); snap("lesion_huesos")
         rule.onNodeWithText("Músculos").performClick(); rule.onNodeWithText("Torso").performClick(); snap("lesion_torso")
         rule.onNodeWithText("Todo").performClick(); snap("x")
@@ -199,15 +269,35 @@ class AppTest {
         rule.onNodeWithText("Guardar y ajustar mi rutina").performScrollTo().performClick(); snap("lesion_guardada")
         assertEquals(1, runBlocking { repo.activeInjuries.first() }.size)
     }) { InjuryScreen {} } }
-    @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("checklist", {
-        rule.onAllNodesWithContentDescription("Más peso").onFirst().performClick(); snap("checklist_peso")
-        repeat(6) { i -> runCatching { rule.onNodeWithContentDescription("Serie ${i + 1} hecha").performScrollTo().performClick() }; rule.waitForIdle() }
-        snap("checklist_marca")
-        runCatching { rule.onNodeWithText("Seguir entrenando").performClick() }
-        rule.onNodeWithText("Terminar").performClick(); snap("checklist_fin")
-        rule.onNodeWithText("Guardar y sumar a mi racha").performScrollTo().performClick(); snap("x")
-        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained)
-        assertTrue(runBlocking { repo.setsToday() }.isNotEmpty())
+    @Test fun focus() { seed(); val idx = runBlocking { repo.resolvedToday().index }; val n0 = runBlocking { repo.setsToday() }.size; show("sesion", act = {
+        rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_principal")
+        rule.onNodeWithText("Serie lista").performClick(); snap("sesion_descanso")
+        rule.onNodeWithText("Saltar").performClick(); snap("x")
+        rule.onNodeWithContentDescription("Más repeticiones").performClick(); snap("x")
+        rule.onNodeWithText("Serie lista").performClick(); snap("sesion_segunda")
+        assertEquals(n0 + 2, runBlocking { repo.setsToday() }.size)
+        rule.onNodeWithText("Cambiar").performScrollTo().performClick(); snap("sesion_opciones")
+        rule.onNodeWithText("Quitarlo solo por hoy").performClick(); snap("x")
+        assertEquals(1, runBlocking { repo.workout.first() }!!.removed.size)
     }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun focusSmall() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_chica", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_chica2") }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun focusPhone() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_fono", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_fono2") }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun tabsSmall() { seed(); show("pestanas_chica") { MainTabs(rememberNavController()) } }
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
+        listOf("Entrenar", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
+    }) { MainTabs(rememberNavController()) } }
+    @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("lista_antes", act = {
+        rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("lista")
+        rule.onNodeWithText("Serie lista").let { if (it.isDisplayed()) it.performClick() else rule.onNodeWithText("Listo").performClick() }; snap("lista_marca")
+        rule.onNodeWithText("Terminar").performClick(); snap("sesion_fin")
+        rule.onNodeWithText("Guardar sesión").performScrollTo().performClick(); snap("x")
+        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained); assertEquals(1, runBlocking { repo.setsToday() }.size)
+    }) { WorkoutScreen(idx) {} } }
+    @Test fun checklistDark() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_noche", dark = true) { WorkoutScreen(idx) {} } }
+    @Test fun guided() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("guia", act = {
+        rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Prefiero que me guíes paso a paso").performScrollTo().performClick(); snap("guia_paso")
+    }) { WorkoutScreen(idx) {} } }
+    @Test fun friends() { seed(); show("equipo") { TeamScreen(rememberNavController()) {} } }
+    @Test fun tabs() { seed(); show("pestanas") { MainTabs(rememberNavController()) } }
     @Test fun exercise() { show("ejercicio") { ExerciseDetailScreen("squat") {} } }
 }

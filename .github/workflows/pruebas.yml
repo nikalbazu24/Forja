@@ -1,7 +1,7 @@
 name: Pruebas
 on:
   push:
-    branches: [pruebas]
+    branches: [pruebas, rediseno]
 permissions:
   contents: write
 jobs:
@@ -12,10 +12,11 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
+      - run: chmod +x gradlew && ./gradlew -PforjaNativeAi=false :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
-          grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A3 test-log.txt | head -150 > out/log.txt || true
+          grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true
+          sed -n '/What went wrong/,/\* Try/p' test-log.txt | head -40 >> out/log.txt || true
           python3 - <<'PY' >> out/log.txt
           import glob,re
           import xml.etree.ElementTree as E
@@ -25,7 +26,7 @@ jobs:
                   x=c.find('failure'); print(('FALLA ' if x is not None else 'ok ')+c.attrib['name']); 
                   if x is not None: print(x.text[:1800])
               so=r.find('system-out')
-              if so is not None and so.text: print('\n'.join(l for l in so.text.split('\n') if 'AVISO' in l or 'VACIAS' in l)[:3000])
+              if so is not None and so.text: print('\n'.join(l for l in so.text.split('\n') if 'AVISO' in l or 'COACH' in l or 'VACIAS' in l)[:6000])
           PY
           cd out && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm shots
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-pruebas

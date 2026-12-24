@@ -1,69 +1,55 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.forja.app.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.forja.app.ui.components.pressable
+import com.forja.app.ui.components.TopBar
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.LocalBarSpace
+import com.forja.app.ui.theme.Rx
 
 private data class TabItem(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    TabItem("Inicio", Icons.Rounded.LocalFireDepartment),
-    TabItem("Rutina", Icons.Rounded.FitnessCenter),
-    TabItem("Amigos", Icons.Rounded.Groups),
+    TabItem("Inicio", Icons.Rounded.Home),
+    TabItem("Entrenar", Icons.Rounded.FitnessCenter),
+    TabItem("Progreso", Icons.Rounded.BarChart),
     TabItem("Coach", Icons.Rounded.ChatBubble),
-    TabItem("Más", Icons.Rounded.GridView),
+    TabItem("Perfil", Icons.Rounded.Person),
 )
 
 @Composable
 fun MainTabs(nav: NavController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(com.forja.app.Invite.code) { if (com.forja.app.Invite.code != null) tab = 2 }
-    Column(Modifier.fillMaxSize().background(Fx.Bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+    LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
+    // Un enlace de invitación abre el equipo una sola vez.
+    LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; nav.navigate("team") } } }
+    BackHandler(tab != 0) { tab = 0 }
+    CompositionLocalProvider(LocalBarSpace provides 84.dp) {
+        Box(Modifier.fillMaxSize().background(Fx.Bg)) {
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
@@ -73,43 +59,50 @@ fun MainTabs(nav: NavController) {
                 },
                 label = "tabs",
             ) { t ->
-                when (t) {
-                    0 -> HomeScreen(nav, goToTab = { tab = it })
-                    1 -> RoutineScreen(nav)
-                    2 -> FriendsScreen(nav)
-                    3 -> CoachScreen()
-                    else -> MoreScreen(nav)
-                }
-            }
-        }
-        BottomBar(tab) { tab = it }
-    }
-}
-
-@Composable
-private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color0).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Fx.Surface2))
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            val itemW = maxWidth / tabs.size
-            val x by animateDpAsState(itemW * selected + (itemW - 56.dp) / 2, spring(dampingRatio = 0.7f, stiffness = 500f), label = "ind")
-            Box(Modifier.offset(x = x, y = 2.dp).width(56.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(Fx.EmberDeep))
-            Row(Modifier.fillMaxWidth()) {
-                tabs.forEachIndexed { i, item ->
-                    val c by animateColorAsState(if (i == selected) Fx.Ember else Fx.Sub, tween(200), label = "tabc")
-                    Column(
-                        Modifier.weight(1f).pressable({ onSelect(i) }).padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) {
-                            Icon(item.icon, contentDescription = item.label, tint = c, modifier = Modifier.size(24.dp))
-                        }
-                        Text(item.label, style = MaterialTheme.typography.labelSmall, color = c)
+                if (t == 0) HomeScreen(nav, goToTab = { tab = it })
+                else Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    when (t) {
+                        1 -> RoutineScreen(nav)
+                        2 -> ProgressScreen(nav)
+                        3 -> CoachScreen(nav)
+                        else -> MeScreen(nav, null)
                     }
                 }
             }
+            if (!(tab == 3 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }
 
-private val Color0 = androidx.compose.ui.graphics.Color(0xFF121317)
+/** Barra flotante: la pestaña abierta muestra su nombre; las demás, solo el ícono. */
+@Composable
+private fun BottomBar(selected: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
+    Row(
+        modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 460.dp).fillMaxWidth()
+            .shadow(14.dp, Rx.Round, ambientColor = Color(0x55000000), spotColor = Color(0x55000000)).clip(Rx.Round).background(Fx.Bar).padding(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        tabs.forEachIndexed { i, item ->
+            val on = i == selected
+            val w by animateFloatAsState(if (on) 2.1f else 1f, tween(260), label = "tabw")
+            val bg by animateColorAsState(if (on) Fx.Ink else Color.Transparent, tween(200), label = "tabbg")
+            val c by animateColorAsState(if (on) Fx.OnInk else Fx.Text, tween(200), label = "tabc")
+            Row(
+                Modifier.weight(w).height(54.dp).selectable(on, role = Role.Tab, onClick = { onSelect(i) }, interactionSource = remember { MutableInteractionSource() }, indication = null).clip(Rx.Round).background(bg),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(item.icon, contentDescription = if (on) null else item.label, tint = c, modifier = Modifier.size(24.dp))
+                if (on) { Spacer(Modifier.width(7.dp)); Text(item.label, style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1, softWrap = false) }
+            }
+        }
+    }
+}
+
+/** Equipo: tus amigos, a pantalla completa. */
+@Composable
+fun TeamScreen(nav: NavController, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding()) {
+        TopBar("Equipo", onBack)
+        FriendsScreen(nav)
+    }
+}

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,19 +30,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.forja.app.data.BodyAtlas
 import com.forja.app.data.BodyZone
@@ -87,14 +94,14 @@ private object AtlasPaths {
     }
 }
 
-private val MuscleIdle = Color(0xFF9C5650)
+private val MuscleIdle get() = Fx.MuscleTone
 private val Bone = Color(0xFFD9D3C7)
-private val Joint = Color(0xFF5DA9FF)
+private val Joint get() = Fx.Sky
 
 private fun DrawScope.fibers(view: String) {
     for ((dir, slope) in listOf(0 to 0.06f, 1 to 0.4f, 2 to -0.4f)) {
         clipPath(AtlasPaths.fiber(view, dir)) {
-            val c = Color.Black.copy(alpha = 0.17f)
+            val c = Color.Black.copy(alpha = if (Fx.dark) 0.17f else 0.07f)
             if (dir == 0) {
                 var x = 0f
                 while (x < BodyAtlas.W) { drawLine(c, Offset(x, 40f), Offset(x + 400f * slope, 440f), 0.7f); x += 2.6f }
@@ -108,15 +115,15 @@ private fun DrawScope.fibers(view: String) {
 
 private fun DrawScope.atlas(view: String, detail: Boolean, color: (BodyZone) -> Color) {
     val bones = view[0] == 'b'
-    drawPath(AtlasPaths.head, Color(0xFF2B2F37))
-    drawPath(AtlasPaths.body, if (bones) Color(0xFF1F2228) else Color(0xFF23262D))
+    drawPath(AtlasPaths.head, if (bones) Fx.BodyDeep else Fx.BodyFill)
+    drawPath(AtlasPaths.body, if (bones) Fx.BodyDeep else Fx.BodyFill)
     BodyAtlas.view(view).forEach { z ->
         val p = AtlasPaths.zone(z)
         drawPath(p, color(z))
-        drawPath(p, if (z.joint) Joint else if (bones) Color(0xFF1F2228) else Color(0xFF16181C), style = Stroke(if (z.joint) 1.2f else if (bones) 0.5f else 1f))
+        drawPath(p, if (z.joint) Joint else if (bones) Fx.BodyDeep else Fx.MuscleLine, style = Stroke(if (z.joint) 1.2f else if (bones) 0.5f else 1f))
     }
     if (!bones && detail) fibers(view)
-    if (view == "bf") listOf(93f, 107f).forEach { drawOval(Color(0xFF15171B), Offset(it - 4.2f, 25f), Size(8.4f, 7.5f)) }
+    if (view == "bf") listOf(93f, 107f).forEach { drawOval(Fx.BodyDeep, Offset(it - 4.2f, 25f), Size(8.4f, 7.5f)) }
 }
 
 /** Zonas de acercamiento: x, y, ancho, alto en la hoja del atlas. */
@@ -154,7 +161,7 @@ fun BodyPicker(view: String, zoom: Rect, selected: Set<String>, modifier: Modifi
         }) {
             atlas(view, detail = true) { z ->
                 when {
-                    z.id in selected -> Color(0xFFFF4B38)
+                    z.id in selected -> Fx.Danger
                     z.joint -> Joint.copy(alpha = 0.45f)
                     view[0] == 'b' -> Bone
                     else -> MuscleIdle
@@ -184,9 +191,9 @@ fun BodyMap(primary: List<Muscle>, secondary: List<Muscle>, modifier: Modifier =
                 }) {
                     atlas(v, detail = showLegend) { z ->
                         when (z.id) {
-                            in main -> Fx.Ember.copy(alpha = glow)
-                            in help -> Fx.Gold.copy(alpha = 0.6f)
-                            else -> Color(0xFF3A3E46)
+                            in main -> Fx.Ring.copy(alpha = glow)
+                            in help -> Fx.MuscleSoft
+                            else -> Fx.MuscleTone
                         }
                     }
                     if (i == 0 && (Muscle.HEART in primary || Muscle.HEART in secondary)) {
@@ -205,8 +212,65 @@ fun BodyMap(primary: List<Muscle>, secondary: List<Muscle>, modifier: Modifier =
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 primary.forEach { Tag(it.label, Fx.Ember) }
-                secondary.forEach { Tag(it.label, Fx.Gold) }
+                secondary.forEach { Tag(it.label, Fx.Blue) }
             }
         }
+    }
+}
+
+/** Nombre corto, para botones. */
+val Muscle.short: String get() = when (this) { Muscle.BACK -> "Espalda"; Muscle.HAMSTRINGS -> "Isquios"; Muscle.CALVES -> "Gemelos"; Muscle.LOWER_BACK -> "Lumbar"; Muscle.HEART -> "Corazón"; else -> label }
+
+/** ¿Desde qué lado se ve mejor lo que se trabaja? */
+fun seenFromBack(muscles: Collection<Muscle>): Boolean {
+    val real = muscles.filter { it != Muscle.HEART }
+    return real.isNotEmpty() && real.count { m -> BodyAtlas.zonesOf(m).count { it.startsWith("mb") } > BodyAtlas.zonesOf(m).count { it.startsWith("mf") } } > real.size / 2
+}
+
+private fun DrawScope.figure(view: String, main: Set<String>, help: Set<String>, heart: Boolean) {
+    drawPath(AtlasPaths.head, Fx.BodyFill); drawPath(AtlasPaths.body, Fx.BodyFill)
+    BodyAtlas.view(view).forEach { z ->
+        val p = AtlasPaths.zone(z)
+        if (z.id in main) {
+            val b = p.getBounds()
+            drawPath(p, Brush.linearGradient(Fx.MuscleOn, b.topLeft, Offset(b.left + b.width * 0.5f, b.bottom)))
+            clipPath(p) { var x = b.left; while (x < b.right + 6f) { drawLine(Color(0x426B1500), Offset(x, b.top), Offset(x - 4f, b.bottom), 0.8f); x += 2.4f } }
+        } else drawPath(p, if (z.id in help) Fx.MuscleSoft else Fx.MuscleTone)
+        drawPath(p, Fx.MuscleLine, style = Stroke(0.9f))
+    }
+    if (heart && view == "mf") {
+        val c = Fx.MuscleOn.last()
+        drawCircle(c, 5.5f, Offset(103f, 108f)); drawCircle(c, 5.5f, Offset(112f, 108f))
+        drawPath(Path().apply { moveTo(98f, 110.5f); lineTo(117f, 110.5f); lineTo(107.5f, 122f); close() }, c)
+    }
+}
+
+/** El cuerpo con lo que se trabaja encendido. Lo de apoyo queda en un tono suave. */
+@Composable
+fun BodyFigure(main: Collection<Muscle>, help: Collection<Muscle>, back: Boolean, height: Dp, modifier: Modifier = Modifier) {
+    val a = main.flatMap { BodyAtlas.zonesOf(it) }.toSet(); val b = help.flatMap { BodyAtlas.zonesOf(it) }.toSet()
+    val label = "Cuerpo de ${if (back) "espalda" else "frente"}" + if (main.isEmpty()) "" else ", marcado: ${main.joinToString { it.label.lowercase() }}"
+    Canvas(modifier.size(height * (BodyAtlas.W / BodyAtlas.H), height).semantics { contentDescription = label }) {
+        scale(size.height / BodyAtlas.H, size.height / BodyAtlas.H, Offset.Zero) { figure(if (back) "mb" else "mf", a, b, Muscle.HEART in main) }
+    }
+}
+
+/** Miniatura de un ejercicio: se acerca al músculo que trabaja. */
+@Composable
+fun BodyThumb(primary: List<Muscle>, secondary: List<Muscle>, size: Dp = 72.dp, modifier: Modifier = Modifier) {
+    val back = seenFromBack(primary); val view = if (back) "mb" else "mf"
+    val main = remember(primary) { primary.flatMap { BodyAtlas.zonesOf(it) }.toSet() }
+    val help = remember(secondary) { secondary.flatMap { BodyAtlas.zonesOf(it) }.toSet() }
+    val frame = remember(primary) {
+        val l = BodyAtlas.view(view).filter { it.id in main }.map { AtlasPaths.zone(it).getBounds() }
+        val r = if (l.isEmpty()) Rect(50f, 60f, 150f, 160f) else Rect(l.minOf { it.left }, l.minOf { it.top }, l.maxOf { it.right }, l.maxOf { it.bottom })
+        val side = (maxOf(r.width, r.height) * 1.25f).coerceIn(112f, 210f)
+        Rect(Offset(r.center.x - side / 2, r.center.y - side / 2), Size(side, side))
+    }
+    val bg = Fx.EmberDeep
+    Canvas(modifier.size(size).clip(com.forja.app.ui.theme.Rx.Small)) {
+        drawRect(bg)
+        val s = this.size.width / frame.width
+        withTransform({ scale(s, s, Offset.Zero); translate(-frame.left, -frame.top) }) { figure(view, main, help, Muscle.HEART in primary) }
     }
 }

@@ -59,6 +59,7 @@ import com.forja.app.data.FlameLevel
 import com.forja.app.data.FriendProfile
 import com.forja.app.data.badgesFor
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import java.io.ByteArrayOutputStream
@@ -168,7 +169,7 @@ fun ProfileCard(p: FriendProfile, header: (@Composable () -> Unit)? = null) {
     val level = FlameLevel.of(p.streak)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            Modifier.fillMaxWidth().clip(Rx.Card)
                 .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), Fx.Surface))),
         ) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,7 +178,7 @@ fun ProfileCard(p: FriendProfile, header: (@Composable () -> Unit)? = null) {
                     Avatar(p.name, p.photo, p.color, 116.dp, p.streak)
                     Text(
                         level.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
-                        modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(999.dp)).background(Color(level.colors.last())).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.align(Alignment.TopStart).clip(Rx.Control).background(Color(level.colors.last())).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
                 Text(p.name, style = MaterialTheme.typography.headlineLarge)
@@ -227,7 +228,7 @@ fun ProfileCard(p: FriendProfile, header: (@Composable () -> Unit)? = null) {
 
 @Composable
 private fun StatBox(value: String, label: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(Rx.Control).background(Fx.Surface).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
     }
@@ -243,6 +244,6 @@ fun QrCode(text: String, size: Dp, modifier: Modifier = Modifier) {
             b.asImageBitmap()
         }.getOrNull()
     }
-    if (bmp != null) Image(bmp, contentDescription = "Código QR", modifier = modifier.size(size).clip(RoundedCornerShape(16.dp)).border(6.dp, Color.White, RoundedCornerShape(16.dp)))
+    if (bmp != null) Image(bmp, contentDescription = "Código QR", modifier = modifier.size(size).clip(Rx.Control).border(6.dp, Color.White, Rx.Control))
 }
 

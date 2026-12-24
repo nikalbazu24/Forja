@@ -25,6 +25,7 @@ import com.forja.app.data.*
 import com.forja.app.domain.FoodRules
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -81,8 +82,8 @@ private fun CalendarTab(month: YearMonth, byDay: Map<Long, DayEntry>, onOpen: (L
                         val future = d.isAfter(today)
                         Column(
                             Modifier.weight(1f).height(52.dp).then(if (future) Modifier else Modifier.pressable({ onOpen(d) }))
-                                .clip(RoundedCornerShape(14.dp)).background(if (future) Color.Transparent else Fx.Surface)
-                                .border(1.5.dp, when { d == today -> Fx.Ember; d in missing -> Fx.Gold; else -> Color.Transparent }, RoundedCornerShape(14.dp)),
+                                .clip(Rx.Small).background(if (future) Color.Transparent else Fx.Surface)
+                                .border(1.5.dp, when { d == today -> Fx.Ember; d in missing -> Fx.Gold; else -> Color.Transparent }, Rx.Small),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             Text("${d.dayOfMonth}", style = MaterialTheme.typography.labelLarge, color = if (future) Fx.Sub.copy(alpha = 0.5f) else Fx.Text)
@@ -137,7 +138,7 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
             if (done.isNotEmpty()) {
                 Text("Entrenaste", style = MaterialTheme.typography.titleSmall)
                 done.forEach { Text("${it.title} · ${it.minutes} min", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
-                Text("Para borrar una actividad, entra a Más → Registro de actividad.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text("Para borrar una actividad, entra a Progreso y abre Historial.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             } else if (editable) {
                 Text("¿Entrenaste?", style = MaterialTheme.typography.titleSmall)
                 Chips(listOf("Rutina", "Clase", "Deporte", "Otra actividad", "No entrené"), listOf(act)) { act = it }

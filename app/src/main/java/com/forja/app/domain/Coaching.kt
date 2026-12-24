@@ -67,14 +67,14 @@ object Coaching {
         // 2) Recuperación y hábitos
         if (p.sleepHours < 7f) out += Advice("Tu sueño", "Duermes ${"%.1f".format(p.sleepHours)} h. Con 7 a 9 horas recuperas mejor, tienes menos hambre y rindes más. Es lo más barato que puedes mejorar.")
         when (p.goal) {
-            Goal.LOSE_WEIGHT -> out += Advice("La comida manda", "El 70% de bajar de peso pasa en la cocina: marca cada día sin chatarra. Medio plato de verduras en cada comida ayuda muchísimo.")
-            Goal.MUSCLE -> out += Advice("Proteína", "Incluye proteína en cada comida (huevo, pollo, legumbres, pescado, lácteos). Sin ella, el músculo no crece aunque entrenes perfecto.")
-            Goal.TONE -> out += Advice("Constancia", "Tonificar es sumar semanas seguidas. Tu racha es tu mejor herramienta: no la sueltes.")
-            Goal.ENDURANCE -> out += Advice("Sube de a poco", "Aumenta el tiempo de cardio máximo un 10% por semana para evitar lesiones.")
+            Goal.LOSE_WEIGHT -> out += Advice("La comida manda", "La alimentación pesa mucho en este objetivo. Parte simple: medio plato de verduras en cada comida, y marca cómo comiste para ver tu mes.")
+            Goal.MUSCLE -> out += Advice("Proteína", "Incluye proteína en cada comida (huevo, pollo, legumbres, pescado, lácteos). El músculo la necesita para recuperarse y crecer.")
+            Goal.TONE -> out += Advice("Constancia", "Tonificar es sumar semanas seguidas. Lo que más ayuda es volver, también después de una pausa.")
+            Goal.ENDURANCE -> out += Advice("Sube de a poco", "Aumenta el tiempo de cardio poco a poco, no de golpe.")
             Goal.HEALTH -> out += Advice("Muévete entre días", "En los días sin entrenamiento, camina o usa escaleras: todo suma a tu salud.")
         }
         p.sportPlans.firstOrNull()?.let { sp ->
-            out += Advice("Tu ${sp.sport.label.lowercase()}", "Calienta 10 minutos antes de jugar y estira después. Toma agua durante el partido: perder 2% de agua ya baja tu rendimiento.")
+            out += Advice("Tu ${sp.sport.label.lowercase()}", "Calienta 10 minutos antes de jugar y estira después. Toma agua durante la actividad.")
         }
 
         // 3) Seguridad (siempre se considera)

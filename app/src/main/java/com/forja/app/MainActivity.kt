@@ -55,7 +55,8 @@ class MainActivity : ComponentActivity() {
         Invite.parse(intent?.data)?.let { Invite.code = it }
         if (savedInstanceState == null) intent?.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
         setContent {
-            ForjaTheme {
+            val theme by repo.settings.theme.collectAsState(initial = null)
+            ForjaTheme(runCatching { com.forja.app.ui.theme.ThemeMode.valueOf(theme ?: "SYSTEM") }.getOrDefault(com.forja.app.ui.theme.ThemeMode.SYSTEM)) {
                 CompositionLocalProvider(LocalRepo provides repo) {
                     Box(Modifier.fillMaxSize().background(Fx.Bg)) { ForjaRoot() }
                 }
@@ -99,7 +100,7 @@ private fun AppNav() {
         val target = when (asked) {
             "hoy" -> repo.todayRoute()
             "corta" -> repo.todayRoute(express = true)
-            "inicio" -> null
+            "inicio" -> { com.forja.app.work.DeepLink.tab = 0; null }
             "comida", "cambiar" -> { com.forja.app.ui.screens.SessionFlags.openOnHome = asked; null }
             else -> asked
         }
@@ -132,16 +133,24 @@ private fun AppNav() {
         ) {
             val adapt = runCatching { com.forja.app.domain.Adaptation.valueOf(it.arguments?.getString("adapt") ?: "NORMAL") }
                 .getOrDefault(com.forja.app.domain.Adaptation.NORMAL)
-            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExit = { nav.popBackStack() })
+            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExercise = { e -> nav.navigate("exercise/$e") }, onExit = { nav.popBackStack() })
         }
         composable("exercise/{id}") {
-            ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+            ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onOther = { o -> nav.navigate("exercise/$o") })
         }
         composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
         composable("classes") { com.forja.app.ui.screens.ClassesScreen { nav.popBackStack() } }
         composable("injury") { com.forja.app.ui.screens.InjuryScreen { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }
-        composable("records") { com.forja.app.ui.screens.RecordsScreen { nav.popBackStack() } }
+        composable("records") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }
+        composable("progress/strength") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }
+        composable("progress/muscles") { com.forja.app.ui.screens.MusclesScreen { nav.popBackStack() } }
+        composable("achievements") { com.forja.app.ui.screens.AchievementsScreen { nav.popBackStack() } }
+        composable("routine_edit?day={day}", arguments = listOf(navArgument("day") { type = NavType.IntType; defaultValue = -1 })) {
+            com.forja.app.ui.screens.RoutineEditScreen(it.arguments?.getInt("day") ?: -1, nav) { nav.popBackStack() }
+        }
+        composable("team") { com.forja.app.ui.screens.TeamScreen(nav) { nav.popBackStack() } }
+        composable("me") { com.forja.app.ui.screens.MeScreen(nav) { nav.popBackStack() } }
         composable("measures?add={add}", arguments = listOf(navArgument("add") { type = NavType.BoolType; defaultValue = false })) {
             com.forja.app.ui.screens.MeasuresScreen(it.arguments?.getBoolean("add") == true) { nav.popBackStack() }
         }
@@ -152,8 +161,7 @@ private fun AppNav() {
         composable("log") { LogScreen(onBack = { nav.popBackStack() }) }
         composable("exercises") {
             Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding()) {
-                com.forja.app.ui.components.TopBar("Ejercicios", { nav.popBackStack() })
-                com.forja.app.ui.screens.ExercisesScreen(nav)
+                com.forja.app.ui.screens.ExercisesScreen(nav) { nav.popBackStack() }
             }
         }
         composable("friend/{id}") {

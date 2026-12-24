@@ -89,6 +89,7 @@ import com.forja.app.ui.components.encodePhoto
 import com.forja.app.ui.components.parseColor
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 
 @Composable
@@ -108,7 +109,6 @@ fun FriendsScreen(nav: NavController) {
     Column(Modifier.fillMaxSize()) {
         when {
             !SocialApi.enabled -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Amigos", style = MaterialTheme.typography.headlineLarge)
                 InfoBox("Estamos preparando el servidor de amigos. Llegará en una próxima actualización.", title = "Muy pronto")
             }
             !loaded -> Unit
@@ -196,7 +196,7 @@ private fun TeamHome(nav: NavController) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val teamName by social.teamName.collectAsState(initial = "Los Brasas")
             var rename by remember { mutableStateOf(false) }
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Fx.Gold, Fx.Magenta))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(Rx.Small).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Fx.Gold, Fx.Magenta))), contentAlignment = Alignment.Center) {
                 Icon(androidx.compose.material.icons.Icons.Rounded.LocalFireDepartment, null, tint = Fx.Bg, modifier = Modifier.size(28.dp))
             }
             Spacer(Modifier.width(12.dp))
@@ -284,7 +284,7 @@ private fun TeamTab(
 @Composable
 private fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (Long, String) -> Unit) {
     val accent = parseColor(who.color)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface)) {
+    Row(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface)) {
         Box(Modifier.width(4.dp).height(118.dp).background(accent))
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,9 +297,9 @@ private fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (
                     val on = k in e.mine
                     Text(
                         "$label $count", style = MaterialTheme.typography.labelMedium, color = if (on) accent else Fx.Soft,
-                        modifier = Modifier.pressable({ onReact(e.id, k) }).clip(RoundedCornerShape(999.dp))
+                        modifier = Modifier.pressable({ onReact(e.id, k) }).clip(Rx.Control)
                             .background(if (on) accent.copy(alpha = 0.18f) else Fx.Surface2)
-                            .border(1.dp, if (on) accent else Fx.Line, RoundedCornerShape(999.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                            .border(1.dp, if (on) accent else Fx.Line, Rx.Control).padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
             }

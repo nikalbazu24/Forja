@@ -32,6 +32,17 @@ fun AlertsScreen(onBack: () -> Unit) {
     ScreenScaffold("Avisos", onBack) {
         ForjaCard { SwitchRow("Recibir avisos", on, "Máximo 3 al día, sin contar tus clases") { v -> scope.launch { repo.settings.setReminders(v); Reminders.schedule(context.applicationContext) } } }
         if (!on) return@ScreenScaffold
+        // Si Android los tiene bloqueados, aquí se nota y se arregla: antes la app parecía avisar y no llegaba nada.
+        var allowed by remember { mutableStateOf(true) }
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { allowed = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled(); onPauseOrDispose { } }
+        if (!allowed) ForjaCard(border = Fx.Danger) {
+            Text("Android tiene bloqueados los avisos", style = MaterialTheme.typography.titleMedium)
+            Text("Actívalos en los ajustes del teléfono y vuelve aquí.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton("Abrir ajustes", Modifier.fillMaxWidth(), ink = true) {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+            }
+        }
         Text("¿Cómo quieres que te hable?", style = MaterialTheme.typography.titleLarge)
         Chips(alertTones, listOf(alertTones[prefs.tone.coerceIn(0, 3)])) { save(prefs.copy(tone = alertTones.indexOf(it))) }
         listOf(Alert.PLAN, Alert.STREAK, Alert.FOOD).forEach { k ->

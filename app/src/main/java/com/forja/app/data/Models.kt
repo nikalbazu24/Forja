@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class Goal(val label: String, val sub: String) {
-    LOSE_WEIGHT("Bajar de peso", "Cardio y fuerza para quemar grasa"),
+    LOSE_WEIGHT("Bajar de peso", "Fuerza, cardio y buenos hábitos"),
     TONE("Tonificar", "Firmeza y definición"),
     MUSCLE("Ganar músculo", "Fuerza que aumenta semana a semana"),
     ENDURANCE("Resistencia", "Rendir más en tu deporte"),
@@ -182,6 +182,25 @@ data class RoutinePlan(
     val week: Int = 1,
     val summary: String = "",
 )
+
+/** Sesión en curso. Vive en el teléfono: si lo bloqueas, cierras la app o se reinicia, sigue donde estaba. */
+@Serializable
+data class WorkoutState(
+    val day: Long,
+    val index: Int,
+    val adapt: String = "NORMAL",
+    val title: String = "",
+    val startedAt: Long = System.currentTimeMillis(),
+    val pausedAt: Long = 0,
+    val pausedMs: Long = 0,
+    val restUntil: Long = 0,
+    val restTotal: Int = 0,
+    val swaps: Map<String, String> = emptyMap(),              // ejercicio del plan → el que haces hoy
+    val removed: Set<String> = emptySet(),
+    val added: List<PlannedExercise> = emptyList(),
+) {
+    fun elapsedMs(now: Long = System.currentTimeMillis()): Long = ((if (pausedAt > 0) pausedAt else now) - startedAt - pausedMs).coerceAtLeast(0)
+}
 
 @Serializable
 data class WidgetStyle(

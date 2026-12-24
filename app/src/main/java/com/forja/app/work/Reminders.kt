@@ -34,6 +34,8 @@ import java.time.ZoneId
 object DeepLink {
     const val EXTRA = "forja_route"
     var route by mutableStateOf<String?>(null)
+    /** Pestaña principal que se debe mostrar. */
+    var tab by mutableStateOf<Int?>(null)
 }
 
 enum class Alert(val label: String, val sub: String) {

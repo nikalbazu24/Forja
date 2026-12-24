@@ -43,6 +43,7 @@ import com.forja.app.domain.MeasureRules
 import com.forja.app.domain.Metric
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,7 +156,7 @@ private fun MetricCard(m: Metric, pts: List<Pair<Long, Float>>, p: Profile, on: 
     val diff = if (pts.size >= 2) now - pts[pts.size - 2].second else null
     val dir = MeasureRules.direction(m, p.allGoals)
     Column(
-        modifier.pressable(onClick).clip(RoundedCornerShape(18.dp)).background(Fx.Surface).border(1.5.dp, if (on) Fx.Ember else Fx.Line, RoundedCornerShape(18.dp)).padding(14.dp),
+        modifier.pressable(onClick).clip(Rx.Control).background(Fx.Surface).border(1.5.dp, if (on) Fx.Ember else Fx.Line, Rx.Control).padding(14.dp),
     ) {
         Text(m.name, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         Row(verticalAlignment = Alignment.Bottom) {
@@ -242,7 +243,7 @@ private fun MeasureDetail(m: MeasureEntry, onDismiss: () -> Unit, onDelete: () -
                 Row { Text(x.name, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, modifier = Modifier.weight(1f)); Text("${MeasureRules.fmt(v.getValue(x.key))} ${x.unit}", style = MaterialTheme.typography.titleSmall) }
             }
             if (m.notes.isNotBlank()) InfoBox(m.notes, title = "Notas")
-            bmp?.let { Image(it.asImageBitmap(), "Hoja de evaluación", Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))) }
+            bmp?.let { Image(it.asImageBitmap(), "Hoja de evaluación", Modifier.fillMaxWidth().clip(Rx.Control)) }
             if (confirm) {
                 Text("¿Borrar esta evaluación? No se puede deshacer.", style = MaterialTheme.typography.bodyMedium)
                 Row { TextButton(onDelete) { Text("Sí, borrar", color = Fx.Danger) }; TextButton({ confirm = false }) { Text("Cancelar", color = Fx.Sub) } }

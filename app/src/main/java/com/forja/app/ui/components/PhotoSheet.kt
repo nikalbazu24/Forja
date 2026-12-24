@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import java.io.ByteArrayOutputStream
 
 /** Foto de la cámara → cuadrado de 256 px en JPEG. */
@@ -78,8 +79,8 @@ fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, onPhoto: (String) -> Un
 @Composable
 private fun SheetRow(icon: ImageVector, text: String, color: Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).pressable(onClick).clip(RoundedCornerShape(18.dp)).background(Fx.Bg)
-            .border(1.5.dp, Fx.Line, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).pressable(onClick).clip(Rx.Control).background(Fx.Bg)
+            .border(1.5.dp, Fx.Line, Rx.Control).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
