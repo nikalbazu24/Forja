@@ -87,9 +87,9 @@ private object AtlasPaths {
     }
 }
 
-private val MuscleIdle = Color(0xFF9C5650)
+private val MuscleIdle get() = Fx.MuscleTone
 private val Bone = Color(0xFFD9D3C7)
-private val Joint = Color(0xFF5DA9FF)
+private val Joint get() = Fx.Sky
 
 private fun DrawScope.fibers(view: String) {
     for ((dir, slope) in listOf(0 to 0.06f, 1 to 0.4f, 2 to -0.4f)) {
@@ -108,15 +108,15 @@ private fun DrawScope.fibers(view: String) {
 
 private fun DrawScope.atlas(view: String, detail: Boolean, color: (BodyZone) -> Color) {
     val bones = view[0] == 'b'
-    drawPath(AtlasPaths.head, Color(0xFF2B2F37))
-    drawPath(AtlasPaths.body, if (bones) Color(0xFF1F2228) else Color(0xFF23262D))
+    drawPath(AtlasPaths.head, if (bones) Fx.BodyDeep else Fx.BodyFill)
+    drawPath(AtlasPaths.body, if (bones) Fx.BodyDeep else Fx.BodyFill)
     BodyAtlas.view(view).forEach { z ->
         val p = AtlasPaths.zone(z)
         drawPath(p, color(z))
-        drawPath(p, if (z.joint) Joint else if (bones) Color(0xFF1F2228) else Color(0xFF16181C), style = Stroke(if (z.joint) 1.2f else if (bones) 0.5f else 1f))
+        drawPath(p, if (z.joint) Joint else if (bones) Fx.BodyDeep else Fx.Surface, style = Stroke(if (z.joint) 1.2f else if (bones) 0.5f else 1f))
     }
     if (!bones && detail) fibers(view)
-    if (view == "bf") listOf(93f, 107f).forEach { drawOval(Color(0xFF15171B), Offset(it - 4.2f, 25f), Size(8.4f, 7.5f)) }
+    if (view == "bf") listOf(93f, 107f).forEach { drawOval(Fx.BodyDeep, Offset(it - 4.2f, 25f), Size(8.4f, 7.5f)) }
 }
 
 /** Zonas de acercamiento: x, y, ancho, alto en la hoja del atlas. */
@@ -154,7 +154,7 @@ fun BodyPicker(view: String, zoom: Rect, selected: Set<String>, modifier: Modifi
         }) {
             atlas(view, detail = true) { z ->
                 when {
-                    z.id in selected -> Color(0xFFFF4B38)
+                    z.id in selected -> Fx.Danger
                     z.joint -> Joint.copy(alpha = 0.45f)
                     view[0] == 'b' -> Bone
                     else -> MuscleIdle
@@ -186,7 +186,7 @@ fun BodyMap(primary: List<Muscle>, secondary: List<Muscle>, modifier: Modifier =
                         when (z.id) {
                             in main -> Fx.Ember.copy(alpha = glow)
                             in help -> Fx.Gold.copy(alpha = 0.6f)
-                            else -> Color(0xFF3A3E46)
+                            else -> Fx.BodyFill
                         }
                     }
                     if (i == 0 && (Muscle.HEART in primary || Muscle.HEART in secondary)) {

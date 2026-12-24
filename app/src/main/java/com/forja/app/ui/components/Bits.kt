@@ -21,9 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 
-val JunkPink = Color(0xFFFF5C8A)
-val SkyBlue = Color(0xFF5DA9FF)
+val JunkPink get() = Fx.Pink
+val SkyBlue get() = Fx.Sky
 
 /** Pantalla con barra superior y contenido que se desliza. */
 @Composable
@@ -40,11 +41,11 @@ fun ScreenScaffold(title: String, onBack: () -> Unit, content: @Composable Colum
 /** Selector de dos o tres vistas. */
 @Composable
 fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { i, t ->
             val bg by animateColorAsState(if (i == selected) Fx.Ember else Color.Transparent, label = "seg")
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(999.dp)).background(bg).pressable({ onSelect(i) }).padding(horizontal = 6.dp),
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(Rx.Control).background(bg).pressable({ onSelect(i) }).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(t, style = MaterialTheme.typography.labelMedium, color = if (i == selected) Fx.Bg else Fx.Sub, maxLines = 1) }
         }
@@ -55,8 +56,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 @Composable
 fun Chip(text: String, on: Boolean, color: Color = Fx.Ember, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).pressable(onClick).clip(RoundedCornerShape(999.dp)).background(if (on) color.copy(alpha = 0.16f) else Fx.Surface2)
-            .border(1.5.dp, if (on) color else Fx.Line, RoundedCornerShape(999.dp)).padding(horizontal = 14.dp),
+        Modifier.heightIn(min = 44.dp).pressable(onClick).clip(Rx.Control).background(if (on) color.copy(alpha = 0.16f) else Fx.Surface2)
+            .border(1.5.dp, if (on) color else Fx.Line, Rx.Control).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelMedium, color = Fx.Text) }
 }
@@ -86,8 +87,8 @@ fun FoodPicker(level: Int, what: Set<String>, why: Set<String>, onLevel: (Int) -
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Triple(1, "Sano", Fx.Lime), Triple(2, "Más o menos", Fx.Gold), Triple(3, "Chatarra", JunkPink)).forEach { (l, t, c) ->
                 Box(
-                    Modifier.weight(1f).heightIn(min = 62.dp).pressable({ onLevel(l) }).clip(RoundedCornerShape(18.dp))
-                        .background(if (level == l) c.copy(alpha = 0.16f) else Fx.Surface2).border(1.5.dp, if (level == l) c else Fx.Line, RoundedCornerShape(18.dp)),
+                    Modifier.weight(1f).heightIn(min = 62.dp).pressable({ onLevel(l) }).clip(Rx.Control)
+                        .background(if (level == l) c.copy(alpha = 0.16f) else Fx.Surface2).border(1.5.dp, if (level == l) c else Fx.Line, Rx.Control),
                     contentAlignment = Alignment.Center,
                 ) { Text(t, style = MaterialTheme.typography.titleSmall, color = c, maxLines = 1) }
             }

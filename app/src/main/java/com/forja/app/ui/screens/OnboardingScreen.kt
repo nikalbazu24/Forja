@@ -146,6 +146,7 @@ import com.forja.app.ui.components.SecondaryButton
 import com.forja.app.ui.components.TopBar
 import com.forja.app.ui.components.Wordmark
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 
 private const val STEPS = 7   // pasos del formulario; el 8 es el plan en vivo
@@ -153,9 +154,9 @@ private const val STEPS = 7   // pasos del formulario; el 8 es el plan en vivo
 private data class Slide(val title: String, val text: String)
 
 private val slides = listOf(
-    Slide("Forja tu ritmo", "Una app para moverte todos los días: gimnasio, deporte o una caminata. Todo suma."),
-    Slide("Rachas que te sostienen", "Marca cada día que entrenas y que comes sin chatarra. Los escudos te salvan si fallas uno."),
-    Slide("Un plan que te entiende", "Tus objetivos, tus deportes y tu salud arman la rutina. Te explicamos el porqué de cada día."),
+    Slide("Tu entrenamiento, paso a paso", "Gimnasio, casa, deporte o una caminata. Te digo qué toca hoy y cómo se hace."),
+    Slide("Mira cómo creces", "Cada día que te mueves levanta una cumbre. Con las semanas, verás tu propia cordillera."),
+    Slide("Un coach que mira tus datos", "Funciona sin internet y todo queda en tu teléfono. Si un día no puedes, te ayuda a retomar."),
 )
 
 @Composable
@@ -196,7 +197,8 @@ fun OnboardingScreen() {
                     when {
                         step == 0 && pager.currentPage < slides.lastIndex -> "Siguiente"
                         step == 0 -> "Crear mi perfil"
-                        step == STEPS -> "Forjar mi plan"
+                        step == STEPS -> "Armar mi plan"
+                        step == 6 && p.conditions.isEmpty() && !p.medicalRestriction -> "Nada que declarar"
                         else -> "Siguiente"
                     },
                     Modifier.weight(1f),
@@ -255,11 +257,11 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(top = 28.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Forjando tu plan…", style = MaterialTheme.typography.headlineLarge)
+        Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Armando tu plan…", style = MaterialTheme.typography.headlineLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf(p.allGoals.joinToString(" + ") { it.label }, "${p.gymDays.size} días" + if (p.sportPlans.isNotEmpty()) " + deporte" else "", "~${p.minutesPerSession} min") +
                 listOfNotNull(p.split.takeIf { it != com.forja.app.data.Split.AUTO && p.level != Level.BEGINNER }?.label)).forEach {
-                Text(it, style = MaterialTheme.typography.labelMedium, color = Fx.Soft, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Fx.Surface).padding(horizontal = 11.dp, vertical = 6.dp))
+                Text(it, style = MaterialTheme.typography.labelMedium, color = Fx.Soft, modifier = Modifier.clip(Rx.Control).background(Fx.Surface).padding(horizontal = 11.dp, vertical = 6.dp))
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -271,6 +273,9 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
                 val advice = remember(p) { com.forja.app.domain.Coaching.advise(p) }
                 val tip = advice.firstOrNull { it.important } ?: advice.firstOrNull { it.addDay != null } ?: advice.firstOrNull()
                 tip?.let { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
+                val coachStyle by repo.settings.personality.collectAsState(initial = com.forja.app.data.Personality.MOTIVATOR)
+                Text("¿Cómo quieres que te hable tu coach?", style = MaterialTheme.typography.titleMedium)
+                com.forja.app.ui.components.Chips(com.forja.app.data.Personality.entries.map { it.label }, listOf(coachStyle.label)) { l -> scope.launch { repo.settings.setPersonality(com.forja.app.data.Personality.entries.first { it.label == l }) } }
                 Text("Forja te orienta, pero no reemplaza a un profesional de salud.", style = MaterialTheme.typography.labelSmall, color = Fx.Sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Ajustar", onClick = onAdjust)
@@ -299,12 +304,12 @@ private fun PlanLine(d: com.forja.app.data.RoutineDay) {
     LaunchedEffect(Unit) { visible = true }
     AnimatedVisibility(visible, enter = fadeIn(tween(350)) + slideInHorizontally(tween(350)) { -it / 6 }) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
-                .border(1.5.dp, if (open) color else Fx.Line, RoundedCornerShape(18.dp))
+            Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface)
+                .border(1.5.dp, if (open) color else Fx.Line, Rx.Control)
                 .pressable({ open = !open }).padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clip(Rx.Small).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                     Text(dayShort[(d.weekday - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelMedium, color = color)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -321,25 +326,25 @@ private fun PlanLine(d: com.forja.app.data.RoutineDay) {
 /** Selector del tipo de rutina con vista previa de la semana. */
 @Composable
 fun SplitPicker(p: Profile, onPick: (com.forja.app.data.Split) -> Unit) {
-    val colors = listOf(Fx.Gold, Fx.Ember, Color(0xFF5DA9FF), Color(0xFFB78CFF), Fx.Lime)
+    val colors = listOf(Fx.Gold, Fx.Ember, Fx.Sky, Fx.Violet, Fx.Lime)
     val icons = listOf(Icons.Rounded.AutoAwesome, Icons.Rounded.Accessibility, Icons.Rounded.SwapVert, Icons.Rounded.Sync, Icons.Rounded.FitnessCenter)
     com.forja.app.data.Split.entries.forEachIndexed { i, sp ->
         val on = p.split == sp
         val c = colors[i]
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (on) c.copy(alpha = 0.08f) else Fx.Surface)
-                .border(1.5.dp, if (on) c else Fx.Line, RoundedCornerShape(20.dp)).pressable({ onPick(sp) }).padding(14.dp),
+            Modifier.fillMaxWidth().clip(Rx.Control).background(if (on) c.copy(alpha = 0.08f) else Fx.Surface)
+                .border(1.5.dp, if (on) c else Fx.Line, Rx.Control).pressable({ onPick(sp) }).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(46.dp).clip(Rx.Small).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                 Icon(icons[i], null, tint = c, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(sp.label, style = MaterialTheme.typography.titleSmall)
-                    if (sp == com.forja.app.data.Split.AUTO) Text("RECOMENDADO", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
-                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(999.dp)).background(Fx.Lime).padding(horizontal = 6.dp, vertical = 1.dp))
+                    if (sp == com.forja.app.data.Split.AUTO) Text("Recomendado", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
+                        modifier = Modifier.padding(start = 6.dp).clip(Rx.Control).background(Fx.Lime).padding(horizontal = 6.dp, vertical = 1.dp))
                 }
                 Text(sp.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
@@ -348,14 +353,14 @@ fun SplitPicker(p: Profile, onPick: (com.forja.app.data.Split) -> Unit) {
     val n = p.gymDays.size.coerceIn(2, 6)
     val names = splitWeek(p.split, n)
     if (names.isNotEmpty()) Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Surface).padding(12.dp),
+        Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("ASÍ QUEDARÍA TU SEMANA ($n DÍAS)", style = MaterialTheme.typography.labelSmall, color = Fx.Gold)
+        Text("Así quedaría tu semana ($n días)", style = MaterialTheme.typography.labelSmall, color = Fx.Gold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             names.forEachIndexed { i, t ->
                 Text("${i + 1}. $t", style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Fx.Bg).padding(horizontal = 10.dp, vertical = 7.dp))
+                    modifier = Modifier.clip(Rx.Small).background(Fx.Bg).padding(horizontal = 10.dp, vertical = 7.dp))
             }
         }
     }
@@ -384,15 +389,19 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
     val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
     when (step) {
         1 -> {
-            Title("¿Cómo te llamamos?", "Así te saludará tu coach cada día.")
+            Title("¿Cómo te llamamos?", "La edad ayuda a cuidar la intensidad de tus ejercicios.")
             NameCard(p.name) { onChange(p.copy(name = it.take(30))) }
             BirthCard(p) { onChange(p.withBirthDate(it)) }
-            StepperCard(Icons.Rounded.MonitorWeight, Color(0xFFFF4F9A), "Peso (opcional)", p.weightKg?.let { "%.0f".format(it) }, "kg",
+            var bodyData by rememberSaveable { mutableStateOf(p.weightKg != null || p.heightCm != null) }
+            if (!bodyData) SecondaryButton("Agregar peso y estatura (opcional)", Modifier.fillMaxWidth()) { bodyData = true }
+            else {
+            StepperCard(Icons.Rounded.MonitorWeight, Fx.Pink, "Peso (opcional)", p.weightKg?.let { "%.0f".format(it) }, "kg",
                 onDec = { onChange(p.copy(weightKg = ((p.weightKg ?: 71f) - 1f).coerceIn(30f, 250f))) },
                 onInc = { onChange(p.copy(weightKg = ((p.weightKg ?: 69f) + 1f).coerceIn(30f, 250f))) })
             StepperCard(Icons.Rounded.Height, Fx.Lime, "Estatura (opcional)", p.heightCm?.toString(), "cm",
                 onDec = { onChange(p.copy(heightCm = ((p.heightCm ?: 171) - 1).coerceIn(100, 230))) },
                 onInc = { onChange(p.copy(heightCm = ((p.heightCm ?: 169) + 1).coerceIn(100, 230))) })
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, null, tint = Fx.Sub, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
@@ -409,7 +418,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
                         val (icon, color) = goalLook(g)
                         OptionTile(
                             title = g.label, sub = g.sub, icon = icon, color = color, selected = idx >= 0,
-                            badge = when (idx) { -1 -> null; 0 -> "PRINCIPAL"; else -> "+ EXTRA" },
+                            badge = when (idx) { -1 -> null; 0 -> "Principal"; else -> "Extra" },
                             modifier = Modifier.weight(1f),
                         ) { onChange(p.toggleGoal(g)) }
                     }
@@ -425,7 +434,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             AnimatedVisibility(p.level != Level.BEGINNER, enter = fadeIn() + expandVertically()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
                     Text("¿Cómo te gusta entrenar?", style = MaterialTheme.typography.titleLarge)
-                    Text("Elige cómo repartir los músculos en la semana. Lo puedes cambiar en Rutina → Ajustes.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+                    Text("Elige cómo repartir los músculos en la semana. Lo puedes cambiar después en Entrenar.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
                     SplitPicker(p) { onChange(p.copy(split = it)) }
                 }
             }
@@ -464,7 +473,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             }
         }
         6 -> {
-            Title("Tu salud", "Lo que marques cambia los ejercicios para cuidarte.")
+            Title("¿Algo que debamos cuidar?", "Es voluntario. Lo que marques cambia los ejercicios y queda solo en tu teléfono.")
             Condition.entries.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { c ->
@@ -477,7 +486,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
                 }
             }
             MedicalCard(p.medicalRestriction) { onChange(p.copy(medicalRestriction = it)) }
-            StepperCard(Icons.Rounded.Bedtime, Color(0xFF5DA9FF), "Horas de sueño", "%.1f".format(p.sleepHours), "h",
+            StepperCard(Icons.Rounded.Bedtime, Fx.Sky, "Horas de sueño", "%.1f".format(p.sleepHours), "h",
                 hint = if (p.sleepHours < 7f) "menos de lo ideal" else "muy bien", hintColor = if (p.sleepHours < 7f) Fx.Gold else Fx.Lime,
                 onDec = { onChange(p.copy(sleepHours = (p.sleepHours - 0.5f).coerceIn(3f, 11f))) },
                 onInc = { onChange(p.copy(sleepHours = (p.sleepHours + 0.5f).coerceIn(3f, 11f))) })
@@ -501,8 +510,8 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             p.sportPlans.forEach { sp ->
                 val color = sportLook(sp.sport).second
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Fx.Surface)
-                        .border(1.dp, if (sp.days.isEmpty()) Fx.Gold else Fx.Line, RoundedCornerShape(20.dp)).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface)
+                        .border(1.dp, if (sp.days.isEmpty()) Fx.Gold else Fx.Line, Rx.Control).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("${sp.sport.label} · ¿qué días?", style = MaterialTheme.typography.titleSmall)
@@ -535,12 +544,12 @@ private fun sportLook(s: Sport): Pair<ImageVector, Color> = when (s) {
     Sport.BASKETBALL -> Icons.Rounded.SportsBasketball to Fx.Ember
     Sport.FOOTBALL -> Icons.Rounded.SportsSoccer to Fx.Lime
     Sport.VOLLEYBALL -> Icons.Rounded.SportsVolleyball to Fx.Gold
-    Sport.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun to Color(0xFF5DA9FF)
-    Sport.SWIMMING -> Icons.Rounded.Pool to Color(0xFF5DA9FF)
-    Sport.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike to Color(0xFFFF4F9A)
+    Sport.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun to Fx.Sky
+    Sport.SWIMMING -> Icons.Rounded.Pool to Fx.Sky
+    Sport.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike to Fx.Pink
     Sport.TENNIS -> Icons.Rounded.SportsTennis to Fx.Lime
     Sport.MARTIAL -> Icons.Rounded.SportsMartialArts to Fx.Magenta
-    Sport.DANCE -> Icons.Rounded.MusicNote to Color(0xFFB78CFF)
+    Sport.DANCE -> Icons.Rounded.MusicNote to Fx.Violet
     Sport.YOGA -> Icons.Rounded.SelfImprovement to Fx.Lime
     Sport.CLIMBING -> Icons.Rounded.Landscape to Fx.Gold
     Sport.HIKING -> Icons.Rounded.Hiking to Fx.Lime
@@ -549,7 +558,7 @@ private fun sportLook(s: Sport): Pair<ImageVector, Color> = when (s) {
 @Composable
 private fun SportTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = Rx.Control
     Column(
         modifier.heightIn(min = 92.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint)
             .border(1.5.dp, bd, shape).padding(vertical = 12.dp, horizontal = 6.dp),
@@ -608,9 +617,9 @@ fun ProfileScreen(onBack: () -> Unit) {
 
 private fun goalLook(g: Goal): Pair<ImageVector, Color> = when (g) {
     Goal.LOSE_WEIGHT -> Icons.Rounded.LocalFireDepartment to Fx.Ember
-    Goal.TONE -> Icons.Rounded.Bolt to Color(0xFFFF4F9A)
+    Goal.TONE -> Icons.Rounded.Bolt to Fx.Pink
     Goal.MUSCLE -> Icons.Rounded.FitnessCenter to Fx.Gold
-    Goal.ENDURANCE -> Icons.Rounded.MonitorHeart to Color(0xFF5DA9FF)
+    Goal.ENDURANCE -> Icons.Rounded.MonitorHeart to Fx.Sky
     Goal.HEALTH -> Icons.Rounded.FavoriteBorder to Fx.Lime
 }
 
@@ -623,8 +632,8 @@ private fun levelLook(l: Level): Pair<ImageVector, Color> = when (l) {
 private fun gearLook(e: Equipment): Pair<ImageVector, Color> = when (e) {
     Equipment.NONE -> Icons.Rounded.Home to Fx.Lime
     Equipment.DUMBBELLS -> Icons.Rounded.FitnessCenter to Fx.Gold
-    Equipment.BANDS -> Icons.Rounded.Cable to Color(0xFFFF4F9A)
-    Equipment.GYM -> Icons.Rounded.Domain to Color(0xFF5DA9FF)
+    Equipment.BANDS -> Icons.Rounded.Cable to Fx.Pink
+    Equipment.GYM -> Icons.Rounded.Domain to Fx.Sky
 }
 
 /** El ícono salta y se inclina al elegir la opción. */
@@ -649,21 +658,21 @@ private fun optionColors(color: Color, selected: Boolean): Pair<Color, Color> {
 @Composable
 private fun OptionTile(title: String, sub: String, icon: ImageVector, color: Color, selected: Boolean, badge: String?, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Rx.Control
     Box(
         modifier.heightIn(min = 150.dp).pressable(onClick).clip(shape)
-            .background(Fx.Surface).background(Brush.linearGradient(listOf(tint, Color.Transparent)))
+            .background(Fx.Surface).background(tint)
             .border(1.5.dp, bd, shape).padding(14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            BouncyIcon(icon, color, selected, 46.dp, 26.dp, RoundedCornerShape(14.dp))
+            BouncyIcon(icon, color, selected, 46.dp, 26.dp, Rx.Small)
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
         }
         AnimatedVisibility(badge != null, Modifier.align(Alignment.TopEnd), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             Text(
                 badge ?: "", style = MaterialTheme.typography.labelSmall, color = Fx.Bg,
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(color).padding(horizontal = 8.dp, vertical = 3.dp),
+                modifier = Modifier.clip(Rx.Control).background(color).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
     }
@@ -672,14 +681,14 @@ private fun OptionTile(title: String, sub: String, icon: ImageVector, color: Col
 @Composable
 private fun LevelRow(l: Level, icon: ImageVector, color: Color, selected: Boolean, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Rx.Control
     Row(
         Modifier.fillMaxWidth().heightIn(min = 86.dp).pressable(onClick).clip(shape)
-            .background(Fx.Surface).background(Brush.horizontalGradient(listOf(tint, Color.Transparent)))
+            .background(Fx.Surface).background(tint)
             .border(1.5.dp, bd, shape).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncyIcon(icon, color, selected, 50.dp, 28.dp, RoundedCornerShape(16.dp))
+        BouncyIcon(icon, color, selected, 50.dp, 28.dp, Rx.Control)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(l.label, style = MaterialTheme.typography.titleLarge)
@@ -696,7 +705,7 @@ private fun LevelRow(l: Level, icon: ImageVector, color: Color, selected: Boolea
 @Composable
 private fun GearTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = Rx.Control
     Box(
         modifier.heightIn(min = 132.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint)
             .border(1.5.dp, bd, shape).padding(12.dp),
@@ -715,7 +724,7 @@ private fun GearTile(title: String, icon: ImageVector, color: Color, selected: B
 
 // ─────────────────────────── Registro: tarjetas con el mismo estilo ───────────────────────────
 
-private val cardShape = RoundedCornerShape(22.dp)
+private val cardShape = Rx.Control
 
 @Composable
 private fun NameCard(name: String, onChange: (String) -> Unit) {
@@ -724,8 +733,8 @@ private fun NameCard(name: String, onChange: (String) -> Unit) {
         Modifier.fillMaxWidth().clip(cardShape).background(Fx.Surface).border(1.5.dp, bd, cardShape).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(Fx.brand), contentAlignment = Alignment.Center) {
-            AnimatedContent(name.trim().firstOrNull()?.uppercase() ?: "?", label = "ini") { Text(it, style = MaterialTheme.typography.headlineLarge, color = Fx.Bg) }
+        Box(Modifier.size(56.dp).clip(CircleShape).background(Fx.EmberDeep), contentAlignment = Alignment.Center) {
+            AnimatedContent(name.trim().firstOrNull()?.uppercase() ?: "?", label = "ini") { Text(it, style = MaterialTheme.typography.headlineMedium, color = Fx.Ember) }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -755,7 +764,7 @@ private fun BirthCard(p: Profile, onPick: (java.time.LocalDate) -> Unit) {
             .border(1.5.dp, if (date != null) color else Fx.Line, cardShape).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncyIcon(Icons.Rounded.Cake, color, date != null, 48.dp, 26.dp, RoundedCornerShape(15.dp))
+        BouncyIcon(Icons.Rounded.Cake, color, date != null, 48.dp, 26.dp, Rx.Small)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text("Fecha de nacimiento", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
@@ -802,7 +811,7 @@ private fun StepperCard(
         Modifier.fillMaxWidth().clip(cardShape).background(Fx.Surface).border(1.5.dp, if (value != null) color.copy(alpha = 0.5f) else Fx.Line, cardShape).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncyIcon(icon, color, value != null, 48.dp, 26.dp, RoundedCornerShape(15.dp))
+        BouncyIcon(icon, color, value != null, 48.dp, 26.dp, Rx.Small)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
@@ -833,11 +842,11 @@ private fun RoundButton(text: String, bg: Color, fg: Color, label: String, onCli
 @Composable
 private fun DayTile(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(Fx.Ember, selected)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = Rx.Control
     val sc by animateFloatAsState(if (selected) 1.06f else 1f, spring(dampingRatio = 0.4f, stiffness = 400f), label = "dt")
     Column(
         modifier.heightIn(min = 88.dp).pressable(onClick).clip(shape).background(Fx.Surface)
-            .background(Brush.verticalGradient(listOf(tint, Color.Transparent))).border(1.5.dp, bd, shape).padding(vertical = 10.dp),
+            .background(tint).border(1.5.dp, bd, shape).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(label, style = MaterialTheme.typography.headlineMedium, color = if (selected) Fx.Text else Fx.Sub, modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
@@ -849,7 +858,7 @@ private fun DayTile(label: String, selected: Boolean, modifier: Modifier, onClic
 @Composable
 private fun MinutesTile(minutes: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(Fx.Ember, selected)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = Rx.Control
     Column(
         modifier.heightIn(min = 104.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint).border(1.5.dp, bd, shape).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -870,7 +879,7 @@ private fun MinutesTile(minutes: Int, selected: Boolean, modifier: Modifier, onC
 private fun WeeklyMeter(p: Profile) {
     val weekly = p.gymDays.size * p.minutesPerSession + p.sportPlans.sumOf { it.minutes * it.days.size }
     val progress by animateFloatAsState((weekly / 150f).coerceIn(0f, 1f), tween(450), label = "wm")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Fx.Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row {
             Text("$weekly min a la semana", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(if (weekly >= 150) "¡Meta OMS cumplida!" else "Te faltan ${150 - weekly} min", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
@@ -885,12 +894,12 @@ private fun WeeklyMeter(p: Profile) {
 private fun conditionLook(c: Condition): Pair<ImageVector, Color> = when (c) {
     Condition.KNEE -> Icons.AutoMirrored.Rounded.DirectionsWalk to Fx.Ember
     Condition.LOWER_BACK -> Icons.Rounded.AirlineSeatReclineExtra to Fx.Gold
-    Condition.SHOULDER -> Icons.Rounded.AccessibilityNew to Color(0xFFFF4F9A)
-    Condition.WRIST -> Icons.Rounded.PanTool to Color(0xFFB78CFF)
-    Condition.ANKLE -> Icons.AutoMirrored.Rounded.DirectionsRun to Color(0xFF5DA9FF)
+    Condition.SHOULDER -> Icons.Rounded.AccessibilityNew to Fx.Pink
+    Condition.WRIST -> Icons.Rounded.PanTool to Fx.Violet
+    Condition.ANKLE -> Icons.AutoMirrored.Rounded.DirectionsRun to Fx.Sky
     Condition.HYPERTENSION -> Icons.Rounded.Speed to Fx.Danger
     Condition.HEART -> Icons.Rounded.MonitorHeart to Fx.Danger
-    Condition.ASTHMA -> Icons.Rounded.Air to Color(0xFF5DA9FF)
+    Condition.ASTHMA -> Icons.Rounded.Air to Fx.Sky
     Condition.DIABETES -> Icons.Rounded.WaterDrop to Fx.Gold
     Condition.PREGNANCY -> Icons.Rounded.PregnantWoman to Fx.Lime
 }
@@ -898,12 +907,12 @@ private fun conditionLook(c: Condition): Pair<ImageVector, Color> = when (c) {
 @Composable
 private fun ConditionTile(title: String, icon: ImageVector, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = Rx.Control
     Row(
         modifier.heightIn(min = 62.dp).pressable(onClick).clip(shape).background(Fx.Surface).background(tint).border(1.5.dp, bd, shape).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncyIcon(icon, color, selected, 38.dp, 21.dp, RoundedCornerShape(11.dp))
+        BouncyIcon(icon, color, selected, 38.dp, 21.dp, Rx.Small)
         Spacer(Modifier.width(10.dp))
         Text(title, style = MaterialTheme.typography.titleSmall)
     }
@@ -916,7 +925,7 @@ private fun MedicalCard(on: Boolean, onChange: (Boolean) -> Unit) {
         Modifier.fillMaxWidth().pressable({ onChange(!on) }).clip(cardShape).background(Fx.Surface).background(tint).border(1.5.dp, bd, cardShape).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BouncyIcon(Icons.Rounded.MedicalServices, Fx.Danger, on, 44.dp, 24.dp, RoundedCornerShape(13.dp))
+        BouncyIcon(Icons.Rounded.MedicalServices, Fx.Danger, on, 44.dp, 24.dp, Rx.Small)
         Spacer(Modifier.width(12.dp))
         Text("Un médico me indicó límites para hacer ejercicio", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Danger))

@@ -149,7 +149,7 @@ interface ForjaDao {
     suspend fun deleteSession(id: Long)
 
     @Query("SELECT * FROM sessions ORDER BY epochDay DESC, createdAt DESC LIMIT :limit")
-    fun sessionsFlow(limit: Int = 200): Flow<List<SessionEntry>>
+    fun sessionsFlow(limit: Int = 2000): Flow<List<SessionEntry>>
 
     @Query("SELECT * FROM sessions WHERE epochDay >= :from ORDER BY epochDay DESC")
     suspend fun sessionsSince(from: Long): List<SessionEntry>

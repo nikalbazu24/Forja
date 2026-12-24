@@ -6,11 +6,17 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Motor local opcional del coach (llama.cpp). Sin NDK: -PforjaNativeAi=false; el coach sigue funcionando con sus reglas.
+val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("true").get().toBoolean()
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.forja.app"
     compileSdk = 35
+    if (nativeAi) {
+        ndkVersion = "29.0.14206865"
+        externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.31.5" } }
+    }
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -23,6 +29,9 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        buildConfigField("boolean", "FORJA_NATIVE_AI", nativeAi.toString())
+        // Solo limita el motor: en teléfonos de 32 bits la app instala igual y el coach usa sus reglas.
+        if (nativeAi) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared"; abiFilters += "arm64-v8a" } }
         buildConfigField("String", "REPO", "\"nikalbazu24/Forja\"")
         // Servidor de Amigos (Supabase). La clave pública "anon" es segura en la app: las tablas solo se usan vía funciones protegidas.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"200829008659-hbio851s0f41sag3g7spd9acliq2rnpm.apps.googleusercontent.com\"")

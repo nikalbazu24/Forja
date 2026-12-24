@@ -1,0 +1,6 @@
+Forja AI uses optional Qwen2.5 instruction-tuned open weights published by the Qwen team under Apache License, Version 2.0:
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
+License text: https://www.apache.org/licenses/LICENSE-2.0
+The weights are not part of the APK. Users download/import unmodified GGUF files.
+The llama.cpp native runtime is distributed under the MIT license included alongside this notice.

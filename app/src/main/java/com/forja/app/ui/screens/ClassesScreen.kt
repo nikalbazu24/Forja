@@ -28,6 +28,7 @@ import com.forja.app.domain.DayResolver
 import com.forja.app.domain.InjuryRules
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
@@ -68,8 +69,8 @@ fun ClassesScreen(onBack: () -> Unit) {
                 (1..7).forEach { d ->
                     val on = d == day
                     Column(
-                        Modifier.width(44.dp).heightIn(min = 60.dp).pressable({ day = d; toast = null }).clip(RoundedCornerShape(16.dp)).background(if (on) Fx.Ember.copy(alpha = 0.14f) else Fx.Surface)
-                            .border(1.5.dp, if (on) Fx.Ember else Fx.Line, RoundedCornerShape(16.dp)).padding(vertical = 8.dp),
+                        Modifier.width(44.dp).heightIn(min = 60.dp).pressable({ day = d; toast = null }).clip(Rx.Control).background(if (on) Fx.Ember.copy(alpha = 0.14f) else Fx.Surface)
+                            .border(1.5.dp, if (on) Fx.Ember else Fx.Line, Rx.Control).padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Text("LMXJVSD"[d - 1].toString(), style = MaterialTheme.typography.titleSmall)
@@ -152,8 +153,8 @@ fun ClassesScreen(onBack: () -> Unit) {
 private fun ClassRow(c: ScheduledClass, added: Boolean, onClick: () -> Unit) {
     val info = GymClasses.get(c.name)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable(onClick).clip(RoundedCornerShape(18.dp)).background(Fx.Surface)
-            .border(1.5.dp, if (added) Fx.Lime else Fx.Line, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable(onClick).clip(Rx.Control).background(Fx.Surface)
+            .border(1.5.dp, if (added) Fx.Lime else Fx.Line, Rx.Control).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(c.time, style = MaterialTheme.typography.titleSmall, color = Fx.Gold, modifier = Modifier.width(54.dp))
@@ -212,7 +213,7 @@ private fun AddClassSheet(c: ScheduledClass, p: Profile, plan: RoutinePlan?, inj
 @Composable
 private fun DayDot(t: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(46.dp).pressable(onClick).clip(RoundedCornerShape(14.dp)).background(if (on) Fx.Ember else Fx.Surface2),
+        Modifier.fillMaxWidth().height(46.dp).pressable(onClick).clip(Rx.Small).background(if (on) Fx.Ember else Fx.Surface2),
         contentAlignment = Alignment.Center,
     ) { Text(t, style = MaterialTheme.typography.titleSmall, color = if (on) Fx.Bg else Fx.Text) }
 }
@@ -236,7 +237,7 @@ private fun EditScheduleSheet(g: GymSchedule, startDay: Int, onDismiss: () -> Un
                 (1..7).forEach { d -> Box(Modifier.weight(1f)) { DayDot("LMXJVSD"[d - 1].toString(), d == day) { day = d } } }
             }
             g.on(day).forEach { c ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Fx.Bg).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(Rx.Small).background(Fx.Bg).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(c.time, style = MaterialTheme.typography.titleSmall, color = Fx.Gold, modifier = Modifier.width(54.dp))
                     Text(c.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     IconButton({ onChange(g.copy(classes = g.classes - c)) }) { Icon(Icons.Rounded.Close, "Quitar ${c.name}", tint = Fx.Sub) }

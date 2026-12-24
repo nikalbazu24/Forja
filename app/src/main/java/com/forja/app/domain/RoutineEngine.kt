@@ -19,7 +19,8 @@ import com.forja.app.data.SessionEntry
  */
 interface RoutineEngine {
     suspend fun generate(profile: Profile): RoutinePlan
-    suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>): Pair<RoutinePlan, List<String>>
+    suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>, sets: List<com.forja.app.data.SetLog> = emptyList()): Pair<RoutinePlan, List<String>>
+    fun estimateMinutes(d: RoutineDay): Int = d.estimatedMinutes
 }
 
 class LocalRoutineEngine : RoutineEngine {
@@ -61,7 +62,7 @@ class LocalRoutineEngine : RoutineEngine {
                 pick(pool, Pattern.CARDIO, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex ->
                     main += PlannedExercise(ex.id, sets = 1, seconds = t.cardioMinutes * 60, restSeconds = 0,
                         note = "Ritmo en que puedas hablar, pero no cantar.",
-                        reason = "Cardio continuo al final: con el músculo ya trabajado, quemas más grasa.")
+                        reason = "Cardio continuo al final, para sumar resistencia sin cansarte antes de la fuerza.")
                 }
             }
             val upperDay = legScore(t) <= 1
@@ -109,7 +110,7 @@ class LocalRoutineEngine : RoutineEngine {
         if (allDays.size >= 5 && consecutive >= 4) notes += "Tienes muchos días seguidos: si sientes las piernas cargadas, cambia un día por descanso activo."
         if (profile.allGoals.size > 1) notes += "Combinamos tus objetivos: la base es «${profile.goal.label}» y sumamos lo necesario para ${secondary.joinToString(" y ") { "«" + it.label.lowercase() + "»" }}."
         profile.allGoals.forEach { g -> when (g) {
-            Goal.LOSE_WEIGHT -> notes += "Bajar de peso depende más de la alimentación que del ejercicio: marca tus días sin chatarra."
+            Goal.LOSE_WEIGHT -> notes += "Para bajar de peso, el ejercicio y la comida van juntos: anota cómo comiste y mira tu resumen del mes."
             Goal.MUSCLE -> notes += "Para ganar músculo: proteína en cada comida y 7–9 horas de sueño."
             Goal.TONE -> notes += "Tonificar = ganar algo de músculo y bajar algo de grasa: fuerza constante y comida sana."
             Goal.ENDURANCE -> notes += "Sube el tiempo de cardio de a poco: no más de un 10% por semana."
@@ -126,13 +127,13 @@ class LocalRoutineEngine : RoutineEngine {
             if (sportPlanned.isNotEmpty()) append(" y ${sportPlanned.size} de ${profile.sportPlans.joinToString(" y ") { it.sport.label.lowercase() }}")
             append(" (unos $weeklyMinutes min a la semana). ")
             append(when (profile.goal) {
-                Goal.LOSE_WEIGHT -> "Fuerza para no perder músculo y cardio para quemar grasa: así lo que bajas es grasa, no músculo. "
+                Goal.LOSE_WEIGHT -> "Fuerza para cuidar tu músculo y cardio para sumar gasto y resistencia. "
                 Goal.MUSCLE -> "Cada músculo se trabaja al menos 2 veces por semana: es lo que más lo hace crecer. "
                 Goal.TONE -> "Fuerza constante con algo de cardio: firmeza y definición. "
                 Goal.ENDURANCE -> "Cardio progresivo y fuerza para que tu cuerpo aguante más. "
                 Goal.HEALTH -> "Fuerza, cardio y movilidad equilibrados: lo que más mejora tu salud. "
             })
-            append("Cuando un entrenamiento se sienta fácil, toca \"Evolucionar\" y subimos la exigencia.")
+            append("Cuando un entrenamiento se sienta fácil, toca \"Evolucionar\" y reviso tus registros para proponerte cambios.")
         }
 
         return RoutinePlan(
@@ -155,13 +156,13 @@ class LocalRoutineEngine : RoutineEngine {
             tomorrow != null && tomorrow.sport.legHeavy && legs <= 1 -> "Mañana tienes ${tomorrow.sport.label.lowercase()}: hoy no cansamos las piernas."
             legs >= 3 && p.sportPlans.any { it.sport.legHeavy } -> "Piernas lejos de tu deporte, para que llegues fresco."
             t.cardioMinutes >= 20 -> "Cardio sin cargar las articulaciones."
-            t.title.startsWith("Circuito") -> "Circuito: fuerza y cardio juntos, quemas más en menos tiempo."
+            t.title.startsWith("Circuito") -> "Circuito: fuerza y cardio juntos, en menos tiempo."
             t.title.startsWith("Core") -> "Abdomen y espalda fuertes protegen tu columna."
             t.title.startsWith("Cuerpo completo") -> "Todo el cuerpo: lo más eficiente con pocos días."
             else -> ""
         }
         val goal = when (p.goal) {
-            Goal.LOSE_WEIGHT -> "Descansos de ${d.rest} s para mantener el pulso alto y quemar más."
+            Goal.LOSE_WEIGHT -> "Descansos de ${d.rest} s para mantener el ritmo."
             Goal.MUSCLE -> "${d.sets} series de ${d.reps}: el estímulo justo para que el músculo crezca."
             Goal.TONE -> "${d.reps} repeticiones con control: firmeza sin agotarte."
             Goal.ENDURANCE -> "Muchas repeticiones y poco descanso: más resistencia."
@@ -171,38 +172,49 @@ class LocalRoutineEngine : RoutineEngine {
         return listOf(main1, context, goal).filter { it.isNotBlank() }.joinToString(" ")
     }
 
-    override suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>): Pair<RoutinePlan, List<String>> {
+    /**
+     * Propone cambios ejercicio por ejercicio, según las series que marcaste. No guarda nada: tú confirmas.
+     * Sin datos comparables de un ejercicio, ese ejercicio queda igual.
+     */
+    override suspend fun evolve(plan: RoutinePlan, profile: Profile, recent: List<SessionEntry>, sets: List<com.forja.app.data.SetLog>): Pair<RoutinePlan, List<String>> {
+        val routine = recent.filter { it.type == "ROUTINE" }
+        if (routine.map { it.epochDay }.distinct().size < 2) return plan to listOf("Necesito al menos dos entrenamientos de rutina en las últimas dos semanas para comparar. Tu plan sigue igual.")
+        val effort = routine.map { it.effort }.average()
         val reasons = mutableListOf<String>()
-        val routineSessions = recent.filter { it.type == "ROUTINE" }
-        if (routineSessions.size < 2) {
-            reasons += "Aún no hay suficientes entrenamientos registrados (mínimo 2) para evolucionar la rutina con seguridad."
-            return plan to reasons
-        }
-        val avgEffort = routineSessions.map { it.effort }.average()
-        val factor = when {
-            avgEffort >= 9 -> { reasons += "Tus entrenamientos se sintieron muy duros (esfuerzo ${"%.1f".format(avgEffort)}/10). Mantenemos la carga y bajamos un poco las repeticiones."; -1 }
-            avgEffort <= 6 -> { reasons += "Te estás sintiendo cómodo (esfuerzo ${"%.1f".format(avgEffort)}/10). Subimos la exigencia."; 1 }
-            else -> { reasons += "Esfuerzo adecuado (${"%.1f".format(avgEffort)}/10). Progresión pequeña."; 0 }
-        }
-        if (profile.sleepHours < 6f && factor > 0) reasons += "Como duermes poco, la subida es más suave."
-
-        val days = plan.days.map { d ->
-            d.copy(main = d.main.map { pe ->
-                val ex = ExerciseLibrary.get(pe.exerciseId)
-                when {
-                    ex == null -> pe
-                    ex.kind == ExKind.CARDIO -> pe.copy(seconds = (pe.seconds * (1.0 + 0.08 * (factor + 1))).toInt().coerceAtMost(60 * 60))
-                    ex.timed -> pe.copy(seconds = (pe.seconds + 5 * (factor + 1)).coerceIn(15, 120))
-                    factor < 0 -> pe.copy(reps = (pe.reps - 2).coerceAtLeast(6))
-                    factor > 0 && pe.reps >= 15 && pe.sets < 4 -> pe.copy(sets = pe.sets + 1, reps = 10)
-                    factor > 0 -> pe.copy(reps = pe.reps + 2)
-                    else -> pe.copy(reps = pe.reps + 1)
+        fun next(pe: PlannedExercise): PlannedExercise {
+            val ex = ExerciseLibrary.get(pe.exerciseId) ?: return pe
+            val last = Stats.lastDay(sets, pe.exerciseId)
+            if (last.isEmpty()) return pe
+            val target = if (pe.seconds > 0) pe.seconds else pe.reps
+            val full = last.size >= pe.sets && last.all { it.reps >= target }
+            val short = last.count { it.reps < target * 0.8 } * 2 > last.size
+            val n = when {
+                full && effort < 8.5 -> when {
+                    ex.kind == ExKind.CARDIO -> pe.copy(seconds = (pe.seconds * 1.08).toInt().coerceAtMost(3600))
+                    pe.seconds > 0 -> pe.copy(seconds = (pe.seconds + 5).coerceAtMost(120))
+                    pe.reps >= 15 && pe.sets < 4 -> pe.copy(sets = pe.sets + 1, reps = 10)
+                    pe.reps < 20 -> pe.copy(reps = pe.reps + if (effort <= 6) 2 else 1)
+                    else -> pe
                 }
-            })
+                short && pe.seconds == 0 -> pe.copy(reps = last.map { it.reps }.average().toInt().coerceIn(6, pe.reps))
+                else -> pe
+            }
+            if (n != pe) {
+                fun d(x: PlannedExercise) = if (x.seconds >= 120) "${x.seconds / 60} min" else if (x.seconds > 0) "${x.sets} × ${x.seconds} s" else "${x.sets} × ${x.reps}"
+                if (d(pe) != d(n)) reasons += "${ex.name}: de ${d(pe)} a ${d(n)}. ${if (full) "La última vez completaste todo." else "La última vez quedaste corto; así lo haces completo y con buena técnica."}"
+            }
+            return n
         }
-        reasons += "Cuando una repetición se haga fácil con buena técnica, pasa a la versión \"más difícil\" del ejercicio."
-        return plan.copy(days = days.map { if (it.sport != null) it else it.copy(estimatedMinutes = estimate(it.warmup + it.main + it.cooldown)) }, week = plan.week + 1) to reasons
+        val days = plan.days.map { d -> if (d.sport != null) d else d.copy(main = d.main.map { next(it) }).let { it.copy(estimatedMinutes = estimate(it.warmup + it.main + it.cooldown)) } }
+        val unique = reasons.distinct()
+        if (unique.isEmpty()) return plan to listOf(
+            if (effort >= 8.5) "Tus entrenamientos vienen muy exigentes (esfuerzo ${"%.0f".format(effort)} de 10). Mantén el plan y prioriza el descanso."
+            else "Aún no hay series completas que comparar. Marca tus series con su peso mientras entrenas y vuelve a revisar.",
+        )
+        return plan.copy(days = days, week = plan.week + 1) to unique
     }
+
+    override fun estimateMinutes(d: RoutineDay): Int = estimate(d.warmup + d.main + d.cooldown)
 
     // ───────── reglas internas ─────────
 
@@ -315,7 +327,7 @@ class LocalRoutineEngine : RoutineEngine {
         val push = t("Empuje", "Pecho, hombros y tríceps", Pattern.PUSH, Pattern.OVERHEAD, Pattern.PUSH, Pattern.OVERHEAD, Pattern.ARMS, Pattern.CORE)
         val pull = t("Tirón", "Espalda, bíceps y core", Pattern.PULL, Pattern.PULL, Pattern.PULL, Pattern.ARMS, Pattern.ARMS, Pattern.CORE)
         val cardio = t("Cardio", "Corazón, resistencia y core", Pattern.CORE, Pattern.CORE, Pattern.CALF, cardio = 25)
-        val circuit = t("Circuito quema-grasa", "Fuerza en circuito + cardio", Pattern.SQUAT, Pattern.PUSH, Pattern.CARDIO, Pattern.PULL, Pattern.LUNGE, Pattern.CARDIO, Pattern.CORE, cardio = 10)
+        val circuit = t("Circuito de fuerza y cardio", "Fuerza en circuito + cardio", Pattern.SQUAT, Pattern.PUSH, Pattern.CARDIO, Pattern.PULL, Pattern.LUNGE, Pattern.CARDIO, Pattern.CORE, cardio = 10)
         val core = t("Core y movilidad", "Abdomen, espalda y flexibilidad", Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.CORE, Pattern.MOBILITY, Pattern.MOBILITY)
         val legs = t("Piernas", "Cuádriceps, glúteos y pantorrillas", Pattern.SQUAT, Pattern.HINGE, Pattern.LUNGE, Pattern.SQUAT, Pattern.CALF, Pattern.CORE)
         val chestTri = t("Pecho + tríceps", "Pecho, tríceps y core", Pattern.PUSH, Pattern.PUSH, Pattern.PUSH, Pattern.ARMS, Pattern.ARMS, Pattern.CORE)

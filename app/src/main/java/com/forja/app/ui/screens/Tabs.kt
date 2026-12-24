@@ -29,7 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,23 +48,25 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 
 private data class TabItem(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    TabItem("Inicio", Icons.Rounded.LocalFireDepartment),
-    TabItem("Rutina", Icons.Rounded.FitnessCenter),
-    TabItem("Amigos", Icons.Rounded.Groups),
+    TabItem("Inicio", Icons.Rounded.Landscape),
+    TabItem("Entrenar", Icons.Rounded.FitnessCenter),
+    TabItem("Progreso", Icons.Rounded.BarChart),
     TabItem("Coach", Icons.Rounded.ChatBubble),
-    TabItem("Más", Icons.Rounded.GridView),
+    TabItem("Equipo", Icons.Rounded.Groups),
 )
 
 @Composable
 fun MainTabs(nav: NavController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(com.forja.app.Invite.code) { if (com.forja.app.Invite.code != null) tab = 2 }
+    androidx.compose.runtime.LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
+    androidx.compose.runtime.LaunchedEffect(com.forja.app.Invite.code) { if (com.forja.app.Invite.code != null) tab = 4 }
     Column(Modifier.fillMaxSize().background(Fx.Bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
@@ -73,12 +76,14 @@ fun MainTabs(nav: NavController) {
                 },
                 label = "tabs",
             ) { t ->
-                when (t) {
-                    0 -> HomeScreen(nav, goToTab = { tab = it })
-                    1 -> RoutineScreen(nav)
-                    2 -> FriendsScreen(nav)
-                    3 -> CoachScreen()
-                    else -> MoreScreen(nav)
+                if (t == 0) HomeScreen(nav, goToTab = { tab = it })
+                else Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    when (t) {
+                        1 -> RoutineScreen(nav)
+                        2 -> ProgressScreen(nav)
+                        3 -> CoachScreen(nav)
+                        else -> FriendsScreen(nav)
+                    }
                 }
             }
         }
@@ -88,12 +93,12 @@ fun MainTabs(nav: NavController) {
 
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Color0).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Fx.Surface2))
+    Column(Modifier.fillMaxWidth().background(Fx.Surface).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Fx.Line))
         BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             val itemW = maxWidth / tabs.size
             val x by animateDpAsState(itemW * selected + (itemW - 56.dp) / 2, spring(dampingRatio = 0.7f, stiffness = 500f), label = "ind")
-            Box(Modifier.offset(x = x, y = 2.dp).width(56.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(Fx.EmberDeep))
+            Box(Modifier.offset(x = x, y = 2.dp).width(56.dp).height(32.dp).clip(Rx.Control).background(Fx.EmberDeep))
             Row(Modifier.fillMaxWidth()) {
                 tabs.forEachIndexed { i, item ->
                     val c by animateColorAsState(if (i == selected) Fx.Ember else Fx.Sub, tween(200), label = "tabc")
@@ -112,4 +117,4 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-private val Color0 = androidx.compose.ui.graphics.Color(0xFF121317)
+

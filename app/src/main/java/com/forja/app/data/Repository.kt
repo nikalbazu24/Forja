@@ -115,13 +115,74 @@ class ForjaRepository(
         return plan
     }
 
-    suspend fun evolveRoutine(): List<String> {
-        val plan = activeRoutine.first() ?: return listOf("Primero genera una rutina.")
-        val p = settings.profile.first()
-        val recent = dao.sessionsSince(today().minusDays(14).toEpochDay())
-        val (newPlan, reasons) = routineEngine.evolve(plan, p, recent)
-        if (newPlan !== plan) saveRoutine(newPlan)
-        return reasons
+    /** Propuesta de evolución: muestra los cambios y espera tu confirmación. */
+    suspend fun proposeEvolution(): Pair<RoutinePlan?, List<String>> {
+        val plan = activeRoutine.first() ?: return null to listOf("Primero crea tu rutina.")
+        val hurt = activeInjuries.first()
+        if (hurt.any { it.level == 2 }) return null to listOf("Estás cuidando ${com.forja.app.domain.InjuryRules.label(hurt.first { it.level == 2 })}. No subo la exigencia hasta que te evalúen.")
+        val (new, reasons) = routineEngine.evolve(plan, settings.profile.first(), dao.sessionsSince(today().minusDays(14).toEpochDay()), dao.allSets())
+        return (if (new === plan) null else new) to reasons
+    }
+
+    /** Guarda un plan ya revisado por ti (evolución o edición a mano). */
+    suspend fun applyPlan(plan: RoutinePlan) { saveRoutine(plan); afterChange() }
+
+    /** Edita un día del plan y recalcula su duración. */
+    suspend fun editDay(index: Int, change: (RoutineDay) -> RoutineDay) {
+        val plan = activeRoutine.first() ?: return
+        if (index !in plan.days.indices) return
+        applyPlan(plan.copy(days = plan.days.mapIndexed { i, d -> if (i == index) change(d).let { it.copy(estimatedMinutes = routineEngine.estimateMinutes(it)) } else d }))
+    }
+
+    /** Ejercicios parecidos que puedes hacer con tu equipamiento y sin exigir una zona lesionada. */
+    suspend fun alternatives(id: String, exclude: Set<String>): List<Exercise> {
+        val cur = ExerciseLibrary.get(id) ?: return emptyList()
+        val hurt = activeInjuries.first()
+        return ExerciseLibrary.available(settings.profile.first())
+            .filter { it.id != id && it.id !in exclude && it.kind == cur.kind && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
+            .sortedByDescending { (if (it.pattern == cur.pattern) 2 else 0) + it.primary.count { m -> m in cur.primary } }
+            .filter { it.pattern == cur.pattern || it.primary.any { m -> m in cur.primary } }.take(8)
+    }
+
+    // ───────── Sesión en curso ─────────
+
+    val workout: Flow<WorkoutState?> = settings.workout.map { w -> w?.takeIf { it.day == today().toEpochDay() } }
+    suspend fun openWorkout(index: Int, adapt: String, title: String): WorkoutState {
+        settings.workout.first()?.takeIf { it.day == today().toEpochDay() && it.index == index }?.let { w -> return if (w.adapt == adapt) w else w.copy(adapt = adapt).also { settings.setWorkout(it) } }
+        return WorkoutState(today().toEpochDay(), index, adapt, title).also { settings.setWorkout(it) }
+    }
+    suspend fun updateWorkout(change: (WorkoutState) -> WorkoutState) { settings.workout.first()?.let { settings.setWorkout(change(it)) } }
+
+    // ───────── Coach ─────────
+
+    val localModels by lazy { com.forja.app.data.ai.LocalModelManager(context.applicationContext) }
+    private var previousTopic: com.forja.app.domain.CoachTopic? = null
+    fun resetCoach() { previousTopic = null }
+
+    /** Lo que el coach, las metas y los logros miran. Se arma en el teléfono con tus registros. */
+    val snapshot: Flow<com.forja.app.domain.Snapshot> = combine(
+        combine(settings.profile, activeRoutine, activeInjuries) { p, r, i -> Triple(p, r, i) },
+        dao.daysFlow(0, today().toEpochDay()), sessions, dao.allSetsFlow(), dao.measuresFlow(),
+    ) { (p, plan, hurt), days, ses, sets, me ->
+        val t = today(); val e = days.firstOrNull { it.epochDay == t.toEpochDay() }
+        val day = com.forja.app.domain.DayResolver.resolve(plan, p, e, t, hurt).day?.takeIf { it.sport == null }
+        com.forja.app.domain.Snapshot(t, p, e, days, ses, sets, hurt, day, me.size)
+    }
+
+    suspend fun coachReply(message: String, personality: Personality): String {
+        val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay()
+        val recent = s.sessions.filter { it.epochDay in now - 13..now }
+        val safe = com.forja.app.domain.SafetyEngine.assessMessage(message).level == com.forja.app.domain.SafetyLevel.NONE
+        val topic = if (!safe) null else com.forja.app.domain.LocalCoach.contextualTopic(message, previousTopic)
+            ?: com.forja.app.domain.LocalCoach.fallbackTopic(message).takeIf { it != com.forja.app.domain.CoachTopic.OUT_OF_SCOPE }
+            ?: runCatching { localModels.topic(message) }.getOrNull()
+        previousTopic = topic
+        return coach.reply(message, personality, com.forja.app.domain.CoachContext(
+            profile = s.profile, streak = currentStreaks().train, plan = activeRoutine.first(), checkin = s.entry, topic = topic,
+            todayTitle = info.title, todayDetail = info.detail, sessions14 = recent.size,
+            sports14 = recent.count { it.type.startsWith("SPORT") }, minutes14 = recent.sumOf { it.minutes }, days14 = recent.map { it.epochDay }.distinct().size,
+            daysSinceLast = s.daysSinceLast, sets = s.sets, injuries = s.injuries, insights = com.forja.app.domain.Insights.all(s),
+        ))
     }
 
     /** Genera un plan sin guardarlo, para mostrarlo y que el usuario lo apruebe. */
@@ -301,6 +362,7 @@ class ForjaRepository(
     suspend fun finishRoutine(title: String, minutes: Int, effort: Int, notes: String, feel: List<String>) {
         dao.deleteSessionNamed(today().toEpochDay(), SessionType.ROUTINE.name, title)
         logSession(SessionType.ROUTINE, title, minutes, effort, notes, feel = feel)
+        settings.setWorkout(null)
     }
 
     // ───────── Medidas ─────────

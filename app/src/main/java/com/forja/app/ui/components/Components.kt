@@ -28,6 +28,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,38 +72,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.forja.app.ui.theme.Display
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 
-/** Logo "Latido de brasa". Si [beating] es true, el pulso late. */
+/** Logo «Latido de brasa» en papel recortado: tres capas de montaña al rojo y el pulso encima. */
 @Composable
 fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "logo")
-    val beat by t.animateFloat(
-        initialValue = 1f, targetValue = if (beating) 1.06f else 1f,
-        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat",
-    )
-    Canvas(modifier.size(size).scale(beat)) {
+    val beat = if (beating) {
+        val t = rememberInfiniteTransition(label = "logo")
+        t.animateFloat(1f, 1.06f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat").value
+    } else 1f
+    Canvas(modifier.size(size).scale(beat).semantics { contentDescription = "Forja" }) {
         val s = this.size.width / 64f
-        drawRoundRect(Fx.Indigo, cornerRadius = CornerRadius(15f * s))
-        val hex = Path().apply {
-            moveTo(32f * s, 7f * s); lineTo(53f * s, 19f * s); lineTo(53f * s, 45f * s)
-            lineTo(32f * s, 57f * s); lineTo(11f * s, 45f * s); lineTo(11f * s, 19f * s); close()
+        fun path(vararg v: Float) = Path().apply { v.toList().chunked(2).forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * s, y * s) else lineTo(x * s, y * s) }; close() }
+        val hex = path(32f, 3f, 57f, 17f, 57f, 46f, 32f, 60f, 7f, 46f, 7f, 17f)
+        drawPath(path(32f, 6f, 57f, 20f, 57f, 48f, 32f, 63f, 7f, 48f, 7f, 20f), Color(0x40102A33))
+        drawPath(hex, Color(0xFFFFD27A))
+        clipPath(hex) {
+            fun layer(c: Color, vararg v: Float) {
+                translate(top = -1.6f * s) { drawPath(path(*v, 64f, 64f, 0f, 64f), Color(0x337E1539)) }
+                drawPath(path(*v, 64f, 64f, 0f, 64f), c)
+            }
+            layer(Color(0xFFFFA043), 0f, 34f, 14f, 22f, 23f, 28f, 36f, 13f, 48f, 28f, 54f, 23f, 64f, 32f)
+            layer(Color(0xFFFF6A45), 0f, 42f, 17f, 32f, 27f, 38f, 39f, 28f, 49f, 38f, 64f, 31f)
+            layer(Color(0xFFC92C5F), 0f, 54f, 18f, 46f, 34f, 50f, 64f, 43f)
         }
-        drawPath(hex, Brush.linearGradient(listOf(Fx.Gold, Fx.Coral, Fx.Magenta), Offset(11f * s, 7f * s), Offset(53f * s, 57f * s)))
         val pulse = Path().apply {
-            moveTo(15f * s, 34f * s); lineTo(23f * s, 34f * s); lineTo(27f * s, 25f * s); lineTo(32f * s, 42f * s)
-            lineTo(37f * s, 29f * s); lineTo(40f * s, 34f * s); lineTo(49f * s, 34f * s)
+            moveTo(12f * s, 35f * s); lineTo(21f * s, 35f * s); lineTo(25f * s, 25f * s); lineTo(31f * s, 44f * s)
+            lineTo(36f * s, 30f * s); lineTo(39f * s, 35f * s); lineTo(52f * s, 35f * s)
         }
-        drawPath(pulse, Color.White, style = Stroke(width = 3.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(Color(0xFFFFE38A), radius = 2.6f * s, center = Offset(49f * s, 34f * s))
+        val st = Stroke(width = 4.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        translate(top = 1.7f * s) { drawPath(pulse, Color(0x667E1539), style = st) }
+        drawPath(pulse, Color.White, style = st)
     }
 }
 
 @Composable
-fun Wordmark(fontSize: Int = 30, modifier: Modifier = Modifier) {
-    Text(
-        "FORJA", modifier = modifier,
-        style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = fontSize.sp, letterSpacing = (fontSize / 8f).sp, brush = Fx.brandH),
-    )
+fun Wordmark(fontSize: Int = 30, modifier: Modifier = Modifier, color: Color = Fx.Text) {
+    Text("FORJA", modifier = modifier, color = color, style = TextStyle(fontFamily = Display, fontWeight = FontWeight.Normal, fontSize = fontSize.sp, letterSpacing = (fontSize / 18f).sp))
 }
 
 /** Llama animada que "respira". */
@@ -138,10 +153,11 @@ fun Flame(size: Dp, modifier: Modifier = Modifier, lit: Boolean = true) {
 fun Modifier.pressable(onClick: () -> Unit, enabled: Boolean = true): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "press")
-    return this.scale(s).clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+    val s by animateFloatAsState(if (pressed) 0.98f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "press")
+    return this.scale(s).clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
 }
 
+/** Hoja de papel: superficie con una sombra corta. Es la única tarjeta de la app. */
 @Composable
 fun ForjaCard(
     modifier: Modifier = Modifier.fillMaxWidth(),
@@ -152,13 +168,18 @@ fun ForjaCard(
     padding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    var m = modifier.clip(shape)
-    m = if (background != null) m.background(background) else m.background(color)
-    if (border != null) m = m.border(BorderStroke(1.dp, border), shape)
+    var m = modifier.sheet(color)
+    if (background != null) m = m.background(background)
+    if (border != null) m = m.border(BorderStroke(1.5.dp, border), Rx.Card)
     if (onClick != null) m = Modifier.pressable(onClick).then(m)
     Column(m.padding(padding), content = content)
 }
+
+/** Profundidad del sistema: sombra teñida de la montaña de día; borde de luz de noche. */
+fun Modifier.sheet(color: Color, shape: androidx.compose.ui.graphics.Shape = Rx.Card, elevation: Dp = 3.dp): Modifier =
+    (if (Fx.dark) this else this.shadow(elevation, shape, ambientColor = Color(0xFF0B2A33), spotColor = Color(0xFF0B2A33)))
+        .clip(shape).background(color)
+        .then(if (Fx.dark) Modifier.border(1.dp, Color(0x14FFFFFF), shape) else Modifier)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -168,39 +189,34 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composab
     }
 }
 
+/** Acción principal: una por pantalla. Tiene canto, y se hunde al presionarla. */
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
-    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, label = "btn")
-    Row(
-        modifier
-            .heightIn(min = 56.dp)
-            .pressable(onClick, enabled)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Brush.horizontalGradient(listOf(Fx.Gold.copy(alpha = alpha), Fx.Ember.copy(alpha = alpha), Fx.Magenta.copy(alpha = alpha))))
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) { Icon(icon, null, tint = Fx.Bg, modifier = Modifier.size(20.dp)); Box(Modifier.size(8.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = Fx.Bg)
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val down by androidx.compose.animation.core.animateDpAsState(if (pressed || !enabled) 3.dp else 0.dp, tween(90), label = "down")
+    val fill = if (enabled) Fx.Action else Fx.Surface2
+    val ink = if (enabled) Fx.OnAction else Fx.Sub
+    Box(modifier.clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(bottom = 4.dp)) {
+        if (enabled) Box(Modifier.matchParentSize().offset(y = 4.dp).clip(Rx.Control).background(Fx.ActionEdge))
+        Row(
+            Modifier.offset(y = down).fillMaxWidth().heightIn(min = 56.dp).clip(Rx.Control).background(fill).padding(horizontal = 18.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) { Icon(icon, null, tint = ink, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
+            Text(text, style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
+        }
     }
 }
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
-        modifier
-            .heightIn(min = 50.dp)
-            .pressable(onClick)
-            .clip(RoundedCornerShape(999.dp))
-            .border(1.dp, Fx.Line, RoundedCornerShape(999.dp))
-            .background(Fx.Surface)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        modifier.heightIn(min = 50.dp).pressable(onClick).clip(Rx.Control).border(1.5.dp, Fx.Line, Rx.Control).background(Fx.Surface).padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, null, tint = Fx.Text, modifier = Modifier.size(18.dp)); Box(Modifier.size(8.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = Fx.Text)
+        if (icon != null) { Icon(icon, null, tint = Fx.Text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Fx.Text, textAlign = TextAlign.Center)
     }
 }
 
@@ -219,9 +235,9 @@ fun ChoiceCard(
     Column(
         modifier
             .pressable(onClick)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(Rx.Control)
             .background(bg)
-            .border(1.5.dp, bd, RoundedCornerShape(20.dp))
+            .border(1.5.dp, bd, Rx.Control)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.Center,
@@ -238,9 +254,9 @@ fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
     Box(
         modifier
             .pressable(onClick)
-            .clip(RoundedCornerShape(999.dp))
+            .clip(Rx.Control)
             .background(bg)
-            .border(1.dp, if (selected) Fx.Ember else Fx.Line, RoundedCornerShape(999.dp))
+            .border(1.dp, if (selected) Fx.Ember else Fx.Line, Rx.Control)
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -251,7 +267,7 @@ fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
 fun Tag(text: String, color: Color = Fx.Gold, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.labelSmall, color = color,
-        modifier = modifier.clip(RoundedCornerShape(999.dp)).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = modifier.clip(Rx.Control).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
 
@@ -259,7 +275,7 @@ fun Tag(text: String, color: Color = Fx.Gold, modifier: Modifier = Modifier) {
 fun TopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Fx.Text) }
-        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 28.sp), modifier = Modifier.weight(1f))
         actions()
     }
 }
@@ -274,7 +290,7 @@ fun ProgressRing(progress: Float, size: Dp, stroke: Dp = 12.dp, modifier: Modifi
             val inset = sw / 2
             val arcSize = Size(this.size.width - sw, this.size.height - sw)
             drawArc(Fx.Surface2, 0f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw))
-            drawArc(Fx.brand, -90f, 360f * p, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(Fx.Action, -90f, 360f * p, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
         }
         content()
     }
@@ -286,8 +302,8 @@ fun Dot(color: Color, size: Dp = 8.dp) = Box(Modifier.size(size).clip(CircleShap
 @Composable
 fun InfoBox(text: String, color: Color = Fx.Blue, title: String? = null, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(14.dp),
+        modifier.fillMaxWidth().clip(Rx.Control).background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.35f), Rx.Control).padding(14.dp),
     ) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = color)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
@@ -300,8 +316,8 @@ fun InfoBox(text: String, color: Color = Fx.Blue, title: String? = null, modifie
 fun AdviceCard(advice: com.forja.app.domain.Advice, onAddDay: ((Int) -> Unit)? = null) {
     val color = if (advice.important) Fx.Danger else if (advice.addDay != null) Fx.Ember else Fx.Gold
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(Rx.Control).background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.35f), Rx.Control).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(advice.title, style = MaterialTheme.typography.titleSmall, color = color)

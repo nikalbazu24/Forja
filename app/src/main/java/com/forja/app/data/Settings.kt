@@ -39,6 +39,10 @@ class Settings(private val context: Context) {
         val alerts = stringPreferencesKey("alert_prefs")
         val foodGoal = stringPreferencesKey("food_goal")      // "AAAA-MM|máximo de días"
         val measureWeeks = intPreferencesKey("measure_weeks")
+        val theme = stringPreferencesKey("theme_mode")
+        val favorites = stringPreferencesKey("favorite_exercises")
+        val workout = stringPreferencesKey("workout_state")
+        val seenAch = stringPreferencesKey("seen_achievements")
     }
 
     private val ds get() = context.dataStore
@@ -70,6 +74,19 @@ class Settings(private val context: Context) {
     suspend fun setFoodGoal(v: String) = ds.edit { it[K.foodGoal] = v }
     val measureWeeks: Flow<Int> = ds.data.map { it[K.measureWeeks] ?: 4 }
     suspend fun setMeasureWeeks(n: Int) = ds.edit { it[K.measureWeeks] = n }
+
+    val theme: Flow<String> = ds.data.map { it[K.theme] ?: "SYSTEM" }
+    suspend fun setTheme(v: String) = ds.edit { it[K.theme] = v }
+    val favorites: Flow<Set<String>> = ds.data.map { p -> p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet() }
+    suspend fun toggleFavorite(id: String) = ds.edit { p ->
+        val f = p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+        p[K.favorites] = (if (id in f) f - id else f + id).joinToString(",")
+    }
+    val workout: Flow<WorkoutState?> = ds.data.map { p -> p[K.workout]?.takeIf { it.isNotBlank() }?.let { runCatching { ForjaJson.decodeFromString<WorkoutState>(it) }.getOrNull() } }
+    suspend fun setWorkout(w: WorkoutState?) = ds.edit { p -> if (w == null) p.remove(K.workout) else p[K.workout] = ForjaJson.encodeToString(w) }
+    /** null = primera vez que se calculan (los que ya tenías no se celebran todos juntos). */
+    val seenAchievements: Flow<Set<String>?> = ds.data.map { p -> p[K.seenAch]?.split(",")?.filter { it.isNotBlank() }?.toSet() }
+    suspend fun setSeenAchievements(ids: Set<String>) = ds.edit { it[K.seenAch] = ids.joinToString(",") }
 
     /** Todo lo guardado en ajustes, como texto, para el respaldo. */
     suspend fun exportPrefs(): Map<String, String> = ds.data.first().asMap().mapKeys { it.key.name }.mapValues { (k, v) -> typeOf(v) + v.toString() }

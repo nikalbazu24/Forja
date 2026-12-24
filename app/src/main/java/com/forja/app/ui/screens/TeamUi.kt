@@ -54,6 +54,7 @@ import com.forja.app.ui.components.SecondaryButton
 import com.forja.app.ui.components.parseColor
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.Rx
 import java.time.LocalDate
 import java.time.temporal.IsoFields
 
@@ -61,8 +62,8 @@ private data class Station(val id: String, val name: String, val color: Color, v
 
 private val stations = listOf(
     Station("rack", "Rack de pesas", Fx.Ember, Icons.Rounded.FitnessCenter),
-    Station("court", "Cancha", Color(0xFF5DA9FF), Icons.Rounded.SportsBasketball),
-    Station("cardio", "Pista de cardio", Color(0xFFB78CFF), Icons.Rounded.DirectionsRun),
+    Station("court", "Cancha", Fx.Sky, Icons.Rounded.SportsBasketball),
+    Station("cardio", "Pista de cardio", Fx.Violet, Icons.Rounded.DirectionsRun),
     Station("mat", "Colchonetas", Fx.Lime, Icons.Rounded.SelfImprovement),
 )
 
@@ -107,7 +108,7 @@ fun GymCard(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) ->
     val inGym = team.filter { it.trainedToday }
     val bench = team.filter { !it.trainedToday }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Fx.Surface).border(1.5.dp, Fx.Line, RoundedCornerShape(26.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).border(1.5.dp, Fx.Line, Rx.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,7 +120,7 @@ fun GymCard(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) ->
                 row.forEach { st ->
                     val people = inGym.filter { (it.station.ifBlank { "rack" }) == st.id }
                     Column(
-                        Modifier.weight(1f).heightIn(min = 96.dp).clip(RoundedCornerShape(18.dp)).background(st.color.copy(alpha = 0.09f)).padding(10.dp),
+                        Modifier.weight(1f).heightIn(min = 96.dp).clip(Rx.Control).background(st.color.copy(alpha = 0.09f)).padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,7 +138,7 @@ fun GymCard(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) ->
             }
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Fx.Bg).border(1.5.dp, Fx.Line, RoundedCornerShape(18.dp)).padding(10.dp),
+            Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Bg).border(1.5.dp, Fx.Line, Rx.Control).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("LA BANCA", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
@@ -149,7 +150,7 @@ fun GymCard(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) ->
             val others = bench.filter { it.id != meId }
             if (others.isNotEmpty()) Text(
                 if (cheered) "¡Enviado!" else "Dar ánimo", style = MaterialTheme.typography.labelMedium, color = Fx.Bg,
-                modifier = Modifier.heightIn(min = 36.dp).pressable({ if (!cheered) { cheered = true; onCheerBench() } }).clip(RoundedCornerShape(999.dp))
+                modifier = Modifier.heightIn(min = 36.dp).pressable({ if (!cheered) { cheered = true; onCheerBench() } }).clip(Rx.Control)
                     .background(if (cheered) Fx.Lime else Fx.Gold).padding(horizontal = 12.dp, vertical = 9.dp),
             )
         }
@@ -166,13 +167,13 @@ fun spotterFor(me: FriendProfile?, friends: List<FriendProfile>): FriendProfile?
 
 @Composable
 fun SpotterCard(me: FriendProfile, spotter: FriendProfile, onOpen: () -> Unit) {
-    val blue = Color(0xFF5DA9FF)
+    val blue = Fx.Sky
     val duo = (0 until 7).map { me.week.getOrElse(it) { false } && spotter.week.getOrElse(it) { false } }
     val todayIdx = LocalDate.now().dayOfWeek.value - 1
     Column(
-        Modifier.fillMaxWidth().pressable(onOpen).clip(RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().pressable(onOpen).clip(Rx.Card)
             .background(Brush.linearGradient(listOf(blue.copy(alpha = 0.16f), Fx.Surface)))
-            .border(1.5.dp, blue.copy(alpha = 0.4f), RoundedCornerShape(26.dp)).padding(16.dp),
+            .border(1.5.dp, blue.copy(alpha = 0.4f), Rx.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("TU SPOTTER DE LA SEMANA", style = MaterialTheme.typography.labelMedium, color = blue)
@@ -221,7 +222,7 @@ fun PactCard(team: List<FriendProfile>, index: Int, onNext: () -> Unit) {
     val pct = (p.done / p.goal.toFloat()).coerceIn(0f, 1f)
     val daysLeft = 7 - LocalDate.now().dayOfWeek.value
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Fx.Surface).border(1.5.dp, Fx.Line, RoundedCornerShape(26.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).border(1.5.dp, Fx.Line, Rx.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,9 +248,9 @@ fun TeamCards(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) 
             val (tier, tc) = tierOf(f.streak)
             val accent = parseColor(f.color)
             Column(
-                Modifier.width(152.dp).pressable({ onOpen(f) }).clip(RoundedCornerShape(22.dp))
+                Modifier.width(152.dp).pressable({ onOpen(f) }).clip(Rx.Control)
                     .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.25f), Fx.Surface)))
-                    .border(2.dp, tc, RoundedCornerShape(22.dp)).padding(12.dp),
+                    .border(2.dp, tc, Rx.Control).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
