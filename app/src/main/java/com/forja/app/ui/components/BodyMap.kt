@@ -228,7 +228,7 @@ fun seenFromBack(muscles: Collection<Muscle>): Boolean {
 }
 
 private fun DrawScope.figure(view: String, main: Set<String>, help: Set<String>, heart: Boolean) {
-    drawPath(AtlasPaths.head, Fx.BodyFill); drawPath(AtlasPaths.body, Fx.BodyFill)
+    drawPath(AtlasPaths.head, Fx.MuscleTone); drawPath(AtlasPaths.head, Fx.BodyFill, style = Stroke(1.5f)); drawPath(AtlasPaths.body, Fx.BodyFill)
     BodyAtlas.view(view).forEach { z ->
         val p = AtlasPaths.zone(z)
         if (z.id in main) {

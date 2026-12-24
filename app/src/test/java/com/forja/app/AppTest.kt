@@ -15,6 +15,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import com.forja.app.data.*
 import com.forja.app.domain.*
@@ -206,8 +207,9 @@ class AppTest {
     }
     @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
-        rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithText("Frente").performClick(); snap("x"); rule.onNodeWithText("Espalda").assertExists()
+        rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithContentDescription("Ver de frente").performClick(); snap("x"); rule.onNodeWithContentDescription("Ver de espalda").assertExists()
     }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun bodyCalves() { show("inicio_gemelos") { com.forja.app.ui.components.BodyRelief(listOf(Muscle.CALVES), listOf(Muscle.QUADS), true, true, androidx.compose.ui.Modifier.fillMaxSize()) } }
     @Test fun homeNew() { runBlocking { repo.settings.saveProfile(profile); repo.settings.setTourDone(); repo.generateRoutine() }; show("inicio_nuevo") { HomeScreen(rememberNavController()) {} } }
     @Test fun homeBack() { runBlocking { repo.settings.saveProfile(profile.copy(trainingDays = listOf(today.dayOfWeek.value), sportPlans = emptyList())); repo.settings.setTourDone(); repo.generateRoutine()
         repo.backupDao.insertSession(SessionEntry(epochDay = today.toEpochDay() - 12, type = "ROUTINE", title = "Tren superior", minutes = 40, effort = 6)) }; show("inicio_vuelta") { HomeScreen(rememberNavController()) {} } }
