@@ -40,8 +40,11 @@ object InjuryRules {
     val howOptions = listOf("Entrenando", "Haciendo deporte", "Por un golpe o caída", "Al despertar", "De a poco", "No sé")
     val sinceOptions = listOf("Hoy", "Esta semana", "Más de 2 semanas", "Más de 3 meses")
     val worseOptions = listOf("Al mover", "Al cargar peso", "En reposo", "De noche")
-    val flagOptions = listOf("Mucha hinchazón", "No puedo apoyar o mover", "Hormigueo o pérdida de fuerza", "Sonó un crujido fuerte", "Se ve deformado")
-    private val urgent = setOf("No puedo apoyar o mover", "Hormigueo o pérdida de fuerza", "Se ve deformado")
+    val flagOptions = listOf("Mucha hinchazón", "No puedo apoyar o mover", "Hormigueo o pérdida de fuerza", "Sonó un crujido fuerte", "Se ve deformado", "Presión en el pecho o me falta el aire")
+    private val heart = flagOptions[5]
+    /** Señal que no es muscular hasta que un médico diga lo contrario: se detiene todo el entrenamiento. */
+    fun stopsAll(injuries: List<Injury>) = injuries.any { it.active && heart in it.flags }
+    private val urgent = setOf("No puedo apoyar o mover", "Hormigueo o pérdida de fuerza", "Se ve deformado", "Presión en el pecho o me falta el aire")
 
     private class Rule(
         val label: String, val muscles: Set<Muscle>, val patterns: Set<Pattern>, val condition: Condition? = null,
@@ -79,6 +82,7 @@ object InjuryRules {
             if (!has("sin hormigueo") && has("hormigue", "adormec", "se me duerme", "sin fuerza", "perdí fuerza", "pierdo fuerza")) add(flagOptions[2])
             if (has("cruji", "sonó", "tronó", "crack")) add(flagOptions[3])
             if (has("deform", "chueco", "se salió", "fuera de lugar")) add(flagOptions[4])
+            if (has("falta el aire", "me ahogo", "cuesta respirar", "presión en el pecho", "presion en el pecho", "aprieta el pecho", "opresión", "opresion", "dolor de pecho", "dolor en el pecho")) add(flagOptions[5])
         }
         val words = mapOf(
             "rodilla" to listOf("rodilla"), "hombro" to listOf("hombro"), "lumbar" to listOf("lumbar", "espalda baja", "cintura"),
@@ -90,7 +94,8 @@ object InjuryRules {
     }
 
     fun levelTitle(l: Int) = listOf("Molestia leve", "Cuidado, bajemos la carga", "Mejor que te vea un profesional")[l.coerceIn(0, 2)]
-    fun levelText(i: Injury) = when (i.level) {
+    fun levelText(i: Injury) = if (heart in i.flags) "La presión en el pecho o la falta de aire pueden venir del corazón. Si lo sientes ahora, llama a una ambulancia (131 en Chile) o ve a urgencias. No entrenes hasta que te vea un médico."
+    else when (i.level) {
         0 -> "Puedes seguir entrenando sin forzar la zona."
         1 -> "Sigues entrenando el resto del cuerpo mientras esta zona descansa."
         else -> "No entrenes esta zona hasta que te evalúe un médico o kinesiólogo." + if (isUrgent(i.flags)) " Por lo que marcaste, si no puedes apoyar, se ve deformado o pierdes fuerza, ve a urgencias." else ""
@@ -108,7 +113,8 @@ object InjuryRules {
     /** Qué sale, qué entra y a qué poner ojo. */
     fun changes(i: Injury): List<Pair<String, String>> {
         val r = i.groups.mapNotNull { rules[it] }
-        return if (i.level == 2) listOf(
+        return if (heart in i.flags) listOf("Pausa" to "Todo el entrenamiento, hasta que te vea un médico.")
+        else if (i.level == 2) listOf(
             "Pausa" to "Todo lo que use ${r.joinToString(" y ") { it.label }.ifBlank { "esta zona" }}, hasta que te evalúen.",
             "Sigue" to "Solo lo que no la toca y no te provoque dolor.",
         ) else listOf(
@@ -162,6 +168,7 @@ object InjuryRules {
 
     /** Aviso para una clase que exige la zona lesionada. */
     fun classWarning(cls: com.forja.app.data.GymClass, injuries: List<Injury>): String? {
+        if (stopsAll(injuries)) return "Marcaste presión en el pecho o falta de aire. No vayas a clases hasta que te vea un médico."
         val i = injuries.firstOrNull { it.active } ?: return null
         val legs = i.groups.any { it in lower } && (cls.impact || cls.work == com.forja.app.data.ClassWork.LEGS || cls.work == com.forja.app.data.ClassWork.STRENGTH)
         val upper = i.groups.any { it !in lower } && (cls.work == com.forja.app.data.ClassWork.STRENGTH || cls.group == "Combate")

@@ -155,6 +155,22 @@ class AppTest {
         assertTrue(repo.todayRoute()!!.startsWith("workout/"))
     }
 
+    @Test fun chestPain() { seed()
+        runBlocking {
+            val (fl, _) = InjuryRules.readNote("me falta el aire y siento presión en el pecho")
+            assertEquals(1, fl.size); assertEquals(2, InjuryRules.level(1, fl))
+            repo.saveInjury(Injury(day = today.toEpochDay() - 4, names = listOf("Pecho"), groups = listOf("pecho"), flags = fl, level = 2, nextCheck = today.toEpochDay() + 9))
+            assertNull(repo.resolvedToday().day); assertNull(repo.todayRoute())
+            assertEquals("En pausa", repo.todayInfo().title)
+            org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            listOf(Alert.PLAN, Alert.STREAK).forEach { Reminders.fire(app, it) }
+            assertEquals(0, org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.size)
+            repo.settings.setLastSettled(today.toEpochDay() - 4); repo.settleStreaks()
+            assertTrue(repo.dayFlow(today.minusDays(1)).first()!!.swappedRest)
+        }
+        show("pausa") { HomeScreen(rememberNavController()) {} }
+    }
+
     @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
     @Test fun routine() { seed(); show("rutina") { RoutineScreen(rememberNavController()) } }
     @Test fun more() { seed(); show("mas") { MoreScreen(rememberNavController()) } }

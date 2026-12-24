@@ -263,6 +263,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 ) { scope.launch { repo.logSession(SessionType.CLASS, c.name, com.forja.app.data.GymClasses.get(c.name).minutes, 7, "") } }
             }
             when {
+                com.forja.app.domain.InjuryRules.stopsAll(injuries) -> TodayCard(
+                    "EN PAUSA", "Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.",
+                    Icons.Rounded.Spa, Color(0xFFFF7A66), action = null, secondary = "Ver mi informe", onSecondary = { nav.navigate("injury") },
+                ) {}
                 resolved.replaced || (resolved.classes.isNotEmpty() && resolved.day == null && today?.swappedRest != true) -> Unit
                 today?.swappedRest == true -> TodayCard(
                     "HOY", "Cambiaste hoy por descanso", "Tu rutina quedó para otro día de esta semana. Tu racha está a salvo.",
@@ -395,7 +399,7 @@ private fun HeroHabit(
             AnimatedContent(count, transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) }, label = "count") { n ->
                 Text("$n", style = MaterialTheme.typography.displayLarge)
             }
-            Text(caption, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            Text(caption, style = MaterialTheme.typography.bodySmall, color = Fx.Soft, modifier = Modifier.padding(bottom = 10.dp))
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(999.dp)).background(if (done) color else color.copy(alpha = 0.14f)),

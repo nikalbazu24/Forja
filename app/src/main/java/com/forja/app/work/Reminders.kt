@@ -190,6 +190,7 @@ object Reminders {
         val today = repo.today()
         val day = repo.dayFlow(today).first()
         val streak = repo.currentStreaks()
+        if (kind in setOf(Alert.PLAN, Alert.CLASS, Alert.STREAK) && com.forja.app.domain.InjuryRules.stopsAll(repo.activeInjuries.first())) return
         val r = repo.resolvedToday()
         val rest = StreakRules.isRestDay(today, p.activeDays, day)
         val msg: Msg? = when (kind) {

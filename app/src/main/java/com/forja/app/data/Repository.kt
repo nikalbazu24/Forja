@@ -211,6 +211,7 @@ class ForjaRepository(
         val d = dao.day(t.toEpochDay())
         val r = resolvedToday()
         val cls = r.classes.firstOrNull()
+        if (com.forja.app.domain.InjuryRules.stopsAll(activeInjuries.first())) return TodayInfo("En pausa", "Hasta que te vea un médico", "rest")
         if (cls != null && (r.replaced || r.day == null)) return TodayInfo(cls.name, "Clase a las ${cls.time}", "class")
         if (d?.swappedRest == true) return TodayInfo("Descanso", "Cambiaste hoy por descanso", "rest")
         val day = r.day ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
@@ -360,11 +361,14 @@ class ForjaRepository(
         var day = last + 1
         val end = t.minusDays(1).toEpochDay()
         var shields = settings.shieldsNow()
+        // Con una señal de alarma médica la racha queda en pausa: nadie debe entrenar para no perderla.
+        val pausedFrom = activeInjuries.first().filter { com.forja.app.domain.InjuryRules.stopsAll(listOf(it)) }.minOfOrNull { it.day } ?: Long.MAX_VALUE
         while (day <= end) {
             val date = LocalDate.ofEpochDay(day)
             val e = dao.day(day)
             var updated = e ?: DayEntry(day)
-            if (!StreakRules.trainOk(e, date, p.activeDays) && shields > 0 && hadStreakBefore(date, p)) {
+            if (day >= pausedFrom && !updated.trained) updated = updated.copy(swappedRest = true)
+            else if (!StreakRules.trainOk(e, date, p.activeDays) && shields > 0 && hadStreakBefore(date, p)) {
                 shields--; updated = updated.copy(shieldUsedTrain = true)
             }
             if (!StreakRules.foodOk(e) && shields > 0 && hadFoodBefore(date)) {

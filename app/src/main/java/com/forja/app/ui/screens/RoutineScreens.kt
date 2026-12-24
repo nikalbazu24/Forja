@@ -594,7 +594,7 @@ private fun ExerciseTabs(d: RoutineDay, onOpen: (block: Int, pos: Int) -> Unit) 
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(ex.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    Text(ex.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                     Text(ex.primary.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub, maxLines = 1)
                 }
                 Text(dose(pe), style = MaterialTheme.typography.labelLarge, color = Fx.Gold)

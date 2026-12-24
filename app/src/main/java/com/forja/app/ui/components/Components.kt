@@ -144,7 +144,7 @@ fun Modifier.pressable(onClick: () -> Unit, enabled: Boolean = true): Modifier {
 
 @Composable
 fun ForjaCard(
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     background: Brush? = null,
     color: Color = Fx.Surface,
     border: Color? = null,

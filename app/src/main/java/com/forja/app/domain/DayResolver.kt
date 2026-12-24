@@ -26,6 +26,7 @@ object DayResolver {
             e?.swappedRest == true -> -1
             else -> plan.days.indexOfFirst { it.weekday == date.dayOfWeek.value }
         }
+        if (InjuryRules.stopsAll(injuries)) return ResolvedDay(-1, null, classes, replaced)
         val raw = plan?.days?.getOrNull(idx)
         return ResolvedDay(idx, raw?.let { if (it.sport != null) it else adjust(it, classes, injuries, p) }, classes, replaced)
     }
