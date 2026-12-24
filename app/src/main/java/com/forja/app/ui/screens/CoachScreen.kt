@@ -75,10 +75,10 @@ fun CoachScreen(nav: NavController) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             snap?.let { s ->
                 val found = Insights.all(s).take(3)
-                item { Text("Lo que veo en tus registros", style = MaterialTheme.typography.titleLarge) }
-                items(found) { i -> CoachNote(i.title, i.text, i.action) { i.route?.let { nav.navigate(it) } } }
+                item(key = "titulo") { Text("Lo que veo en tus registros", style = MaterialTheme.typography.titleLarge) }
+                items(found, key = { "nota-" + it.title }) { i -> CoachNote(i.title, i.text, i.action) { i.route?.let { nav.navigate(it) } } }
             }
-            item {
+            item(key = "preguntas") {
                 Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Pregúntame", style = MaterialTheme.typography.titleLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,9 +86,9 @@ fun CoachScreen(nav: NavController) {
                     }
                 }
             }
-            items(messages) { m -> Bubble(m) }
-            if (typing) item { TypingDots() }
-            if (messages.isNotEmpty() && !typing) item { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ messages.clear(); repo.resetCoach() }).padding(vertical = 10.dp)) }
+            items(messages.size, key = { "mensaje-$it" }) { i -> Bubble(messages[i]) }
+            if (typing) item(key = "escribiendo") { TypingDots() }
+            if (messages.isNotEmpty() && !typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ messages.clear(); repo.resetCoach() }).padding(vertical = 10.dp)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
