@@ -16,6 +16,7 @@ jobs:
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
           grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true
+          sed -n '/What went wrong/,/\* Try/p' test-log.txt | head -40 >> out/log.txt || true
           python3 - <<'PY' >> out/log.txt
           import glob,re
           import xml.etree.ElementTree as E
