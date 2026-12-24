@@ -238,7 +238,7 @@ class AppTest {
     @Test fun coachLoad() {
         seed(); val day = runBlocking { repo.resolvedToday().day!! }
         val pe = day.main.first { x -> ExerciseLibrary.get(x.exerciseId)!!.let { !it.timed && it.kind != ExKind.CARDIO && it.kind != ExKind.MOBILITY } }
-        runBlocking { listOf(4L, 8L).forEach { d -> (0 until pe.sets).forEach { i -> repo.backupDao.upsertSet(SetLog(today.minusDays(d).toEpochDay(), pe.exerciseId, i, 10f, pe.reps + 1)) } } }
+        runBlocking { listOf(2L, 4L).forEach { d -> (0 until pe.sets).forEach { i -> repo.backupDao.upsertSet(SetLog(today.minusDays(d).toEpochDay(), pe.exerciseId, i, 10f, pe.reps + 1)) } } }
         val tip = runBlocking { repo.tips.first() }.first { it.id == "load" }
         assertNull(runBlocking { repo.acceptedLoad(pe) })
         show("coach_peso", act = {

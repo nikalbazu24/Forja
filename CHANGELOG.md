@@ -1,5 +1,13 @@
 # Cambios
 
+## Nuevo Coach (diciembre de 2026)
+- Todos los consejos de la app en Coach, ordenados en Entrenar, Progreso, Recuperar, Comer y Cuidarte. Salieron de Inicio, Entrenar, Progreso y el resumen de comida.
+- Un consejo destacado para hoy, que se puede aplicar o dejar para otro día. El peso que aceptas aparece ya puesto en la sesión.
+- Cada consejo dice de qué dato tuyo sale y se puede guardar.
+- Un punto en el ícono del Coach avisa cuando hay consejos nuevos.
+- Preguntar tiene su propio espacio.
+- Las advertencias de cada ejercicio y de tus lesiones siguen donde se necesitan.
+
 ## Entrada, perfil y ajustes (diciembre de 2026)
 - Animación de entrada con el latido y el hexágono del ícono. Se salta con un toque y se puede apagar en Ajustes.
 - Perfil personalizable: color y dibujo de portada, foto, inicial o ícono, frase, datos y logros favoritos.

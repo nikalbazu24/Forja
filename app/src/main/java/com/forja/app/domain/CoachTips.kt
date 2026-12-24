@@ -75,7 +75,7 @@ object CoachTips {
                 a.title == "Asma" -> Tip("asthma", TipArea.CARE, "medical", a.title, "Calentamiento largo", a.text, "Sale de lo que marcaste en Tu salud.")
                 a.title == "Equilibrio" -> Tip("balance60", TipArea.CARE, "spa", a.title, "Ejercicios a una pierna", a.text, "Sale de tu edad.")
                 a.title.startsWith("Cuida tus") -> Tip("joints", TipArea.CARE, "spa", a.title, "Bajo impacto para partir", a.text, "Sale de tu peso y estatura.")
-                else -> Tip("sport", TipArea.RECOVER, "sport", "Antes y después de ${a.title.removePrefix("Tu ")}", "Calienta 10 minutos", a.text, "Sale de tu deporte de la semana.")
+                else -> Tip("sport", TipArea.RECOVER, "sport", "Antes y después de tu ${a.title.removePrefix("Tu ")}", "Calienta 10 minutos", a.text, "Sale de tu deporte de la semana.")
             }
         }
         if (plan != null) {
