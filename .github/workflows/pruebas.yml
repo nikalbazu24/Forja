@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew -PforjaNativeAi=false :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
+      - run: chmod +x gradlew && for i in 1 2 3 4 5; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 40; done
+      - run: ./gradlew -PforjaNativeAi=false :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
           grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true

@@ -233,11 +233,11 @@ class AppTest {
         rule.onNodeWithText("Siguiente").performClick(); snap("x"); rule.onNodeWithText("Siguiente").performClick(); snap("x")
         rule.onNodeWithText("Crear mi perfil").performClick(); snap("bienvenida_nombre")
     }) { OnboardingScreen() } }
-    @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEdit() { seed(); val before = runBlocking { repo.routine.first() }; show("mis_datos", act = {
+    @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEdit() { seed(); val before = runBlocking { repo.activeRoutine.first() }; show("mis_datos", act = {
         rule.onNodeWithContentDescription("Más estatura").performClick(); snap("mis_datos_cambio")
         rule.onNodeWithText("Guardar cambios").performClick(); repeat(10) { Thread.sleep(80); rule.waitForIdle() }
         assertEquals(170, runBlocking { repo.profile.first() }.heightCm)
-        assertEquals(before, runBlocking { repo.routine.first() })
+        assertEquals(before, runBlocking { repo.activeRoutine.first() })
     }) { ProfileScreen {} } }
     @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEditDark() { seed(); show("mis_datos_noche", dark = true) { ProfileScreen {} } }
 

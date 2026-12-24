@@ -87,7 +87,8 @@ fun IntroFrame(time: () -> Float, modifier: Modifier = Modifier) {
             // El latido que cruza la pantalla.
             val gone = part(750f, 300f)
             if (gone < 1f) {
-                fun x(v: Float) = c.x + (v - 195f).dp.toPx(); fun y(v: Float) = c.y + (v - 370f).dp.toPx()
+                fun x(v: Float) = c.x + (v - 195f).dp.toPx()
+                fun y(v: Float) = c.y + (v - 370f).dp.toPx()
                 val line = Path().apply { moveTo(-20f, y(372f)); listOf(130f to 372f, 148f to 326f, 176f to 424f, 200f to 346f, 214f to 372f).forEach { (a, b) -> lineTo(x(a), y(b)) }; lineTo(size.width + 20f, y(372f)) }
                 drawPath(cut(line, part(0f, 750f)), Fx.Action.copy(alpha = 1f - gone), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
