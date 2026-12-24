@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -178,7 +180,29 @@ class AppTest {
 
     @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
     @Test fun routine() { seed(); show("rutina") { RoutineScreen(rememberNavController()) } }
-    @Test fun me() { seed(); show("perfil") { MeScreen(rememberNavController()) {} } }
+    @Test fun me() { seed(); show("perfil", act = {
+        rule.onNodeWithText("Personalizar").performClick(); snap("perfil_portada")
+        rule.onNodeWithContentDescription("Violeta").performClick(); rule.onNodeWithText("Cerros").performClick(); snap("perfil_portada2")
+        rule.onNodeWithText("Avatar").performClick(); snap("x"); rule.onNodeWithContentDescription("Fuego").performClick(); rule.onNodeWithText("Cuadrado suave").performClick(); snap("perfil_avatar")
+        rule.onNodeWithText("Frase").performClick(); snap("x"); rule.onNodeWithText("Un día a la vez.").performClick(); snap("perfil_frase")
+        rule.onNodeWithText("Datos").performClick(); snap("x"); rule.onNodeWithText("Minutos").performClick(); snap("perfil_datos_tarjeta")
+        rule.onNodeWithText("Listo").performClick(); snap("perfil_listo")
+        val l = runBlocking { repo.settings.look.first() }
+        assertEquals(ProfileLook(color = "#6B4AA8", cover = "hills", avatar = "fire", soft = true, phrase = "Un día a la vez.", stats = listOf("sessions", "week", "minutes")), l)
+    }) { MeScreen(rememberNavController()) {} } }
+    @Test fun meDark() { seed(); show("perfil_noche", dark = true) { MeScreen(rememberNavController()) {} } }
+    @Test fun settings() { seed(); show("ajustes") { SettingsScreen(rememberNavController()) {} } }
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun intro() {
+        var t by androidx.compose.runtime.mutableFloatStateOf(0f)
+        show("intro_0") { IntroFrame({ t }) }
+        listOf(400f, 850f, 1150f, 1500f, 1850f, 2900f).forEach { t = it; rule.waitForIdle(); captureScreenRoboImage("shots/intro_${it.toInt()}.png") }
+    }
+    @Test fun lookRules() {
+        var l = ProfileLook(stats = listOf("a")); l = l.toggleStat("a"); assertEquals(listOf("a"), l.stats)
+        "bcd".forEach { l = l.toggleStat("$it") }; assertEquals(listOf("b", "c", "d"), l.stats)
+        assertFalse(changesRoutine(profile, profile.copy(name = "Otro", weightKg = 70f, sleepHours = 8f)))
+        assertTrue(changesRoutine(profile, profile.copy(trainingDays = listOf(1, 3))))
+    }
     @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
         rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithText("Frente").performClick(); snap("x"); rule.onNodeWithText("Espalda").assertExists()
@@ -209,7 +233,13 @@ class AppTest {
         rule.onNodeWithText("Siguiente").performClick(); snap("x"); rule.onNodeWithText("Siguiente").performClick(); snap("x")
         rule.onNodeWithText("Crear mi perfil").performClick(); snap("bienvenida_nombre")
     }) { OnboardingScreen() } }
-    @Test fun profileEdit() { seed(); show("perfil_datos") { ProfileScreen {} } }
+    @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEdit() { seed(); val before = runBlocking { repo.routine.first() }; show("mis_datos", act = {
+        rule.onNodeWithContentDescription("Más estatura").performClick(); snap("mis_datos_cambio")
+        rule.onNodeWithText("Guardar cambios").performClick(); repeat(10) { Thread.sleep(80); rule.waitForIdle() }
+        assertEquals(170, runBlocking { repo.profile.first() }.heightCm)
+        assertEquals(before, runBlocking { repo.routine.first() })
+    }) { ProfileScreen {} } }
+    @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEditDark() { seed(); show("mis_datos_noche", dark = true) { ProfileScreen {} } }
 
     @Test fun coachAnswers() = runBlocking {
         seed()

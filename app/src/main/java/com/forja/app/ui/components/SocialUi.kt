@@ -88,7 +88,7 @@ fun encodePhoto(context: Context, uri: Uri): String? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun rememberPhoto(photo: String) = remember(photo) {
+internal fun rememberPhoto(photo: String) = remember(photo) {
     if (photo.isBlank()) null else runCatching {
         val bytes = Base64.decode(photo, Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()

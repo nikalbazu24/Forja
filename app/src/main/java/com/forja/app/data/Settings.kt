@@ -43,6 +43,8 @@ class Settings(private val context: Context) {
         val favorites = stringPreferencesKey("favorite_exercises")
         val workout = stringPreferencesKey("workout_state")
         val seenAch = stringPreferencesKey("seen_achievements")
+        val look = stringPreferencesKey("profile_look")
+        val intro = booleanPreferencesKey("intro_on")
     }
 
     private val ds get() = context.dataStore
@@ -77,6 +79,10 @@ class Settings(private val context: Context) {
 
     val theme: Flow<String> = ds.data.map { it[K.theme] ?: "SYSTEM" }
     suspend fun setTheme(v: String) = ds.edit { it[K.theme] = v }
+    val look: Flow<ProfileLook> = ds.data.map { p -> p[K.look]?.let { runCatching { ForjaJson.decodeFromString<ProfileLook>(it) }.getOrNull() } ?: ProfileLook() }
+    suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
+    val intro: Flow<Boolean> = ds.data.map { it[K.intro] ?: true }
+    suspend fun setIntro(on: Boolean) = ds.edit { it[K.intro] = on }
     val favorites: Flow<Set<String>> = ds.data.map { p -> p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet() }
     suspend fun toggleFavorite(id: String) = ds.edit { p ->
         val f = p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet()

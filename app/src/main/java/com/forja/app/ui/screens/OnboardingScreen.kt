@@ -326,18 +326,16 @@ private fun PlanLine(d: com.forja.app.data.RoutineDay) {
 /** Selector del tipo de rutina con vista previa de la semana. */
 @Composable
 fun SplitPicker(p: Profile, onPick: (com.forja.app.data.Split) -> Unit) {
-    val colors = listOf(Fx.Gold, Fx.Ember, Fx.Sky, Fx.Violet, Fx.Lime)
-    val icons = listOf(Icons.Rounded.AutoAwesome, Icons.Rounded.Accessibility, Icons.Rounded.SwapVert, Icons.Rounded.Sync, Icons.Rounded.FitnessCenter)
-    com.forja.app.data.Split.entries.forEachIndexed { i, sp ->
+    com.forja.app.data.Split.entries.forEach { sp ->
         val on = p.split == sp
-        val c = colors[i]
+        val (icon, c) = splitLook(sp)
         Row(
             Modifier.fillMaxWidth().clip(Rx.Control).background(if (on) c.copy(alpha = 0.08f) else Fx.Surface)
                 .border(1.5.dp, if (on) c else Fx.Line, Rx.Control).pressable({ onPick(sp) }).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(46.dp).clip(Rx.Small).background(c.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icons[i], null, tint = c, modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = c, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -366,7 +364,15 @@ fun SplitPicker(p: Profile, onPick: (com.forja.app.data.Split) -> Unit) {
     }
 }
 
-private fun splitWeek(sp: com.forja.app.data.Split, n: Int): List<String> {
+internal fun splitLook(sp: com.forja.app.data.Split): Pair<ImageVector, Color> = when (sp) {
+    com.forja.app.data.Split.AUTO -> Icons.Rounded.AutoAwesome to Fx.Gold
+    com.forja.app.data.Split.FULL_BODY -> Icons.Rounded.Accessibility to Fx.Ember
+    com.forja.app.data.Split.UPPER_LOWER -> Icons.Rounded.SwapVert to Fx.Sky
+    com.forja.app.data.Split.PPL -> Icons.Rounded.Sync to Fx.Violet
+    com.forja.app.data.Split.GROUPS -> Icons.Rounded.FitnessCenter to Fx.Lime
+}
+
+internal fun splitWeek(sp: com.forja.app.data.Split, n: Int): List<String> {
     fun cyc(vararg x: String) = (0 until n).map { x[it % x.size] }
     return when (sp) {
         com.forja.app.data.Split.AUTO -> emptyList()
@@ -540,7 +546,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
     }
 }
 
-private fun sportLook(s: Sport): Pair<ImageVector, Color> = when (s) {
+internal fun sportLook(s: Sport): Pair<ImageVector, Color> = when (s) {
     Sport.BASKETBALL -> Icons.Rounded.SportsBasketball to Fx.Ember
     Sport.FOOTBALL -> Icons.Rounded.SportsSoccer to Fx.Lime
     Sport.VOLLEYBALL -> Icons.Rounded.SportsVolleyball to Fx.Gold
@@ -586,36 +592,9 @@ private fun NumberField(label: String, value: String, colors: androidx.compose.m
     )
 }
 
-@Composable
-fun ProfileScreen(onBack: () -> Unit) {
-    val repo = LocalRepo.current
-    val scope = rememberCoroutineScope()
-    val saved by repo.profile.collectAsState(initial = null)
-    var p by remember(saved) { mutableStateOf(saved ?: Profile()) }
-    var regenerate by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        TopBar("Mi perfil", onBack)
-        if (saved == null) return@Column
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            (1..7).forEach { ProfileStep(it, p) { np -> p = np } }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Crear una rutina nueva con estos datos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(regenerate, { regenerate = it }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Ember))
-            }
-        }
-        PrimaryButton("Guardar", Modifier.fillMaxWidth().padding(20.dp), enabled = p.name.isNotBlank()) {
-            scope.launch {
-                if (regenerate) repo.generateRoutine(p)
-                repo.settings.saveProfile(p)
-                onBack()
-            }
-        }
-    }
-}
-
 // ─────────────────────────── Opciones con personalidad ───────────────────────────
 
-private fun goalLook(g: Goal): Pair<ImageVector, Color> = when (g) {
+internal fun goalLook(g: Goal): Pair<ImageVector, Color> = when (g) {
     Goal.LOSE_WEIGHT -> Icons.Rounded.LocalFireDepartment to Fx.Ember
     Goal.TONE -> Icons.Rounded.Bolt to Fx.Pink
     Goal.MUSCLE -> Icons.Rounded.FitnessCenter to Fx.Gold
@@ -623,13 +602,13 @@ private fun goalLook(g: Goal): Pair<ImageVector, Color> = when (g) {
     Goal.HEALTH -> Icons.Rounded.FavoriteBorder to Fx.Lime
 }
 
-private fun levelLook(l: Level): Pair<ImageVector, Color> = when (l) {
+internal fun levelLook(l: Level): Pair<ImageVector, Color> = when (l) {
     Level.BEGINNER -> Icons.Rounded.Spa to Fx.Lime
     Level.INTERMEDIATE -> Icons.AutoMirrored.Rounded.TrendingUp to Fx.Gold
     Level.ADVANCED -> Icons.Rounded.EmojiEvents to Fx.Ember
 }
 
-private fun gearLook(e: Equipment): Pair<ImageVector, Color> = when (e) {
+internal fun gearLook(e: Equipment): Pair<ImageVector, Color> = when (e) {
     Equipment.NONE -> Icons.Rounded.Home to Fx.Lime
     Equipment.DUMBBELLS -> Icons.Rounded.FitnessCenter to Fx.Gold
     Equipment.BANDS -> Icons.Rounded.Cable to Fx.Pink
@@ -775,30 +754,34 @@ private fun BirthCard(p: Profile, onPick: (java.time.LocalDate) -> Unit) {
         }
         Icon(Icons.Rounded.EditCalendar, null, tint = color)
     }
-    if (open) {
-        val initial = (date ?: java.time.LocalDate.now().minusYears(30)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = initial,
-            yearRange = 1920..java.time.LocalDate.now().year - 8,
-            initialDisplayMode = DisplayMode.Input,
+    if (open) BirthDialog(date, { open = false }, onPick)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BirthDialog(date: java.time.LocalDate?, onClose: () -> Unit, onPick: (java.time.LocalDate) -> Unit) {
+    val initial = (date ?: java.time.LocalDate.now().minusYears(30)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial,
+        yearRange = 1920..java.time.LocalDate.now().year - 8,
+        initialDisplayMode = DisplayMode.Input,
+    )
+    DatePickerDialog(
+        onDismissRequest = { onClose() },
+        confirmButton = {
+            TextButton({
+                state.selectedDateMillis?.let { ms -> onPick(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
+                onClose()
+            }) { Text("Listo", color = Fx.Ember) }
+        },
+        dismissButton = { TextButton({ onClose() }) { Text("Cancelar", color = Fx.Sub) } },
+        colors = DatePickerDefaults.colors(containerColor = Fx.Surface),
+    ) {
+        DatePicker(
+            state = state,
+            title = { Text("Tu fecha de nacimiento", modifier = Modifier.padding(start = 24.dp, top = 20.dp), style = MaterialTheme.typography.titleLarge) },
+            colors = DatePickerDefaults.colors(containerColor = Fx.Surface, selectedDayContainerColor = Fx.Ember, todayDateBorderColor = Fx.Ember),
         )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton({
-                    state.selectedDateMillis?.let { ms -> onPick(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate()) }
-                    open = false
-                }) { Text("Listo", color = Fx.Ember) }
-            },
-            dismissButton = { TextButton({ open = false }) { Text("Cancelar", color = Fx.Sub) } },
-            colors = DatePickerDefaults.colors(containerColor = Fx.Surface),
-        ) {
-            DatePicker(
-                state = state,
-                title = { Text("Tu fecha de nacimiento", modifier = Modifier.padding(start = 24.dp, top = 20.dp), style = MaterialTheme.typography.titleLarge) },
-                colors = DatePickerDefaults.colors(containerColor = Fx.Surface, selectedDayContainerColor = Fx.Ember, todayDateBorderColor = Fx.Ember),
-            )
-        }
     }
 }
 
@@ -891,7 +874,7 @@ private fun WeeklyMeter(p: Profile) {
     }
 }
 
-private fun conditionLook(c: Condition): Pair<ImageVector, Color> = when (c) {
+internal fun conditionLook(c: Condition): Pair<ImageVector, Color> = when (c) {
     Condition.KNEE -> Icons.AutoMirrored.Rounded.DirectionsWalk to Fx.Ember
     Condition.LOWER_BACK -> Icons.Rounded.AirlineSeatReclineExtra to Fx.Gold
     Condition.SHOULDER -> Icons.Rounded.AccessibilityNew to Fx.Pink

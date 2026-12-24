@@ -79,7 +79,7 @@ class LocalCoach : CoachEngine {
                 null -> "Aún no haces el chequeo de hoy. Son 20 segundos en Inicio y con eso te digo si conviene entrenar normal, suave o descansar."
             }
             CoachTopic.SPORT -> c.profile.sportPlans.let { sp ->
-                if (sp.isEmpty()) "No tienes deportes en tu plan. Puedes agregarlos en Perfil."
+                if (sp.isEmpty()) "No tienes deportes en tu plan. Puedes agregarlos en Perfil, Mis datos."
                 else "Tienes " + sp.joinToString(" y ") { "${it.sport.label.lowercase()} (${it.days.joinToString(", ") { d -> day(d) }})" } + ". Esos días el deporte es tu entrenamiento. En las últimas dos semanas registraste ${c.sports14}."
             }
             CoachTopic.ADAPTATION -> MoodRules.recommend(c.checkin?.mood ?: 0, c.checkin).let { r ->
@@ -87,7 +87,7 @@ class LocalCoach : CoachEngine {
                 else "Para cómo te sientes hoy, te propongo: ${r.label.lowercase()}. ${r.sub}"
             }
             CoachTopic.SOCIAL -> "En Equipo ves los avances de tus amigos y ellos ven solo lo que tú compartes. Nunca tu peso, tu salud ni tu ánimo."
-            CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Widgets."
+            CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Ajustes, Widgets."
             CoachTopic.ROUTINE -> c.plan?.let { p ->
                 "Tu plan reparte ${p.days.count { it.sport == null }} días de rutina" + (p.days.count { it.sport != null }.takeIf { it > 0 }?.let { " y $it de deporte" } ?: "") + ". " +
                     p.summary.ifBlank { "Está armado con tus objetivos, tu nivel y tu equipamiento." } + " En Entrenar puedes cambiar ejercicios, series o crear una rutina nueva."
@@ -97,7 +97,7 @@ class LocalCoach : CoachEngine {
             } ?: "Dime el nombre del ejercicio, por ejemplo «cómo hago la sentadilla goblet», y te muestro los pasos."
             CoachTopic.SCHEDULE -> {
                 val d = c.profile.activeDays.map { day(it) }
-                (if (d.isEmpty()) "Aún no eliges tus días." else "Tus días activos son ${d.joinToString(", ")}.") + " Si hoy no puedes, en Inicio toca «Cambiar lo de hoy» y lo movemos. Para cambiar tus días fijos, entra a Perfil."
+                (if (d.isEmpty()) "Aún no eliges tus días." else "Tus días activos son ${d.joinToString(", ")}.") + " Si hoy no puedes, en Inicio toca «Cambiar lo de hoy» y lo movemos. Para cambiar tus días fijos, entra a Perfil, Mis datos."
             }
             CoachTopic.RESTART -> c.daysSinceLast?.takeIf { it >= 5 }?.let {
                 "Tu último registro fue hace $it días. Vuelve con la versión suave y un poco menos de peso; en una o dos sesiones retomas el ritmo. No hay nada que recuperar de golpe."

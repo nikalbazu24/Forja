@@ -34,7 +34,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.forja.app.data.ForjaRepository
-import com.forja.app.ui.components.LogoMark
 import com.forja.app.ui.screens.ExerciseDetailScreen
 import com.forja.app.ui.screens.LogScreen
 import com.forja.app.ui.screens.MainTabs
@@ -54,6 +53,9 @@ class MainActivity : ComponentActivity() {
         val repo = (application as ForjaApp).repo
         Invite.parse(intent?.data)?.let { Invite.code = it }
         if (savedInstanceState == null) intent?.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
+        // La entrada se ve al abrir la app desde cero, no al llegar por un aviso o una invitación.
+        if (firstOpen && savedInstanceState == null && com.forja.app.work.DeepLink.route == null && Invite.code == null) com.forja.app.ui.screens.IntroState.pending = true
+        firstOpen = false
         setContent {
             val theme by repo.settings.theme.collectAsState(initial = null)
             ForjaTheme(runCatching { com.forja.app.ui.theme.ThemeMode.valueOf(theme ?: "SYSTEM") }.getOrDefault(com.forja.app.ui.theme.ThemeMode.SYSTEM)) {
@@ -63,6 +65,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private companion object { var firstOpen = true }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -75,20 +79,27 @@ class MainActivity : ComponentActivity() {
 private fun ForjaRoot() {
     val repo = LocalRepo.current
     val onboarded: Boolean? by repo.settings.onboarded.collectAsState(initial = null)
+    val introOn: Boolean? by repo.settings.intro.collectAsState(initial = null)
+    val flags = com.forja.app.ui.screens.IntroState
     LaunchedEffect(Unit) { repo.refreshAge(); repo.settleStreaks() }
+    LaunchedEffect(introOn) { if (introOn == false) flags.pending = false }
 
     AnimatedContent(
-        targetState = onboarded,
+        targetState = if (introOn == null) Stage.WAIT else if (flags.pending && introOn == true) Stage.INTRO else when (onboarded) { null -> Stage.WAIT; false -> Stage.SETUP; true -> Stage.APP },
         transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(250)) },
         label = "root",
     ) { state ->
         when (state) {
-            null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LogoMark(88.dp, beating = true) }
-            false -> OnboardingScreen()
-            true -> AppNav()
+            Stage.WAIT -> Box(Modifier.fillMaxSize())
+            Stage.INTRO -> com.forja.app.ui.screens.IntroScreen { flags.pending = false }
+            Stage.SETUP -> OnboardingScreen()
+            Stage.APP -> AppNav()
         }
     }
+    if (flags.replay) com.forja.app.ui.screens.IntroScreen { flags.replay = false }
 }
+
+private enum class Stage { WAIT, INTRO, SETUP, APP }
 
 @Composable
 private fun AppNav() {
@@ -141,6 +152,7 @@ private fun AppNav() {
         composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
         composable("classes") { com.forja.app.ui.screens.ClassesScreen { nav.popBackStack() } }
         composable("injury") { com.forja.app.ui.screens.InjuryScreen { nav.popBackStack() } }
+        composable("settings") { com.forja.app.ui.screens.SettingsScreen(nav) { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }
         composable("records") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }
         composable("progress/strength") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }

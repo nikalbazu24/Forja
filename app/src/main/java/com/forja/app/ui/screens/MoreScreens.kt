@@ -97,62 +97,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Perfil: tus datos, cómo se ve y se comporta la app, y ayuda. */
-@Composable
-fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
-    val repo = LocalRepo.current
-    val context = LocalContext.current
-    val app = context.applicationContext as com.forja.app.ForjaApp
-    val scope = rememberCoroutineScope()
-    val reminders by repo.settings.reminders.collectAsState(initial = true)
-    val streak by repo.streaks.collectAsState(initial = StreakState())
-    val profile by repo.profile.collectAsState(initial = com.forja.app.data.Profile())
-    val photo by repo.settings.photo.collectAsState(initial = "")
-    val theme by repo.settings.theme.collectAsState(initial = "SYSTEM")
-    val google by app.backup.state.collectAsState(initial = com.forja.app.backup.BackupState(null, 0))
-    var photoSheet by remember { mutableStateOf(false) }
-    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var upToDate by remember { mutableStateOf(false) }
-    com.forja.app.ui.components.ScreenScaffold("Perfil", onBack) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            com.forja.app.ui.components.MyPhotoButton(profile.name, photo, 76.dp) { photoSheet = true }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(profile.name.ifBlank { "Tu nombre" }, style = MaterialTheme.typography.headlineSmall)
-                Text(profile.allGoals.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
-            }
-        }
-        if (photoSheet) com.forja.app.ui.components.PhotoSheet(photo.isNotBlank(), onDismiss = { photoSheet = false }) { ph -> scope.launch { app.social.setPhoto(ph) } }
-        Text("Mejor racha: ${streak.bestTrain} días entrenando y ${streak.bestFood} sin chatarra. Tienes ${streak.shields} de 2 escudos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-
-        Text("Lo tuyo", style = MaterialTheme.typography.titleLarge)
-        Group {
-            LineRow(Icons.Rounded.Person, "Datos, objetivo y días", "Nivel, equipamiento, deportes y salud", Fx.Ember, onClick = { nav.navigate("profile") }); Hair()
-            LineRow(Icons.Rounded.CloudUpload, if (google.email == null) "Iniciar sesión con Google" else "Respaldo con Google", google.email ?: "Para no perder nada si cambias de teléfono", Fx.Sky, onClick = { nav.navigate("backup") }); Hair()
-            LineRow(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue, onClick = { nav.navigate("team") }); Hair()
-            LineRow(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet, onClick = { nav.navigate("measures") }); Hair()
-            LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
-            LineRow(androidx.compose.material.icons.Icons.Rounded.Groups, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
-        }
-        Text("La app", style = MaterialTheme.typography.titleLarge)
-        com.forja.app.ui.components.Segmented(com.forja.app.ui.theme.ThemeMode.entries.map { it.label }, com.forja.app.ui.theme.ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(com.forja.app.ui.theme.ThemeMode.entries[i].name) } }
-        Group {
-            LineRow(Icons.Rounded.Notifications, "Avisos", if (reminders) "Tono, horas y qué recordar" else "Están apagados", Fx.Gold, onClick = { nav.navigate("alerts") }); Hair()
-            LineRow(Icons.Rounded.Widgets, "Widgets", "Tu racha en la pantalla de inicio", Fx.Blue, onClick = { nav.navigate("widgets") }); Hair()
-            LineRow(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión ${BuildConfig.VERSION_NAME}", Fx.Lime, onClick = {
-                if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
-            }); Hair()
-            LineRow(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con los datos de tu teléfono", Fx.Sub, onClick = {
-                val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
-                val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            })
-        }
-        update?.let { UpdateDialog(it) { update = null } }
-    }
-}
-
 @Composable
 private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
     ForjaCard(modifier, padding = PaddingValues(14.dp)) {

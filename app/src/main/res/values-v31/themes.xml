@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La entrada animada muestra el ícono: el arranque del sistema solo pone el fondo, para no verlo dos veces. -->
+    <style name="Theme.Forja" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/forja_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/forja_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+    </style>
+</resources>
