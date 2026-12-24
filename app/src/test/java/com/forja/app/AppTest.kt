@@ -1,0 +1,187 @@
+package com.forja.app
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.navigation.compose.rememberNavController
+import androidx.test.core.app.ApplicationProvider
+import com.forja.app.data.*
+import com.forja.app.domain.*
+import com.forja.app.ui.screens.*
+import com.forja.app.ui.theme.ForjaTheme
+import com.forja.app.ui.theme.Fx
+import com.forja.app.work.Alert
+import com.forja.app.work.Reminders
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h1500dp-xhdpi")
+class AppTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = ApplicationProvider.getApplicationContext<ForjaApp>()
+    private val repo get() = app.repo
+    private val today = LocalDate.now()
+
+    private val profile = Profile(name = "Nicolás", level = Level.INTERMEDIATE, goal = Goal.TONE, goals = listOf(Goal.TONE, Goal.MUSCLE), trainingDays = listOf(2, 4, 6, 7), daysPerWeek = 4,
+        equipment = setOf(Equipment.GYM), sportPlans = listOf(SportPlan(Sport.BASKETBALL, listOf(1), 90)))
+
+    private fun seed() = runBlocking {
+        repo.settings.saveProfile(profile.copy(trainingDays = (listOf(today.dayOfWeek.value) + listOf(2, 4, 6)).distinct(), sportPlans = listOf(SportPlan(Sport.BASKETBALL, listOf(if (today.dayOfWeek.value == 1) 3 else 1), 90))))
+        repo.settings.setTourDone(); repo.settings.setGym(GymSchedule.pianura)
+        repo.generateRoutine()
+        val dao = repo.backupDao
+        (1..23).forEach { n ->
+            val d = today.minusDays(n.toLong()); if (n == 5 || n == 6) return@forEach
+            val f = if (n % 6 == 0) 3 else if (n % 7 == 0) 2 else 1
+            dao.upsertDay(DayEntry(d.toEpochDay(), trained = n % 2 == 0, ateWell = f == 1, foodLevel = f, foodWhy = if (f == 3) "Con amigos" else ""))
+            if (n % 2 == 0) dao.insertSession(SessionEntry(epochDay = d.toEpochDay(), type = if (n % 4 == 0) "CLASS" else "ROUTINE", title = if (n % 4 == 0) "Body Pump" else "Tren superior", minutes = 50, effort = 7))
+        }
+        val m = listOf(mapOf("peso" to 83.6f, "grasa" to 24.1f, "musculo" to 36.1f, "cintura" to 92f), mapOf("peso" to 82.9f, "grasa" to 23.4f, "musculo" to 36.4f, "cintura" to 90.5f), mapOf("peso" to 82.1f, "grasa" to 22.6f, "musculo" to 36.8f, "cintura" to 89f))
+        m.forEachIndexed { i, v -> repo.saveMeasure(MeasureEntry(epochDay = today.minusDays(28L * (3 - i)).toEpochDay(), valuesJson = MeasureRules.encode(v))) }
+        val day = repo.resolvedToday().day!!
+        day.main.forEach { pe -> dao.upsertSet(SetLog(today.minusDays(7).toEpochDay(), pe.exerciseId, 0, 10f, 10)) }
+    }
+
+    private fun show(name: String, act: () -> Unit = {}, c: @Composable () -> Unit) {
+        rule.setContent { ForjaTheme { CompositionLocalProvider(LocalRepo provides repo) { Box(Modifier.fillMaxSize().background(Fx.Bg)) { c() } } } }
+        rule.mainClock.autoAdvance = true
+        repeat(15) { Thread.sleep(80); rule.waitForIdle() }
+        captureScreenRoboImage("shots/$name.png")
+        act()
+    }
+    private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
+
+    @Test fun migration() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val f = ctx.getDatabasePath("vieja.db"); f.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
+            db.execSQL("CREATE TABLE `days` (`epochDay` INTEGER NOT NULL, `trained` INTEGER NOT NULL, `ateWell` INTEGER NOT NULL, `shieldUsedTrain` INTEGER NOT NULL, `shieldUsedFood` INTEGER NOT NULL, `checkinDone` INTEGER NOT NULL, `sleepHours` REAL NOT NULL, `energy` INTEGER NOT NULL, `soreness` INTEGER NOT NULL, `stress` INTEGER NOT NULL, `waterGlasses` INTEGER NOT NULL, `pain` INTEGER NOT NULL, `painNote` TEXT NOT NULL, `swappedRest` INTEGER NOT NULL, `swappedTraining` INTEGER NOT NULL, `routineOverride` INTEGER NOT NULL, `mood` INTEGER NOT NULL, `adaptation` TEXT NOT NULL, PRIMARY KEY(`epochDay`))")
+            db.execSQL("CREATE TABLE `sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `effort` INTEGER NOT NULL, `notes` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `feel` TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE `routines` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `createdAt` INTEGER NOT NULL, `active` INTEGER NOT NULL, `planJson` TEXT NOT NULL)")
+            db.execSQL("INSERT INTO days VALUES (20000,1,1,0,0,0,7,3,1,2,4,0,'',0,0,-1,4,'')")
+            db.execSQL("INSERT INTO sessions VALUES (1,20000,'ROUTINE','Empuje',45,7,'',1,'')")
+            db.version = 4
+        }
+        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5).build()
+        val d = room.dao().allDays().single()
+        assertTrue(d.trained && d.ateWell); assertEquals(1, d.foodLevel); assertEquals(1, room.dao().allSessions().size)
+        room.dao().upsertSet(SetLog(1, "x", 0, 2f, 3)); assertEquals(1, room.dao().allSets().size)
+        room.close()
+    }
+
+    @Test fun rules() = runBlocking {
+        val e = LocalRoutineEngine(); val plan = e.generate(profile)
+        val empty = StringBuilder()
+        BodyAtlas.all.forEach { z ->
+            (0..2).forEach { lv ->
+                val i = Injury(groups = listOf(z.group), names = listOf(z.name), level = lv)
+                plan.days.filter { it.sport == null }.forEach { d ->
+                    val r = InjuryRules.apply(d, listOf(i), profile)
+                    r.main.forEach { pe -> assertNull("${z.group} $lv ${pe.exerciseId}", InjuryRules.conflicts(ExerciseLibrary.get(pe.exerciseId)!!, listOf(i))) }
+                    assertEquals(r.main.map { it.exerciseId }.distinct().size, r.main.size)
+                    if (r.main.isEmpty()) empty.append("${z.group}/$lv/${d.title}; ")
+                }
+                assertTrue(InjuryRules.changes(i).none { it.second.length < 5 }); InjuryRules.report(i)
+            }
+        }
+        println("RUTINAS VACIAS: $empty")
+        GymClasses.all.forEach { c -> plan.days.filter { it.sport == null }.forEach { d ->
+            val r = DayResolver.adjust(d, listOf(ClassPlan("a", c.name, d.weekday, "19:00")), emptyList(), profile)
+            assertTrue(c.name, r.main.isNotEmpty() && r.estimatedMinutes <= d.estimatedMinutes)
+        } }
+        GymSchedule.pianura.classes.forEach { s -> assertTrue(s.name, GymClasses.all.any { it.name == s.name }) }
+        assertEquals(35, GymSchedule.pianura.classes.size)
+        val (fl, gr) = InjuryRules.readNote("Me tropecé, la rodilla está hinchada y no puedo apoyar el pie")
+        assertEquals(2, fl.size); assertTrue("rodilla" in gr)
+        // Reemplazar un día de rutina por una clase la reparte en los demás
+        val p2 = profile.copy(classPlans = listOf(ClassPlan("a", "Body Pump", 2, "19:00", ClassMode.REPLACE)))
+        assertEquals(listOf(4, 6, 7), p2.gymDays); assertTrue(2 in p2.activeDays)
+        assertEquals(listOf(4, 6, 7), e.generate(p2).days.filter { it.sport == null }.map { it.weekday }.sorted())
+        Muscle.entries.filter { it != Muscle.HEART }.forEach { assertTrue(it.name, BodyAtlas.zonesOf(it).isNotEmpty()) }
+    }
+
+    @Test fun pastDays() = runBlocking {
+        repo.settings.saveProfile(profile.copy(trainingDays = (1..7).toList(), sportPlans = emptyList()))
+        (3..8).forEach { repo.setTrained(true, today.minusDays(it.toLong())) }
+        assertEquals(0, repo.currentStreaks().train)
+        assertEquals(listOf(today.minusDays(2), today.minusDays(1)), repo.missingDays())
+        repo.saveDay(today.minusDays(2), SessionType.CLASS, "Zumba", 50, true, 1, emptyList(), emptyList())
+        repo.saveDay(today.minusDays(1), SessionType.GYM, "Gimnasio", 50, true, 2, emptyList(), emptyList())
+        assertEquals(8, repo.currentStreaks().train); assertEquals(2, repo.currentStreaks().food)
+        assertTrue(repo.missingDays().isEmpty())
+    }
+
+    @Test fun reminders() = runBlocking {
+        seed()
+        Reminders.schedule(app)
+        val nm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        repo.saveInjury(Injury(day = today.toEpochDay() - 5, names = listOf("Rodilla derecha"), groups = listOf("rodilla"), nextCheck = today.toEpochDay()))
+        listOf(Alert.PLAN, Alert.FOOD, Alert.INJURY).forEach { Reminders.fire(app, it) }
+        nm.allNotifications.forEach { println("AVISO: ${it.extras.getCharSequence("android.title")} / ${it.extras.getCharSequence("android.text")} / ${it.actions?.map { a -> a.title }}") }
+        assertEquals(3, nm.allNotifications.size)
+        Reminders.act(app, "food:3"); assertEquals(3, repo.dayFlow().first()!!.foodLevel)
+        assertTrue(repo.todayRoute()!!.startsWith("workout/"))
+    }
+
+    @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
+    @Test fun routine() { seed(); show("rutina") { RoutineScreen(rememberNavController()) } }
+    @Test fun more() { seed(); show("mas") { MoreScreen(rememberNavController()) } }
+    @Test fun alerts() { seed(); show("avisos") { AlertsScreen {} } }
+    @Test fun measures() { seed(); show("medidas") { MeasuresScreen {} } }
+    @Test fun diary() { seed(); show("registro", {
+        rule.onNodeWithText("Ponerme al día").performClick(); snap("registro_dia")
+    }) { DiaryScreen {} } }
+    @Test fun summary() { seed(); show("resumen") { DiaryScreen(1, if (today.dayOfMonth < 12) 1 else 0) {} } }
+    @Test fun classes() { seed(); show("clases", {
+        rule.onAllNodesWithText("Clases del ${weekdayNames[today.dayOfWeek.value - 1]}").onFirst().assertExists()
+        rule.onNodeWithText(GymSchedule.pianura.on(today.dayOfWeek.value).first().time).performClick(); snap("clases_agregar")
+        rule.onNodeWithText("Agregar a mi semana").performClick(); snap("clases_agregada")
+        assertEquals(1, runBlocking { repo.profile.first() }.classPlans.size)
+    }) { ClassesScreen {} } }
+    @Test fun injury() { seed(); show("lesion", {
+        rule.onNodeWithText("Huesos y articulaciones").performClick(); snap("lesion_huesos")
+        rule.onNodeWithText("Músculos").performClick(); rule.onNodeWithText("Torso").performClick(); snap("lesion_torso")
+        rule.onNodeWithText("Todo").performClick(); snap("x")
+        // toca el centro del pecho derecho (izquierda del dibujo)
+        val root = rule.onNodeWithText("Ver de espalda").fetchSemanticsNode().boundsInRoot
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f - 30f, root.top - 560f)) }
+        snap("lesion_marcada")
+        rule.onNodeWithText("Continuar").performScrollTo().performClick(); snap("lesion_preguntas")
+        rule.onNodeWithText("Ver mi informe").performScrollTo().performClick(); snap("lesion_informe")
+        rule.onNodeWithText("Guardar y ajustar mi rutina").performScrollTo().performClick(); snap("lesion_guardada")
+        assertEquals(1, runBlocking { repo.activeInjuries.first() }.size)
+    }) { InjuryScreen {} } }
+    @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("checklist", {
+        rule.onAllNodesWithContentDescription("Más peso").onFirst().performClick(); snap("checklist_peso")
+        repeat(6) { i -> runCatching { rule.onNodeWithContentDescription("Serie ${i + 1} hecha").performScrollTo().performClick() }; rule.waitForIdle() }
+        snap("checklist_marca")
+        runCatching { rule.onNodeWithText("Seguir entrenando").performClick() }
+        rule.onNodeWithText("Terminar").performClick(); snap("checklist_fin")
+        rule.onNodeWithText("Guardar y sumar a mi racha").performScrollTo().performClick(); snap("x")
+        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained)
+        assertTrue(runBlocking { repo.setsToday() }.isNotEmpty())
+    }) { WorkoutScreen(idx) {} } }
+    @Test fun exercise() { show("ejercicio") { ExerciseDetailScreen("squat") {} } }
+}
