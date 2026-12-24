@@ -36,6 +36,9 @@ import java.time.LocalDate
 
 class TestApp : ForjaApp() {
     override fun onCreate() {
+        listOf("sDefaultInstance", "sDelegatedInstance").forEach { n ->
+            androidx.work.impl.WorkManagerImpl::class.java.getDeclaredField(n).apply { isAccessible = true; set(null, null) }
+        }
         androidx.work.WorkManager.initialize(this, androidx.work.Configuration.Builder().build())
         super.onCreate()
     }
