@@ -133,7 +133,7 @@ fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
             LineRow(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue, onClick = { nav.navigate("team") }); Hair()
             LineRow(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet, onClick = { nav.navigate("measures") }); Hair()
             LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
-            LineRow(Icons.Rounded.Event, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
+            LineRow(androidx.compose.material.icons.Icons.Rounded.Groups, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
         }
         Text("La app", style = MaterialTheme.typography.titleLarge)
         com.forja.app.ui.components.Segmented(com.forja.app.ui.theme.ThemeMode.entries.map { it.label }, com.forja.app.ui.theme.ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(com.forja.app.ui.theme.ThemeMode.entries[i].name) } }
