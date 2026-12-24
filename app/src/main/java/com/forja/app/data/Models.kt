@@ -130,6 +130,9 @@ enum class Sport(val label: String, val team: Boolean, val legHeavy: Boolean, va
 @Serializable
 data class SportPlan(val sport: Sport, val days: List<Int>, val minutes: Int = 60)
 
+/** Una actividad hecha, antes de guardarla. */
+data class Activity(val type: SessionType, val title: String, val minutes: Int)
+
 @Serializable
 enum class SessionType(val label: String) {
     ROUTINE("Rutina de Forja"),

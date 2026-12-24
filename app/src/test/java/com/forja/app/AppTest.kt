@@ -137,10 +137,14 @@ class AppTest {
         (3..8).forEach { repo.setTrained(true, today.minusDays(it.toLong())) }
         assertEquals(0, repo.currentStreaks().train)
         assertEquals(listOf(today.minusDays(2), today.minusDays(1)), repo.missingDays())
-        repo.saveDay(today.minusDays(2), SessionType.CLASS, "Zumba", 50, true, 1, emptyList(), emptyList())
-        repo.saveDay(today.minusDays(1), SessionType.GYM, "Gimnasio", 50, true, 2, emptyList(), emptyList())
+        repo.saveDay(today.minusDays(2), listOf(Activity(SessionType.CLASS, "Zumba", 50), Activity(SessionType.ROUTINE, "Rutina", 40)), true, 1, emptyList(), emptyList())
+        repo.saveDay(today.minusDays(1), listOf(Activity(SessionType.GYM, "Gimnasio", 50)), true, 2, emptyList(), emptyList())
         assertEquals(8, repo.currentStreaks().train); assertEquals(2, repo.currentStreaks().food)
         assertTrue(repo.missingDays().isEmpty())
+        val two = today.minusDays(2)
+        assertEquals(2, repo.sessionsBetween(two, two).size)
+        repo.saveDay(two, listOf(Activity(SessionType.CLASS, "Zumba", 50)), true, 1, emptyList(), emptyList())
+        assertEquals("no repite lo ya anotado", 2, repo.sessionsBetween(two, two).size)
     }
 
     @Test fun reminders() = runBlocking {
@@ -248,7 +252,13 @@ class AppTest {
     @Test fun measures() { seed(); show("medidas") { MeasuresScreen {} } }
     @Test fun diary() { seed(); show("registro", act = {
         rule.onNodeWithText("Ponerme al día").performClick(); snap("registro_dia")
+        rule.onNodeWithText("Rutina").performScrollTo().performClick(); rule.onNodeWithText("Clase").performClick(); snap("x")
+        rule.onAllNodesWithText("Zumba").onFirst().performScrollTo().performClick(); snap("registro_varias")
+        rule.onNodeWithText("Guardar día").performScrollTo().performClick(); snap("x")
+        val d = runBlocking { repo.sessions.first() }.groupBy { it.epochDay }.values.filter { l -> l.any { it.title == "Zumba" } && l.any { it.title == "Rutina" } }
+        assertEquals(1, d.size)
     }) { DiaryScreen {} } }
+    @Test fun log() { seed(); show("historial", act = { rule.onNodeWithText("Clase").performClick(); rule.onNodeWithText("Rutina").performClick(); snap("historial_varias") }) { LogScreen {} } }
     @Test fun summary() { seed(); show("resumen") { DiaryScreen(1, if (today.dayOfMonth < 12) 1 else 0) {} } }
     @Test fun classes() { seed(); show("clases", act = {
         rule.onAllNodesWithText("Clases del ${weekdayNames[today.dayOfWeek.value - 1]}").onFirst().assertExists()

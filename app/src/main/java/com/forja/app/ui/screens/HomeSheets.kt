@@ -188,33 +188,24 @@ fun sliderColors() = SliderDefaults.colors(thumbColor = Fx.Ember, activeTrackCol
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun QuickLogSheet(initialType: SessionType, initialTitle: String?, initialMinutes: Int, onDismiss: () -> Unit, onOpenFull: () -> Unit) {
+internal fun QuickLogSheet(profile: Profile, initial: List<String>, onDismiss: () -> Unit, onOpenFull: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
-    var type by remember { mutableStateOf(initialType) }
-    var minutes by remember { mutableFloatStateOf(initialMinutes.toFloat().coerceIn(5f, 180f)) }
+    val pick = remember { ActivityPick(profile, repo.today(), initial) }
     var effort by remember { mutableFloatStateOf(6f) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
-        Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("¿Qué hiciste hoy?", style = MaterialTheme.typography.headlineMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SessionType.entries.filter { it != SessionType.ROUTINE }.forEach { t ->
-                    Pill(t.label, type == t) { type = t }
-                }
-            }
-            Text("Duración: ${minutes.toInt()} min", style = MaterialTheme.typography.titleSmall)
-            Slider(minutes, { minutes = it }, valueRange = 5f..180f, steps = 34, colors = sliderColors())
+            ActivityPicker(pick)
             Text("¿Qué tan duro fue? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
             Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
-            PrimaryButton("Guardar y sumar a mi racha", Modifier.fillMaxWidth()) {
-                val title = if (initialTitle != null && (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO)) initialTitle else type.label
-                scope.launch { repo.logSession(type, title, minutes.toInt(), effort.toInt(), ""); onDismiss() }
+            PrimaryButton("Guardar y sumar a mi racha", Modifier.fillMaxWidth(), enabled = pick.valid) {
+                scope.launch { repo.logActivities(pick.list, effort.toInt(), ""); onDismiss() }
             }
-            SecondaryButton("Registro completo (deporte, notas, historial)", Modifier.fillMaxWidth(), onClick = onOpenFull)
+            SecondaryButton("Registro completo (notas, otros días, historial)", Modifier.fillMaxWidth(), onClick = onOpenFull)
         }
     }
 }
-
 
 /** Cambiar lo de hoy sin perder la racha: registrar otra actividad o mover la rutina a un día libre de esta semana. */
 @OptIn(ExperimentalMaterial3Api::class)

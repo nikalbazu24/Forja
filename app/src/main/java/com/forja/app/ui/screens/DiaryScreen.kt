@@ -125,8 +125,10 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
     val editable = !date.isBefore(today.minusDays(14))
     var sessions by remember { mutableStateOf<List<SessionEntry>?>(null) }
     LaunchedEffect(date) { sessions = repo.sessionsBetween(date, date) }
-    var act by remember { mutableStateOf(if (entry?.trained == true) "Rutina" else if (entry != null && !entry.blank) "No entrené" else "") }
-    var cls by remember { mutableStateOf("") }
+    // Un día puede tener varias actividades. Si estaba marcado sin detalle, parte con la rutina puesta.
+    val noDetail = entry?.trained == true && sessions?.isEmpty() == true
+    val pick = remember(profile, sessions) { ActivityPick(profile, date, if (noDetail) listOf("Rutina") else emptyList()) }
+    var none by remember { mutableStateOf(entry != null && !entry.blank && !entry.trained) }
     var food by remember { mutableIntStateOf(levelOf(entry)) }
     var what by remember { mutableStateOf(entry?.foodWhat.orEmpty().split(",").filter { it.isNotBlank() }.toSet()) }
     var why by remember { mutableStateOf(entry?.foodWhy.orEmpty().split(",").filter { it.isNotBlank() }.toSet()) }
@@ -139,31 +141,19 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
                 Text("Entrenaste", style = MaterialTheme.typography.titleSmall)
                 done.forEach { Text("${it.title} · ${it.minutes} min", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
                 Text("Para borrar una actividad, entra a Progreso y abre Historial.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            } else if (editable) {
-                Text("¿Entrenaste?", style = MaterialTheme.typography.titleSmall)
-                Chips(listOf("Rutina", "Clase", "Deporte", "Otra actividad", "No entrené"), listOf(act)) { act = it }
-                if (act == "Clase") {
-                    Text("¿Cuál?", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
-                    val gym by repo.settings.gym.collectAsState(initial = GymSchedule())
-                    val names = (profile.classesOn(date).map { it.name } + gym.on(date.dayOfWeek.value).map { it.name }).distinct().ifEmpty { GymClasses.all.map { it.name } }
-                    Chips(names, listOf(cls)) { cls = it }
-                }
+            }
+            if (editable && sessions != null) {
+                Text(if (done.isEmpty()) "¿Entrenaste?" else "¿Hiciste algo más?", style = MaterialTheme.typography.titleSmall)
+                ActivityPicker(pick, if (done.isEmpty()) none && pick.chosen.isEmpty() else null) { none = true; pick.clear() }
             }
             if (editable) {
                 Text("¿Cómo comiste?", style = MaterialTheme.typography.titleSmall)
                 FoodPicker(food, what, why, { food = it; if (it == 1) { what = emptySet(); why = emptySet() } }, { what = if (it in what) what - it else what + it }, { why = if (it in why) why - it else why + it })
-                PrimaryButton("Guardar día", Modifier.fillMaxWidth(), enabled = sessions != null && (act.isNotBlank() || food > 0 || done.isNotEmpty()) && !(act == "Clase" && cls.isBlank() && done.isEmpty())) {
-                    val sport = profile.sportOn(date.dayOfWeek.value)?.sport ?: profile.sportPlans.firstOrNull()?.sport
-                    val (type, title, min) = when (act) {
-                        "Clase" -> Triple(SessionType.CLASS, cls, GymClasses.get(cls).minutes)
-                        "Deporte" -> Triple(if (sport?.team == false) SessionType.SPORT_SOLO else SessionType.SPORT_TEAM, sport?.label ?: "Deporte", 60)
-                        "Rutina" -> Triple(SessionType.ROUTINE, "Rutina", profile.minutesPerSession)
-                        "Otra actividad" -> Triple(SessionType.OTHER, "Otra actividad", 40)
-                        else -> Triple(null, "", 0)
-                    }
-                    val already = entry?.trained == true && act == "Rutina"   // marcado sin sesión: no inventar una nueva
+                PrimaryButton("Guardar día", Modifier.fillMaxWidth(), enabled = sessions != null && (pick.valid || pick.chosen.isEmpty() && (none || food > 0 || done.isNotEmpty()))) {
+                    // Marcado sin detalle y sin cambios: no se inventa una sesión.
+                    val add = if (noDetail && pick.chosen.keys == setOf("Rutina")) emptyList() else pick.list
                     scope.launch {
-                        repo.saveDay(date, if (done.isEmpty() && !already) type else null, title, min, done.isNotEmpty() || type != null, food, what.toList(), why.toList())
+                        repo.saveDay(date, add, done.isNotEmpty() || pick.list.isNotEmpty(), food, what.toList(), why.toList())
                         onDismiss()
                     }
                 }
