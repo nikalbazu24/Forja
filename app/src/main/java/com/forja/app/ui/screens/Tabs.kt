@@ -69,7 +69,7 @@ fun MainTabs(nav: NavController) {
                     }
                 }
             }
-            if (!(tab == 3 && WindowInsets.isImeVisible)) BottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            if (!(tab == 3 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }

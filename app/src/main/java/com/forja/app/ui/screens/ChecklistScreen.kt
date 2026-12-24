@@ -367,7 +367,7 @@ private fun Focus(
     val glow = Fx.Coach
     BoxWithConstraints(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Fx.Bg, glow[1].copy(alpha = if (Fx.dark) 0.45f else 0.5f), Fx.Bg)))) {
         val ring = minOf(maxHeight * 0.56f, 290.dp).coerceAtLeast(190.dp)
-        Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+        Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Icons.Rounded.ChevronLeft, "Ejercicio anterior", enabled = at > 0, onClick = onPrev)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -376,7 +376,6 @@ private fun Focus(
                 }
                 RoundButton(Icons.Rounded.ChevronRight, "Ejercicio siguiente", enabled = at < total - 1, onClick = onNext)
             }
-            Spacer(Modifier.height(8.dp))
             val done = sets.count { it.done }
             SegRing(sets.size, done, ring, 11.dp, "$done de ${sets.size} series hechas", disc = Fx.Surface, discGap = 9.dp) {
                 val resting = ws?.takeIf { it.restUntil > 0 }
@@ -389,7 +388,6 @@ private fun Focus(
                     }
                 } else BodyFigure(i.ex.primary, i.ex.secondary, seenFromBack(i.ex.primary), ring * 0.8f, Modifier.pressable(onTechnique))
             }
-            Spacer(Modifier.height(10.dp))
             Text(i.ex.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Text(
                 when { allDone -> "Completaste todo. Buen trabajo."; done == sets.size -> "Ejercicio listo"; sets.size > 1 -> "Serie ${done + 1} de ${sets.size}"; else -> dose(i.pe) } + if (pr) ". ¡Nueva marca!" else if (last != null && !allDone) ". La vez pasada: ${markText(i.ex, last.weight, last.reps)}" else "",

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -66,7 +67,7 @@ fun CoachScreen(nav: NavController) {
         }
     }
 
-    Column(Modifier.fillMaxSize().then(if (WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = com.forja.app.ui.theme.LocalBarSpace.current))) {
+    Column(Modifier.fillMaxSize().then(if (SessionFlags.typing && WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = com.forja.app.ui.theme.LocalBarSpace.current))) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tu coach", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
             IconButton({ settings = true }) { Icon(Icons.Rounded.Tune, "Ajustes del coach", tint = Fx.Text) }
@@ -91,7 +92,7 @@ fun CoachScreen(nav: NavController) {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                input, { input = it.take(1000) }, modifier = Modifier.weight(1f), placeholder = { Text("Escribe tu pregunta") }, maxLines = 4, shape = Rx.Control,
+                input, { input = it.take(1000) }, modifier = Modifier.weight(1f).onFocusChanged { SessionFlags.typing = it.isFocused }, placeholder = { Text("Escribe tu pregunta") }, maxLines = 4, shape = Rx.Control,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(input) }),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line, focusedContainerColor = Fx.Surface, unfocusedContainerColor = Fx.Surface),
             )

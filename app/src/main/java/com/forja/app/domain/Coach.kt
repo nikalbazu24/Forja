@@ -57,6 +57,8 @@ class LocalCoach : CoachEngine {
         if (risk.level == SafetyLevel.REVIEW) return risk.message + " Si quieres, márcalo en Dolor o lesión: así saco de tu rutina lo que exige esa zona."
         if (risk.level != SafetyLevel.NONE) return risk.message
         val m = message.lowercase()
+        if (listOf("cuando subo", "subo el peso", "subir el peso", "subir la carga", "subo la carga", "subir kilos", "mas carga").any { it in plain(message) } && exerciseIn(plain(message)) == null)
+            return "Subes cuando completas todas tus series con las repeticiones marcadas en dos sesiones seguidas y sin molestias. Cuando eso pasa, te aviso en la misma sesión y te propongo el peso siguiente, que siempre es un paso chico. " + (weightAnswer(m, c)?.takeIf { it.startsWith("Puedes") } ?: "Si me dices el ejercicio, reviso tus series: por ejemplo, «¿cuánto peso uso en sentadilla goblet?».")
         val topic = c.topic ?: contextualTopic(message, c.previousTopic) ?: fallbackTopic(m)
         val body = when (topic) {
             CoachTopic.SAFETY_URGENT -> return "Detén la actividad ahora. Si te sientes mal, llama a emergencias (131 en Chile) o ve a urgencias."

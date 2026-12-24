@@ -169,13 +169,16 @@ class AppTest {
             repo.settings.setLastSettled(today.toEpochDay() - 4); repo.settleStreaks()
             assertTrue(repo.dayFlow(today.minusDays(1)).first()!!.swappedRest)
         }
-        show("pausa") { HomeScreen(rememberNavController()) {} }
+        show("pausa", act = { rule.onAllNodesWithText("Vas bien").assertCountEquals(0) }) { HomeScreen(rememberNavController()) {} }
     }
 
     @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
     @Test fun routine() { seed(); show("rutina") { RoutineScreen(rememberNavController()) } }
     @Test fun me() { seed(); show("perfil") { MeScreen(rememberNavController()) {} } }
     @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
+        rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithText("Frente").performClick(); snap("x"); rule.onNodeWithText("Espalda").assertExists()
+    }) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeNew() { runBlocking { repo.settings.saveProfile(profile); repo.settings.setTourDone(); repo.generateRoutine() }; show("inicio_nuevo") { HomeScreen(rememberNavController()) {} } }
     @Test fun homeBack() { runBlocking { repo.settings.saveProfile(profile.copy(trainingDays = listOf(today.dayOfWeek.value), sportPlans = emptyList())); repo.settings.setTourDone(); repo.generateRoutine()
         repo.backupDao.insertSession(SessionEntry(epochDay = today.toEpochDay() - 12, type = "ROUTINE", title = "Tren superior", minutes = 40, effort = 6)) }; show("inicio_vuelta") { HomeScreen(rememberNavController()) {} } }
@@ -208,6 +211,7 @@ class AppTest {
         seed()
         val qs = listOf("¿Qué me toca hoy?", "¿Cómo voy?", "cuanto peso uso en sentadilla goblet", "cuando subo de peso", "como hago la sentadilla", "estoy cansado", "quiero retomar", "me duele la rodilla", "me duele el pecho y me falta el aire", "quiero dejar de comer", "cual es la capital de francia", "hola")
         qs.forEach { q -> val r = repo.coachReply(q, Personality.MOTIVATOR); println("COACH: $q => ${r.replace("\n", " / ")}"); assertTrue(r.length > 10) }
+        assertTrue(repo.coachReply("¿Cuándo subo el peso?", Personality.MOTIVATOR).contains("dos sesiones seguidas"))
         assertTrue(repo.coachReply("me duele el pecho y me falta el aire", Personality.SERGEANT).contains("131"))
     }
 
