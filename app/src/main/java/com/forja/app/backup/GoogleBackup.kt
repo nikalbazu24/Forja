@@ -182,7 +182,7 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         val data = ForjaJson.decodeFromJsonElement(BackupData.serializer(), obj)
         val dao = repo.backupDao
         dao.clearDays(); dao.clearSessions(); dao.clearRoutines(); dao.clearSets(); dao.clearMeasures(); dao.clearInjuries()
-        dao.insertDays(data.days); dao.insertSessions(data.sessions); dao.insertRoutines(data.routines)
+        dao.insertDays(data.days.map { if (it.waterMl == 0 && it.waterGlasses > 0) it.copy(waterMl = it.waterGlasses * 250) else it }); dao.insertSessions(data.sessions); dao.insertRoutines(data.routines)
         dao.insertSets(data.sets); dao.insertMeasures(data.measures); dao.insertInjuries(data.injuries)
         social.importPrefs(data.social)
         repo.settings.importPrefs(data.settings)

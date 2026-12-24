@@ -89,11 +89,22 @@ class ForjaRepository(
         ))
     }
 
-    suspend fun addWater(delta: Int) {
-        val d = dayOrNew(today())
-        dao.upsertDay(d.copy(waterGlasses = (d.waterGlasses + delta).coerceIn(0, 30)))
+    /** Suma agua en mililitros y recuerda cada toque, para poder deshacerlo. */
+    suspend fun addWater(ml: Int) {
+        val d = dayOrNew(today()); val total = (d.waterMl + ml).coerceIn(0, com.forja.app.domain.WaterPrefs.MAX_DAY)
+        if (total == d.waterMl) return
+        dao.upsertDay(d.copy(waterMl = total))
+        settings.setWaterLog(d.epochDay, settings.waterLog(d.epochDay).first() + (total - d.waterMl))
         WidgetUpdater.updateAll(context)
     }
+    val waterLog: Flow<List<Int>> get() = settings.waterLog(today().toEpochDay())
+    suspend fun undoWater() {
+        val d = dayOrNew(today()); val log = settings.waterLog(d.epochDay).first(); val last = log.lastOrNull() ?: return
+        dao.upsertDay(d.copy(waterMl = (d.waterMl - last).coerceAtLeast(0)))
+        settings.setWaterLog(d.epochDay, log.dropLast(1))
+        WidgetUpdater.updateAll(context)
+    }
+    suspend fun setWaterPrefs(w: com.forja.app.domain.WaterPrefs) { settings.setWater(w); WidgetUpdater.updateAll(context) }
 
     suspend fun logSession(type: SessionType, title: String, minutes: Int, effort: Int, notes: String, date: LocalDate = today(), feel: List<String> = emptyList()) {
         dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes, feel = feel.joinToString(",")))

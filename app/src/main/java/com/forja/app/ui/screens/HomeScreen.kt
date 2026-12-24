@@ -178,15 +178,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
                 if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                 // Tu semana es el anillo; lo que toca hoy, el cuerpo.
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(344.dp), contentAlignment = Alignment.Center) {
-                    SegRing(goal, active.coerceAtMost(goal), 262.dp, 10.dp, "$active de $goal días esta semana", disc = Fx.Surface)
-                    BodyFigure(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, 340.dp)
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(352.dp)) {
+                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 44.dp), disc = Fx.Surface)
+                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.fillMaxSize())
                     Column(Modifier.align(Alignment.TopStart).pressable({ goToTab(2) })) {
                         Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                     }
-                    Row(Modifier.align(Alignment.TopEnd).pressable({ back = !back; picked = null }).clip(Rx.Round).background(Fx.Surface).heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(if (back) "Frente" else "Espalda", style = MaterialTheme.typography.labelMedium)
-                    }
+                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd)) { back = !back; picked = null }
                 }
                 if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     muscles.forEach { m ->
@@ -249,15 +247,11 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                         }
                     }
                     Hair()
-                    val goal = WellbeingRules.waterGoal(profile); val glasses = today?.waterGlasses ?: 0
-                    LineRow(Icons.Rounded.LocalDrink, "Agua", "$glasses de $goal vasos", Fx.Sky) {
-                        Row { IconButton({ scope.launch { repo.addWater(-1) } }, enabled = glasses > 0) { Icon(Icons.Rounded.Remove, "Quitar un vaso", tint = Fx.Sub) }; IconButton({ scope.launch { repo.addWater(1) } }) { Icon(Icons.Rounded.Add, "Agregar un vaso", tint = Fx.Sky) } }
-                    }
-                    Hair()
                     val r = WellbeingRules.readiness(today)
                     LineRow(Icons.Rounded.Spa, r?.label ?: "¿Cómo llegas hoy?", if (r == null) "Sueño, energía y molestias, en 20 segundos" else "Toca para actualizar tu chequeo",
                         when (r) { Readiness.STOP -> Fx.Danger; Readiness.GO -> Fx.Lime; null -> Fx.Blue; else -> Fx.Gold }, onClick = { showCheckin = true })
                 }
+                WaterCard(today?.waterMl ?: 0, profile)
 
                 Pending(s, nav)
                 Text("Ir a", style = MaterialTheme.typography.titleLarge)

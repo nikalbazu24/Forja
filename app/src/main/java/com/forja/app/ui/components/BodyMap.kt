@@ -255,6 +255,29 @@ fun BodyFigure(main: Collection<Muscle>, help: Collection<Muscle>, back: Boolean
     }
 }
 
+/**
+ * El cuerpo de Inicio: la cabeza sale por delante del anillo y las piernas se funden en el círculo.
+ * [close] se acerca a la parte baja, que de otro modo quedaría fundida (por ejemplo, los gemelos).
+ */
+@Composable
+fun BodyRelief(main: Collection<Muscle>, help: Collection<Muscle>, back: Boolean, close: Boolean, modifier: Modifier = Modifier) {
+    val a = main.flatMap { BodyAtlas.zonesOf(it) }.toSet(); val b = help.flatMap { BodyAtlas.zonesOf(it) }.toSet()
+    val label = "Cuerpo de ${if (back) "espalda" else "frente"}" + if (main.isEmpty()) "" else ", marcado: ${main.joinToString { it.label.lowercase() }}"
+    val zoom by animateFloatAsState(if (close) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "acercar")
+    val ground = Fx.Surface
+    Canvas(modifier.semantics { contentDescription = label }) {
+        val u = 1.dp.toPx(); val c = Offset(size.width / 2, 196 * u); val r = 140 * u
+        val lens = Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }
+        // Arriba del centro el cuerpo puede salir del círculo; abajo, no.
+        val pop = Path().apply { moveTo(c.x - 157 * u, -20 * u); lineTo(c.x + 157 * u, -20 * u); lineTo(c.x + 157 * u, c.y); lineTo(c.x + r, c.y); arcTo(Rect(c.x - r, c.y - r, c.x + r, c.y + r), 0f, 180f, false); lineTo(c.x - 157 * u, c.y); close() }
+        clipPath(if (zoom > 0.02f) lens else pop) {
+            val s = (0.925f + 0.6f * zoom) * u; val top = -4 * u + (c.y - 335f * s + 4 * u) * zoom
+            withTransform({ translate(c.x - BodyAtlas.W / 2 * s, top); scale(s, s, Offset.Zero) }) { figure(if (back) "mb" else "mf", a, b, Muscle.HEART in main) }
+            if (zoom < 1f) drawCircle(Brush.verticalGradient(0.62f to ground.copy(alpha = 0f), 1f to ground, startY = c.y - r, endY = c.y + r, tileMode = androidx.compose.ui.graphics.TileMode.Clamp), r + u, c, alpha = 1f - zoom)
+        }
+    }
+}
+
 /** Miniatura de un ejercicio: se acerca al músculo que trabaja. */
 @Composable
 fun BodyThumb(primary: List<Muscle>, secondary: List<Muscle>, size: Dp = 72.dp, modifier: Modifier = Modifier) {

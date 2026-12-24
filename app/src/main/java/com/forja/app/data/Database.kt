@@ -40,6 +40,7 @@ data class DayEntry(
     val foodLevel: Int = 0,                // 0 sin marcar · 1 sano · 2 más o menos · 3 chatarra
     val foodWhat: String = "",             // qué fue (etiquetas separadas por coma)
     val foodWhy: String = "",              // qué pasó (etiquetas separadas por coma)
+    val waterMl: Int = 0,                  // agua del día en ml (waterGlasses queda solo para leer respaldos antiguos)
 ) {
     /** Día sin ninguna marca: ni entrenamiento ni comida. */
     val blank: Boolean get() = !trained && !ateWell && foodLevel == 0
@@ -199,13 +200,21 @@ interface ForjaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutines(l: List<RoutineEntry>)
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class], version = 5, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class], version = 6, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+
+        /** v6: el agua pasa de vasos a mililitros. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE days ADD COLUMN waterMl INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE days SET waterMl = waterGlasses * 250")
+            }
+        }
 
         /** v5: comida detallada, checklist con pesos, medidas y lesiones. */
         val MIGRATION_4_5 = object : Migration(4, 5) {

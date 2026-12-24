@@ -15,6 +15,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.foundation.layout.padding
 import com.forja.app.data.*
 import com.forja.app.domain.*
 import com.forja.app.ui.screens.*
@@ -96,9 +97,9 @@ class AppTest {
             db.execSQL("INSERT INTO sessions VALUES (1,20000,'ROUTINE','Empuje',45,7,'',1,'')")
             db.version = 4
         }
-        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5, ForjaDatabase.MIGRATION_5_6).build()
         val d = room.dao().allDays().single()
-        assertTrue(d.trained && d.ateWell); assertEquals(1, d.foodLevel); assertEquals(1, room.dao().allSessions().size)
+        assertTrue(d.trained && d.ateWell); assertEquals(1, d.foodLevel); assertEquals(1000, d.waterMl); assertEquals(1, room.dao().allSessions().size)
         room.dao().upsertSet(SetLog(1, "x", 0, 2f, 3)); assertEquals(1, room.dao().allSets().size)
         room.close()
     }
@@ -234,6 +235,21 @@ class AppTest {
         rule.onNodeWithText("¿Cómo voy?").performClick(); snap("coach_respuesta")
         rule.onNodeWithContentDescription("Ajustes del coach").performClick(); snap("coach_ajustes")
     }) { CoachScreen(rememberNavController()) } }
+    @Test fun water() {
+        val w = WaterPrefs()
+        assertEquals("1,25 L", w.amount(1250)); assertEquals("0,05 L", w.amount(50)); assertEquals("2 L", w.amount(2000)); assertEquals("1.250 ml", w.copy(unit = WaterUnit.ML).amount(1250))
+        assertEquals("1 vaso", w.copy(unit = WaterUnit.GLASSES).amount(250)); assertEquals("2,5 botellas", w.copy(unit = WaterUnit.BOTTLES).amount(1250))
+        assertEquals(50, w.withCup(0, 0).cups[0])
+        seed(); show("agua", act = {
+            val before = runBlocking { repo.dayFlow(today).first()?.waterMl ?: 0 }
+            rule.onNodeWithText("Botella").performClick(); snap("agua_suma")
+            assertEquals(before + 500, runBlocking { repo.dayFlow(today).first()!!.waterMl })
+            rule.onNodeWithText("Ajustar").performClick(); snap("agua_ajustar")
+            rule.onNodeWithContentDescription("Subir la meta").performClick(); rule.onNodeWithText("Botellas").performClick(); snap("agua_botellas")
+            rule.onNodeWithText("Deshacer lo último", substring = true).performScrollTo().performClick(); snap("x")
+            assertEquals(before, runBlocking { repo.dayFlow(today).first()!!.waterMl })
+        }) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(androidx.compose.ui.unit.Dp(18f))) { WaterCard(runBlocking { repo.dayFlow(today).first() }?.waterMl ?: 0, profile) } }
+    }
     @Test fun coachDark() { seed(); show("coach_noche", dark = true) { CoachScreen(rememberNavController()) } }
     @Test fun coachLoad() {
         seed(); val day = runBlocking { repo.resolvedToday().day!! }

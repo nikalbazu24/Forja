@@ -45,6 +45,8 @@ class Settings(private val context: Context) {
         val seenAch = stringPreferencesKey("seen_achievements")
         val look = stringPreferencesKey("profile_look")
         val intro = booleanPreferencesKey("intro_on")
+        val water = stringPreferencesKey("water_prefs")
+        val waterLog = stringPreferencesKey("water_log")        // "día|250|500|…"
         val tipsSeen = stringPreferencesKey("tips_seen")
         val tipsSaved = stringPreferencesKey("tips_saved")
         val tipsToday = stringPreferencesKey("tips_today")      // "día|usar:ejercicio|luego:clave|…": solo vale por ese día
@@ -84,6 +86,10 @@ class Settings(private val context: Context) {
     suspend fun setTheme(v: String) = ds.edit { it[K.theme] = v }
     val look: Flow<ProfileLook> = ds.data.map { p -> p[K.look]?.let { runCatching { ForjaJson.decodeFromString<ProfileLook>(it) }.getOrNull() } ?: ProfileLook() }
     suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
+    val water: Flow<com.forja.app.domain.WaterPrefs> = ds.data.map { p -> p[K.water]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.WaterPrefs>(it) }.getOrNull() }?.takeIf { it.cups.size == 3 } ?: com.forja.app.domain.WaterPrefs() }
+    suspend fun setWater(w: com.forja.app.domain.WaterPrefs) = ds.edit { it[K.water] = ForjaJson.encodeToString(w) }
+    fun waterLog(day: Long): Flow<List<Int>> = ds.data.map { p -> p[K.waterLog]?.split("|")?.takeIf { it.first() == "$day" }?.drop(1)?.mapNotNull { it.toIntOrNull() }.orEmpty() }
+    suspend fun setWaterLog(day: Long, l: List<Int>) = ds.edit { it[K.waterLog] = (listOf("$day") + l.takeLast(40)).joinToString("|") }
     val intro: Flow<Boolean> = ds.data.map { it[K.intro] ?: true }
     suspend fun setIntro(on: Boolean) = ds.edit { it[K.intro] = on }
     /** Consejos que ya viste; null = aún no abres el nuevo Coach. */

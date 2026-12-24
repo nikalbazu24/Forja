@@ -1,5 +1,9 @@
 # Cambios
 
+## Agua y muñeco (diciembre de 2026)
+- Agua a tu medida: meta propia, en litros, ml, vasos o botellas, con tres botones que puedes ajustar y deshacer.
+- El muñeco de Inicio sale por delante del anillo y se integra al círculo.
+
 ## Nuevo Coach (diciembre de 2026)
 - Todos los consejos de la app en Coach, ordenados en Entrenar, Progreso, Recuperar, Comer y Cuidarte. Salieron de Inicio, Entrenar, Progreso y el resumen de comida.
 - Un consejo destacado para hoy, que se puede aplicar o dejar para otro día. El peso que aceptas aparece ya puesto en la sesión.

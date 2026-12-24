@@ -62,8 +62,9 @@ private data class WData(
     val info: ForjaRepository.TodayInfo,
     val name: String,
     val coach: String,
+    val water: com.forja.app.domain.WaterPrefs,
     val waterGoal: Int,
-)
+) { val waterMl: Int get() = day?.waterMl ?: 0 }
 
 private suspend fun load(context: Context): WData {
     val repo = (context.applicationContext as ForjaApp).repo
@@ -74,7 +75,8 @@ private suspend fun load(context: Context): WData {
     val mood = day?.mood ?: 0
     val coach = if (mood > 0) MoodRules.message(mood, personality, profile.name)
     else repo.coach.dailyTip(personality, profile, streak.train, repo.today().dayOfYear)
-    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, WellbeingRules.waterGoal(profile))
+    val water = repo.settings.water.first()
+    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, water, water.goal(profile))
 }
 
 private class Pal(ctx: Context, s: WidgetStyle) {
@@ -252,13 +254,12 @@ class WaterWidget : GlanceAppWidget() {
         provideContent {
             val ctx = LocalContext.current
             val p = Pal(ctx, d.style)
-            val glasses = d.day?.waterGlasses ?: 0
             Row(GlanceModifier.fillMaxSize().card(p, 22).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(WidgetArt.drop(ctx, 26f, glasses / d.waterGoal.toFloat())), null, GlanceModifier.size(26.dp, 30.dp))
+                Image(ImageProvider(WidgetArt.drop(ctx, 26f, d.waterMl / d.waterGoal.toFloat())), null, GlanceModifier.size(26.dp, 30.dp))
                 Spacer(GlanceModifier.width(8.dp))
                 Column(GlanceModifier.defaultWeight().clickable(openApp)) {
-                    Num("$glasses/${d.waterGoal}", 20f, p.fg)
-                    Label("vasos", p.sub, 11)
+                    Num(d.water.amount(d.waterMl), 18f, p.fg)
+                    Label("de ${d.water.amount(d.waterGoal)}", p.sub, 11)
                 }
                 Box(GlanceModifier.size(38.dp).background(Color(0xFF5DA9FF)).cornerRadius(19.dp).clickable(actionRunCallback<AddWaterAction>()), contentAlignment = Alignment.Center) {
                     Label("+", Color(0xFF0E0F12), 20, bold = true)
@@ -275,7 +276,7 @@ class MiniWidget : GlanceAppWidget() {
         provideContent {
             val ctx = LocalContext.current
             val p = Pal(ctx, d.style)
-            val done = listOf(d.day?.trained == true, d.day?.ateWell == true, (d.day?.waterGlasses ?: 0) >= d.waterGoal).count { it }
+            val done = listOf(d.day?.trained == true, d.day?.ateWell == true, d.waterMl >= d.waterGoal).count { it }
             Box(GlanceModifier.fillMaxSize().card(p, 22).clickable(openApp), contentAlignment = Alignment.Center) {
                 Image(ImageProvider(WidgetArt.ring(ctx, 58f, done / 3f, p.accent.toArgb(), p.line.toArgb())), null, GlanceModifier.size(58.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -360,7 +361,7 @@ class PanelWidget : GlanceAppWidget() {
                         Label(if (d.info.kind == "sport") "HOY JUEGAS" else "HOY TOCA", p.accent, 10, bold = true)
                         Label(d.info.title, p.fg, 13, bold = true)
                     }
-                    Label("Agua ${d.day?.waterGlasses ?: 0}/${d.waterGoal}", p.sub, 12)
+                    Label("Agua ${d.water.amount(d.waterMl)}", p.sub, 12)
                 }
                 Spacer(GlanceModifier.height(10.dp))
                 WeekRow(d, p, 10, labels = false)
@@ -399,7 +400,7 @@ class ToggleFoodAction : ActionCallback {
 
 class AddWaterAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        (context.applicationContext as ForjaApp).repo.addWater(1)
+        (context.applicationContext as ForjaApp).repo.let { it.addWater(it.settings.water.first().cups[0]) }
     }
 }
 
