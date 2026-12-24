@@ -102,6 +102,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-val robolectricSdk by configurations.creating { isTransitive = false }
-dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
-tasks.register<Copy>("robolectricJars") { from(robolectricSdk); into(layout.buildDirectory.dir("robolectric")) }
+val robolectric14 by configurations.creating { isTransitive = false }
+val robolectric15 by configurations.creating { isTransitive = false }
+dependencies {
+    robolectric14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectric15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
+tasks.register<Copy>("robolectricJars") { from(robolectric14, robolectric15); into(layout.buildDirectory.dir("robolectric")) }
