@@ -265,23 +265,35 @@ class AppTest {
         rule.onNodeWithText("Guardar y ajustar mi rutina").performScrollTo().performClick(); snap("lesion_guardada")
         assertEquals(1, runBlocking { repo.activeInjuries.first() }.size)
     }) { InjuryScreen {} } }
-    @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion", act = {
-        rule.onAllNodesWithContentDescription("Más peso").onFirst().performClick(); snap("x")
+    @Test fun focus() { seed(); val idx = runBlocking { repo.resolvedToday().index }; val n0 = runBlocking { repo.setsToday() }.size; show("sesion", act = {
+        rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_principal")
         rule.onNodeWithText("Serie lista").performClick(); snap("sesion_descanso")
         rule.onNodeWithText("Saltar").performClick(); snap("x")
-        rule.onNodeWithText("Serie lista").performClick(); snap("sesion_marca")
-        rule.onAllNodesWithContentDescription("Opciones de", substring = true)[4].performClick(); snap("sesion_opciones")
+        rule.onNodeWithContentDescription("Más repeticiones").performClick(); snap("x")
+        rule.onNodeWithText("Serie lista").performClick(); snap("sesion_segunda")
+        assertEquals(n0 + 2, runBlocking { repo.setsToday() }.size)
+        rule.onNodeWithText("Cambiar").performScrollTo().performClick(); snap("sesion_opciones")
         rule.onNodeWithText("Quitarlo solo por hoy").performClick(); snap("x")
         assertEquals(1, runBlocking { repo.workout.first() }!!.removed.size)
+    }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun focusSmall() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_chica", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_chica2") }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun focusPhone() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_fono", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_fono2") }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun tabsSmall() { seed(); show("pestanas_chica") { MainTabs(rememberNavController()) } }
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
+        listOf("Entrenar", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
+    }) { MainTabs(rememberNavController()) } }
+    @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("lista_antes", act = {
+        rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("lista")
+        rule.onNodeWithText("Serie lista").let { if (it.isDisplayed()) it.performClick() else rule.onNodeWithText("Listo").performClick() }; snap("lista_marca")
         rule.onNodeWithText("Terminar").performClick(); snap("sesion_fin")
         rule.onNodeWithText("Guardar sesión").performScrollTo().performClick(); snap("x")
-        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained); assertEquals(2, runBlocking { repo.setsToday() }.size)
+        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained); assertEquals(1, runBlocking { repo.setsToday() }.size)
     }) { WorkoutScreen(idx) {} } }
     @Test fun checklistDark() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_noche", dark = true) { WorkoutScreen(idx) {} } }
     @Test fun guided() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("guia", act = {
-        rule.onNodeWithText("Prefiero que me guíes paso a paso").performScrollTo().performClick(); snap("guia_paso")
+        rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Prefiero que me guíes paso a paso").performScrollTo().performClick(); snap("guia_paso")
     }) { WorkoutScreen(idx) {} } }
-    @Test fun friends() { seed(); show("equipo") { FriendsScreen(rememberNavController()) } }
+    @Test fun friends() { seed(); show("equipo") { TeamScreen(rememberNavController()) {} } }
     @Test fun tabs() { seed(); show("pestanas") { MainTabs(rememberNavController()) } }
     @Test fun exercise() { show("ejercicio") { ExerciseDetailScreen("squat") {} } }
 }

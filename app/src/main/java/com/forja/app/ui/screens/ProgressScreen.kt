@@ -55,10 +55,10 @@ fun ProgressScreen(nav: NavController) {
     val strength = remember(s) { Stats.strength(s.sets) }
     val ach = remember(s) { Achievements.all(s) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 28.dp + com.forja.app.ui.theme.LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tu progreso", style = MaterialTheme.typography.headlineLarge)
         if (s.sessions.isEmpty()) {
-            Empty(Icons.Rounded.Landscape, "Tu primera cumbre te espera", "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
+            Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
             return@Column
         }
         val w = weeks[pick]; val plan = s.profile.activeDays.size
@@ -97,7 +97,7 @@ fun ProgressScreen(nav: NavController) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (ach.filter { it.earned }.sortedByDescending { it.date ?: 0 } + ach.filter { !it.earned }.sortedByDescending { it.now / it.goal.toFloat() }).take(3).forEach { a ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Peak(a.earned, 52.dp)
+                        Medal(a.earned, 52.dp)
                         Text(a.title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                         if (!a.earned) Text("${a.now} de ${a.goal}", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
                     }
@@ -155,7 +155,7 @@ private fun StrengthCard(s: Strength, onTechnique: () -> Unit) {
                 Text(s.ex.name, style = MaterialTheme.typography.titleMedium)
                 Text(if (s.improved) "Partiste con ${Stats.mark(s.ex, s.first)}" else "Es tu marca base", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
-            Text(Stats.mark(s.ex, s.best), style = MaterialTheme.typography.titleMedium, color = if (s.improved) Fx.Lime else Fx.Text)
+            Text(Stats.mark(s.ex, s.best), style = MaterialTheme.typography.titleMedium, color = if (s.improved) Fx.Ember else Fx.Text)
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,7 +181,7 @@ fun MusclesScreen(onBack: () -> Unit) {
             Text("Series hechas en 4 semanas", style = MaterialTheme.typography.titleMedium)
             Stats.groups.zip(c).sortedByDescending { it.second }.forEach { (g, n) ->
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) { Text(g, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f)); Text("$n", style = MaterialTheme.typography.titleSmall) }
-                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(n / c.max().toFloat()).height(10.dp).clip(CircleShape).background(Fx.Blue)) }
+                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(n / c.max().toFloat()).height(10.dp).clip(CircleShape).background(Fx.Ring)) }
             }
         }
         val zero = Stats.groups.zip(c).filter { it.second == 0 }.map { it.first.lowercase() }
@@ -205,7 +205,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
 @Composable
 private fun AchRow(a: Achievement) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Peak(a.earned, 46.dp); Spacer(Modifier.width(14.dp))
+        Medal(a.earned, 46.dp); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(a.title, style = MaterialTheme.typography.titleSmall)
             Text(a.how, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
@@ -216,20 +216,16 @@ private fun AchRow(a: Achievement) {
     }
 }
 
-/** Una cumbre con bandera: el símbolo de los logros. Sin lograr se ve solo la silueta. */
+/** Medalla de logro: el hexágono de Forja con su latido. Sin lograr se ve solo el contorno. */
 @Composable
-fun Peak(earned: Boolean, size: Dp) {
+fun Medal(earned: Boolean, size: Dp) {
+    if (earned) { LogoMark(size); return }
+    val c = Fx.Line; val f = Fx.Surface2
     Canvas(Modifier.size(size)) {
-        val u = this.size.width / 48f
-        fun tri(vararg v: Float) = Path().apply { v.toList().chunked(2).forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * u, y * u) else lineTo(x * u, y * u) }; close() }
-        val back = if (earned) Color(0xFF86B1C2) else Fx.Line; val front = if (earned) Color(0xFF2B6475) else Fx.Surface2
-        drawPath(tri(2f, 43f, 15f, 22f, 28f, 43f), back)
-        drawPath(tri(10f, 43f, 28f, 15f, 46f, 43f), front)
-        if (earned) {
-            drawPath(tri(28f, 15f, 34.4f, 25f, 30.5f, 23.5f, 28f, 26.5f, 25.5f, 23.5f, 21.6f, 25f), Color.White)
-            drawLine(Fx.Text, Offset(28f * u, 16f * u), Offset(28f * u, 3f * u), 1.8f * u, StrokeCap.Round)
-            drawPath(tri(28f, 3f, 39f, 7f, 28f, 11f), Fx.Action)
-        }
+        val u = this.size.width / 64f
+        val hex = Path().apply { moveTo(32f * u, 4f * u); lineTo(56f * u, 18f * u); lineTo(56f * u, 46f * u); lineTo(32f * u, 60f * u); lineTo(8f * u, 46f * u); lineTo(8f * u, 18f * u); close() }
+        drawPath(hex, f); drawPath(hex, c, style = Stroke(3f * u))
+        drawPath(Path().apply { moveTo(15f * u, 35f * u); lineTo(21f * u, 35f * u); lineTo(25f * u, 25f * u); lineTo(31f * u, 44f * u); lineTo(36f * u, 30f * u); lineTo(39f * u, 35f * u); lineTo(49f * u, 35f * u) }, c, style = Stroke(4f * u, cap = StrokeCap.Round))
     }
 }
 
@@ -237,11 +233,11 @@ fun Peak(earned: Boolean, size: Dp) {
 @Composable
 fun Bars(values: List<Int>, selected: Int, modifier: Modifier, label: String, onPick: (Int) -> Unit) {
     val top = (values.maxOrNull() ?: 0).coerceAtLeast(1)
-    val on = Fx.Action; val off = Fx.Line; val base = Fx.Surface2
+    val on = Fx.Ring; val off = Fx.Track; val base = Fx.Surface2
     Canvas(modifier.fillMaxWidth().semantics { contentDescription = "$label: ${values.joinToString(", ")}" }.pointerInput(values.size) {
         detectTapGestures { p -> onPick((p.x / (size.width / values.size.toFloat())).toInt().coerceIn(0, values.lastIndex)) }
     }) {
-        val slot = size.width / values.size; val bw = slot * 0.62f; val r = CornerRadius(5.dp.toPx())
+        val slot = size.width / values.size; val bw = slot * 0.62f; val r = CornerRadius(minOf(bw / 2, 14.dp.toPx()))
         drawLine(base, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx())
         values.forEachIndexed { i, v ->
             val h = if (v == 0) 4.dp.toPx() else (size.height * v / top).coerceAtLeast(8.dp.toPx())
@@ -252,7 +248,7 @@ fun Bars(values: List<Int>, selected: Int, modifier: Modifier, label: String, on
 
 @Composable
 private fun TrendLine(points: List<Pair<Long, Float>>, modifier: Modifier) {
-    val line = Fx.Lime; val grid = Fx.Line; val paper = Fx.Surface
+    val line = Fx.Ring; val grid = Fx.Line; val paper = Fx.Surface
     val lo = points.minOf { it.second }; val hi = points.maxOf { it.second }
     Canvas(modifier.semantics { contentDescription = "Evolución: de ${MeasureRules.fmt(points.first().second)} a ${MeasureRules.fmt(points.last().second)}" }) {
         val pad = 10.dp.toPx(); val span = (hi - lo).takeIf { it > 0 } ?: 1f

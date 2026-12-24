@@ -155,7 +155,7 @@ private data class Slide(val title: String, val text: String)
 
 private val slides = listOf(
     Slide("Tu entrenamiento, paso a paso", "Gimnasio, casa, deporte o una caminata. Te digo qué toca hoy y cómo se hace."),
-    Slide("Mira cómo creces", "Cada día que te mueves levanta una cumbre. Con las semanas, verás tu propia cordillera."),
+    Slide("Mira cómo creces", "Cada día que te mueves llena un tramo de tu anillo, y ves qué músculos trabajaste."),
     Slide("Un coach que mira tus datos", "Funciona sin internet y todo queda en tu teléfono. Si un día no puedes, te ayuda a retomar."),
 )
 

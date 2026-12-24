@@ -109,7 +109,6 @@ fun FriendsScreen(nav: NavController) {
     Column(Modifier.fillMaxSize()) {
         when {
             !SocialApi.enabled -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Amigos", style = MaterialTheme.typography.headlineLarge)
                 InfoBox("Estamos preparando el servidor de amigos. Llegará en una próxima actualización.", title = "Muy pronto")
             }
             !loaded -> Unit

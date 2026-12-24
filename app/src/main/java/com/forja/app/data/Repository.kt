@@ -160,14 +160,14 @@ class ForjaRepository(
     fun resetCoach() { previousTopic = null }
 
     /** Lo que el coach, las metas y los logros miran. Se arma en el teléfono con tus registros. */
-    val snapshot: Flow<com.forja.app.domain.Snapshot> = combine(
+    val snapshot: Flow<com.forja.app.domain.Snapshot> by lazy { combine(
         combine(settings.profile, activeRoutine, activeInjuries) { p, r, i -> Triple(p, r, i) },
         dao.daysFlow(0, today().toEpochDay()), sessions, dao.allSetsFlow(), dao.measuresFlow(),
     ) { (p, plan, hurt), days, ses, sets, me ->
         val t = today(); val e = days.firstOrNull { it.epochDay == t.toEpochDay() }
         val day = com.forja.app.domain.DayResolver.resolve(plan, p, e, t, hurt).day?.takeIf { it.sport == null }
         com.forja.app.domain.Snapshot(t, p, e, days, ses, sets, hurt, day, me.size)
-    }
+    } }
 
     suspend fun coachReply(message: String, personality: Personality): String {
         val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay()

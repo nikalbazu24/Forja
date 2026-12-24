@@ -30,37 +30,38 @@ import com.forja.app.R
 enum class ThemeMode(val label: String) { SYSTEM("Automático"), LIGHT("Claro"), DARK("Oscuro") }
 
 /**
- * Sistema de color «Cordillera»: papel recortado en capas. De día, nieve y cielo; de noche, la misma montaña con luz de luna.
- * Los nombres son semánticos: Ember = acción y marca, Lime = logrado y comida sana, Gold = atención, Blue = descanso, Danger = salud.
+ * Sistema de color «Aire»: fondo claro y neutro, tarjetas blancas y un solo color de acción, el naranjo de Forja.
+ * Los nombres son semánticos: Ember = marca y avance, Lime = comida sana, Gold = atención, Blue = neutro, Danger = salud.
  */
 class Palette(
     val bg: Color, val surface: Color, val surface2: Color, val line: Color,
     val text: Color, val sub: Color, val soft: Color,
     val ember: Color, val emberDeep: Color, val gold: Color, val magenta: Color, val lime: Color, val limeDeep: Color,
     val blue: Color, val sky: Color, val violet: Color, val pink: Color, val danger: Color,
-    val skyTop: Color, val skyBottom: Color, val ridges: List<Color>, val body: Color, val bodyDeep: Color, val muscle: Color,
+    val ink: Color, val onInk: Color, val ring: Color, val track: Color, val glow: Color, val coach: List<Color>,
+    val body: Color, val bodyDeep: Color, val muscle: Color, val muscleSoft: Color, val muscleLine: Color, val bar: Color,
 )
 
 val Day = Palette(
-    bg = Color(0xFFF1F6F8), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFE2ECF0), line = Color(0xFFC6D6DD),
-    text = Color(0xFF12323B), sub = Color(0xFF486671), soft = Color(0xFF294A55),
-    ember = Color(0xFFC03B1B), emberDeep = Color(0xFFFCE5DD), gold = Color(0xFF855500), magenta = Color(0xFFA62458),
-    lime = Color(0xFF27694B), limeDeep = Color(0xFFE0F0E7), blue = Color(0xFF2B6475), sky = Color(0xFF1B669F),
+    bg = Color(0xFFF0F0F2), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFE9E9ED), line = Color(0xFFD5D5DB),
+    text = Color(0xFF18181B), sub = Color(0xFF5A5B64), soft = Color(0xFF3B3C43),
+    ember = Color(0xFFBE3A15), emberDeep = Color(0xFFFDE3D9), gold = Color(0xFF855500), magenta = Color(0xFFA62458),
+    lime = Color(0xFF27694B), limeDeep = Color(0xFFE0F0E7), blue = Color(0xFF454A57), sky = Color(0xFF1B669F),
     violet = Color(0xFF6B4AA8), pink = Color(0xFFB02B5E), danger = Color(0xFFB3261E),
-    skyTop = Color(0xFFA9D2E8), skyBottom = Color(0xFFE6F2F6),
-    ridges = listOf(Color(0xFFB5D2DE), Color(0xFF86B1C2), Color(0xFF528CA1), Color(0xFF2B6475)),
-    body = Color(0xFFB7C9D1), bodyDeep = Color(0xFF6F8B96), muscle = Color(0xFFB9635A),
+    ink = Color(0xFF18181B), onInk = Color(0xFFFFFFFF), ring = Color(0xFFE0532A), track = Color(0xFFDADAE0), glow = Color(0xFFFFD9C6),
+    coach = listOf(Color(0xFFFFE3B8), Color(0xFFFFD3C2), Color(0xFFF6CFDC)),
+    body = Color(0xFFA9AAB4), bodyDeep = Color(0xFF7B7D89), muscle = Color(0xFFD0D1D9), muscleSoft = Color(0xFFF9CDBB), muscleLine = Color(0xFFFFFFFF), bar = Color(0xFFFFFFFF),
 )
 
 val Night = Palette(
-    bg = Color(0xFF0E2027), surface = Color(0xFF17303A), surface2 = Color(0xFF223F4A), line = Color(0xFF31535F),
-    text = Color(0xFFEFF6F8), sub = Color(0xFFA5BEC7), soft = Color(0xFFCFDFE4),
-    ember = Color(0xFFFF8B69), emberDeep = Color(0xFF4A2A21), gold = Color(0xFFF0C765), magenta = Color(0xFFF08BB0),
-    lime = Color(0xFF8FD0A6), limeDeep = Color(0xFF1C3D30), blue = Color(0xFF93C7D8), sky = Color(0xFF83BDF0),
+    bg = Color(0xFF131315), surface = Color(0xFF212125), surface2 = Color(0xFF323238), line = Color(0xFF45454D),
+    text = Color(0xFFF6F5F5), sub = Color(0xFFADADB6), soft = Color(0xFFD6D6DB),
+    ember = Color(0xFFFF8E66), emberDeep = Color(0xFF4A271A), gold = Color(0xFFF7BC5C), magenta = Color(0xFFF08BB0),
+    lime = Color(0xFF8FD0A6), limeDeep = Color(0xFF1C3D30), blue = Color(0xFFC9CCD6), sky = Color(0xFF83BDF0),
     violet = Color(0xFFC3A6F2), pink = Color(0xFFFF8FB4), danger = Color(0xFFFF9486),
-    skyTop = Color(0xFF0B1B2B), skyBottom = Color(0xFF274B5C),
-    ridges = listOf(Color(0xFF2C5160), Color(0xFF25495A), Color(0xFF1E3F4D), Color(0xFF17303A)),
-    body = Color(0xFF2C4752), bodyDeep = Color(0xFF122A33), muscle = Color(0xFFA85A53),
+    ink = Color(0xFFF6F5F5), onInk = Color(0xFF18181B), ring = Color(0xFFFF7241), track = Color(0xFF3B3B43), glow = Color(0xFF5A2614),
+    coach = listOf(Color(0xFF54401F), Color(0xFF5B2C1E), Color(0xFF4E2836)),
+    body = Color(0xFF55565F), bodyDeep = Color(0xFF2B2C33), muscle = Color(0xFF74757F), muscleSoft = Color(0xFFB9826C), muscleLine = Color(0xFF1E1E22), bar = Color(0xFF2B2B30),
 )
 
 object Fx {
@@ -85,28 +86,39 @@ object Fx {
     val Violet get() = p.violet
     val Pink get() = p.pink
     val Danger get() = p.danger
-    val SkyTop get() = p.skyTop
-    val SkyBottom get() = p.skyBottom
-    val Ridges get() = p.ridges
+    /** Botones y selección en tinta: negro de día, blanco de noche. */
+    val Ink get() = p.ink
+    val OnInk get() = p.onInk
+    val Ring get() = p.ring
+    val Track get() = p.track
+    val Glow get() = p.glow
+    val Coach get() = p.coach
+    val Bar get() = p.bar
     val BodyFill get() = p.body
     val BodyDeep get() = p.bodyDeep
     val MuscleTone get() = p.muscle
+    val MuscleSoft get() = p.muscleSoft
+    val MuscleLine get() = p.muscleLine
 
-    /** Botón principal: igual de día y de noche, para que siempre se reconozca. */
-    val Action = Color(0xFFFF6A45)
-    val ActionEdge = Color(0xFFB63B1C)
-    val OnAction = Color(0xFF1A1210)
+    /** Acción principal: el mismo naranjo de día y de noche, para que siempre se reconozca. */
+    val Action = Color(0xFFD2431B)
+    val OnAction = Color(0xFFFFFFFF)
+    /** Músculo que trabaja. */
+    val MuscleOn = listOf(Color(0xFFFF9A62), Color(0xFFD8401A))
 
-    /** Progreso: un solo color. Los degradados quedan solo para el logo. */
-    val brandH: Brush get() = SolidColor(Action)
+    val brandH: Brush get() = SolidColor(p.ring)
 }
 
-/** Formas: pocas y siempre las mismas. */
+/** Formas: pocas y siempre las mismas. Los botones son píldoras. */
 object Rx {
-    val Card = RoundedCornerShape(androidx.compose.ui.unit.Dp(18f))
-    val Control = RoundedCornerShape(androidx.compose.ui.unit.Dp(14f))
-    val Small = RoundedCornerShape(androidx.compose.ui.unit.Dp(10f))
+    val Card = RoundedCornerShape(androidx.compose.ui.unit.Dp(28f))
+    val Control = RoundedCornerShape(androidx.compose.ui.unit.Dp(22f))
+    val Small = RoundedCornerShape(androidx.compose.ui.unit.Dp(18f))
+    val Round = RoundedCornerShape(50)
 }
+
+/** Espacio que ocupa la barra flotante, para que nada quede tapado al final de cada pestaña. */
+val LocalBarSpace = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.ui.unit.Dp(0f) }
 
 /** Saira Stencil: solo para el logo y el título de cada pantalla. */
 val Display = FontFamily(Font(R.font.saira_stencil, FontWeight.Normal))

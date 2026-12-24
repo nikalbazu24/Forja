@@ -66,7 +66,7 @@ fun CoachScreen(nav: NavController) {
         }
     }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().then(if (WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = com.forja.app.ui.theme.LocalBarSpace.current))) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tu coach", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
             IconButton({ settings = true }) { Icon(Icons.Rounded.Tune, "Ajustes del coach", tint = Fx.Text) }
@@ -145,7 +145,7 @@ private fun ModelSection() {
 private fun Bubble(m: Msg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
         Text(
-            m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.Bg else Fx.Text,
+            m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
             modifier = Modifier.widthIn(max = 310.dp).sheet(if (m.fromUser) Fx.Blue else Fx.Surface, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (m.fromUser) 16.dp else 4.dp, bottomEnd = if (m.fromUser) 4.dp else 16.dp), 2.dp).padding(horizontal = 15.dp, vertical = 12.dp),
         )
     }

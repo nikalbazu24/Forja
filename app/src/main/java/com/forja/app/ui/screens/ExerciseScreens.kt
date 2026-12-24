@@ -128,9 +128,9 @@ fun ExercisePicker(title: String, exclude: Set<String>, onDismiss: () -> Unit, o
 
 @Composable
 private fun ExerciseRow(ex: Exercise, fav: Boolean, onClick: () -> Unit) {
-    ForjaCard(onClick = onClick, padding = PaddingValues(14.dp)) {
+    ForjaCard(onClick = onClick, padding = PaddingValues(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(76.dp)) { BodyMap(ex.primary, ex.secondary, showLegend = false) }
+            BodyThumb(ex.primary, ex.secondary, 80.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(ex.name, style = MaterialTheme.typography.titleMedium)

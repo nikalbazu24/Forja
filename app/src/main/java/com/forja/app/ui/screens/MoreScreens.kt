@@ -99,7 +99,7 @@ import java.util.Locale
 
 /** Perfil: tus datos, cómo se ve y se comporta la app, y ayuda. */
 @Composable
-fun MeScreen(nav: NavController, onBack: () -> Unit) {
+fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
     val repo = LocalRepo.current
     val context = LocalContext.current
     val app = context.applicationContext as com.forja.app.ForjaApp
@@ -130,9 +130,10 @@ fun MeScreen(nav: NavController, onBack: () -> Unit) {
         Group {
             LineRow(Icons.Rounded.Person, "Datos, objetivo y días", "Nivel, equipamiento, deportes y salud", Fx.Ember, onClick = { nav.navigate("profile") }); Hair()
             LineRow(Icons.Rounded.CloudUpload, if (google.email == null) "Iniciar sesión con Google" else "Respaldo con Google", google.email ?: "Para no perder nada si cambias de teléfono", Fx.Sky, onClick = { nav.navigate("backup") }); Hair()
+            LineRow(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue, onClick = { nav.navigate("team") }); Hair()
             LineRow(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet, onClick = { nav.navigate("measures") }); Hair()
             LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
-            LineRow(Icons.Rounded.Groups, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
+            LineRow(Icons.Rounded.Event, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink, onClick = { nav.navigate("classes") })
         }
         Text("La app", style = MaterialTheme.typography.titleLarge)
         com.forja.app.ui.components.Segmented(com.forja.app.ui.theme.ThemeMode.entries.map { it.label }, com.forja.app.ui.theme.ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(com.forja.app.ui.theme.ThemeMode.entries[i].name) } }

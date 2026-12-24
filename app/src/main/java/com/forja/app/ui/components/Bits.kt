@@ -28,11 +28,11 @@ val SkyBlue get() = Fx.Sky
 
 /** Pantalla con barra superior y contenido que se desliza. */
 @Composable
-fun ScreenScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun ScreenScaffold(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         TopBar(title, onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp + com.forja.app.ui.theme.LocalBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(14.dp), content = content,
         )
     }
@@ -41,13 +41,13 @@ fun ScreenScaffold(title: String, onBack: () -> Unit, content: @Composable Colum
 /** Selector de dos o tres vistas. */
 @Composable
 fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    Row(modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().clip(Rx.Round).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { i, t ->
-            val bg by animateColorAsState(if (i == selected) Fx.Ember else Color.Transparent, label = "seg")
+            val bg by animateColorAsState(if (i == selected) Fx.Ink else Color.Transparent, label = "seg")
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(Rx.Control).background(bg).pressable({ onSelect(i) }).padding(horizontal = 6.dp),
+                Modifier.weight(1f).heightIn(min = 46.dp).clip(Rx.Round).background(bg).pressable({ onSelect(i) }).padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(t, style = MaterialTheme.typography.labelMedium, color = if (i == selected) Fx.Bg else Fx.Sub, maxLines = 1) }
+            ) { Text(t, style = MaterialTheme.typography.labelMedium, color = if (i == selected) Fx.OnInk else Fx.Sub, maxLines = 1) }
         }
     }
 }
@@ -56,8 +56,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 @Composable
 fun Chip(text: String, on: Boolean, color: Color = Fx.Ember, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).pressable(onClick).clip(Rx.Control).background(if (on) color.copy(alpha = 0.16f) else Fx.Surface2)
-            .border(1.5.dp, if (on) color else Fx.Line, Rx.Control).padding(horizontal = 14.dp),
+        Modifier.heightIn(min = 46.dp).pressable(onClick).clip(Rx.Round).background(if (on) color.copy(alpha = 0.16f) else Fx.Surface)
+            .border(1.5.dp, if (on) color else Fx.Line, Rx.Round).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelMedium, color = Fx.Text) }
 }

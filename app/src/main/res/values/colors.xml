@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="forja_bg">#F1F6F8</color>
-    <color name="forja_icon_bg">#CFE5F1</color>
+    <color name="forja_bg">#F0F0F2</color>
+    <color name="forja_icon_bg">#FFEDE3</color>
     <color name="forja_ember">#FF6A2B</color>
 </resources>

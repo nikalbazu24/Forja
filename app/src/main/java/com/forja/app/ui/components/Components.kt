@@ -175,11 +175,8 @@ fun ForjaCard(
     Column(m.padding(padding), content = content)
 }
 
-/** Profundidad del sistema: sombra teñida de la montaña de día; borde de luz de noche. */
-fun Modifier.sheet(color: Color, shape: androidx.compose.ui.graphics.Shape = Rx.Card, elevation: Dp = 3.dp): Modifier =
-    (if (Fx.dark) this else this.shadow(elevation, shape, ambientColor = Color(0xFF0B2A33), spotColor = Color(0xFF0B2A33)))
-        .clip(shape).background(color)
-        .then(if (Fx.dark) Modifier.border(1.dp, Color(0x14FFFFFF), shape) else Modifier)
+/** Superficie del sistema: limpia, sin sombras. El contraste con el fondo basta. */
+fun Modifier.sheet(color: Color, shape: androidx.compose.ui.graphics.Shape = Rx.Card, @Suppress("UNUSED_PARAMETER") elevation: Dp = 0.dp): Modifier = this.clip(shape).background(color)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
@@ -189,34 +186,58 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composab
     }
 }
 
-/** Acción principal: una por pantalla. Tiene canto, y se hunde al presionarla. */
+/** Acción principal: una por pantalla. En tinta cuando la pantalla ya tiene naranjo de sobra. */
 @Composable
-fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val down by androidx.compose.animation.core.animateDpAsState(if (pressed || !enabled) 3.dp else 0.dp, tween(90), label = "down")
-    val fill = if (enabled) Fx.Action else Fx.Surface2
-    val ink = if (enabled) Fx.OnAction else Fx.Sub
-    Box(modifier.clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).padding(bottom = 4.dp)) {
-        if (enabled) Box(Modifier.matchParentSize().offset(y = 4.dp).clip(Rx.Control).background(Fx.ActionEdge))
-        Row(
-            Modifier.offset(y = down).fillMaxWidth().heightIn(min = 56.dp).clip(Rx.Control).background(fill).padding(horizontal = 18.dp, vertical = 13.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) { Icon(icon, null, tint = ink, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = ink, textAlign = TextAlign.Center)
-        }
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, ink: Boolean = false, onClick: () -> Unit) {
+    val fill = if (!enabled) Fx.Surface2 else if (ink) Fx.Ink else Fx.Action
+    val on = if (!enabled) Fx.Sub else if (ink) Fx.OnInk else Fx.OnAction
+    Row(
+        modifier.pressable(onClick, enabled).clip(Rx.Round).background(fill).heightIn(min = 60.dp).padding(horizontal = 22.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { Icon(icon, null, tint = on, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = on, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
-        modifier.heightIn(min = 50.dp).pressable(onClick).clip(Rx.Control).border(1.5.dp, Fx.Line, Rx.Control).background(Fx.Surface).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.pressable(onClick).clip(Rx.Round).border(1.5.dp, Fx.Line, Rx.Round).background(Fx.Surface).heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Fx.Text, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
         Text(text, style = MaterialTheme.typography.labelLarge, color = Fx.Text, textAlign = TextAlign.Center)
+    }
+}
+
+/** Botón redondo con ícono. */
+@Composable
+fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 48.dp, color: Color = Fx.Surface, tint: Color = Fx.Text, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(modifier.size(size).pressable(onClick, enabled).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = if (enabled) tint else Fx.Sub.copy(alpha = 0.5f), modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Anillo por tramos: cada tramo es algo que se puede contar (un día, una serie). */
+@Composable
+fun SegRing(total: Int, done: Int, size: Dp, stroke: Dp, label: String, modifier: Modifier = Modifier, disc: Color? = null, discGap: Dp = 0.dp, content: @Composable () -> Unit = {}) {
+    val n = total.coerceAtLeast(1)
+    val p by animateFloatAsState(done.coerceIn(0, n).toFloat(), tween(500, easing = FastOutSlowInEasing), label = "seg")
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size).semantics { contentDescription = label }) {
+            val sw = stroke.toPx(); val r = (this.size.width - sw) / 2f; val o = Offset(sw / 2, sw / 2); val sz = Size(r * 2, r * 2)
+            if (disc != null) drawCircle(disc, r - sw / 2 - discGap.toPx())
+            val gap = if (n == 1) 0f else (Math.toDegrees((sw / r).toDouble()).toFloat() + 5f)
+            val each = 360f / n
+            for (i in 0 until n) {
+                val from = -90f + i * each + gap / 2; val sweep = each - gap
+                drawArc(Fx.Track, from, sweep, false, o, sz, style = Stroke(sw, cap = StrokeCap.Round))
+                val f = (p - i).coerceIn(0f, 1f)
+                if (f > 0.02f) drawArc(Fx.Ring, from, sweep * f, false, o, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            }
+        }
+        content()
     }
 }
 
@@ -249,14 +270,13 @@ fun ChoiceCard(
 
 @Composable
 fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) Fx.Ember else Fx.Surface, tween(200), label = "pill")
-    val fg by animateColorAsState(if (selected) Fx.Bg else Fx.Text, tween(200), label = "pillfg")
+    val bg by animateColorAsState(if (selected) Fx.Ink else Fx.Surface, tween(200), label = "pill")
+    val fg by animateColorAsState(if (selected) Fx.OnInk else Fx.Text, tween(200), label = "pillfg")
     Box(
         modifier
             .pressable(onClick)
-            .clip(Rx.Control)
+            .clip(Rx.Round)
             .background(bg)
-            .border(1.dp, if (selected) Fx.Ember else Fx.Line, Rx.Control)
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -272,10 +292,10 @@ fun Tag(text: String, color: Color = Fx.Gold, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Fx.Text) }
-        Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 28.sp), modifier = Modifier.weight(1f))
+fun TopBar(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = if (onBack == null) 20.dp else 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) { RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack); Spacer(Modifier.width(14.dp)) }
+        Text(title, style = if (onBack == null) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp, lineHeight = 28.sp), modifier = Modifier.weight(1f))
         actions()
     }
 }
@@ -289,8 +309,8 @@ fun ProgressRing(progress: Float, size: Dp, stroke: Dp = 12.dp, modifier: Modifi
             val sw = stroke.toPx()
             val inset = sw / 2
             val arcSize = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(Fx.Surface2, 0f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw))
-            drawArc(Fx.Action, -90f, 360f * p, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(Fx.Track, 0f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw))
+            drawArc(Fx.Ring, -90f, 360f * p, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
         }
         content()
     }

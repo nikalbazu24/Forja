@@ -10,29 +10,40 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.forja.app.ForjaApp
 import com.forja.app.LocalRepo
 import com.forja.app.crash.CrashReporter
+import com.forja.app.data.ExerciseLibrary
 import com.forja.app.data.GymClasses
+import com.forja.app.data.Muscle
 import com.forja.app.data.Personality
 import com.forja.app.data.SessionType
 import com.forja.app.domain.*
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.LocalBarSpace
 import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -40,17 +51,17 @@ import kotlinx.coroutines.launch
 /** Recuerda cosas solo mientras la app está abierta. */
 object SessionFlags {
     var askedNotifications = false
+    var invite: String? = null
     /** Lo que una notificación pidió abrir en Inicio: "comida" o "cambiar". */
     var openOnHome by mutableStateOf<String?>(null)
 }
-
-private val Snow = Color(0xFFFFFFFF)
-private val SnowSoft = Color(0xFFDDEBF0)
 
 /** Lo único que hay que decidir hoy: un título, una explicación y una acción. */
 private class Today(
     val title: String, val sub: String, val action: String? = null, val run: () -> Unit = {},
     val other: String? = null, val runOther: () -> Unit = {}, val version: Boolean = false,
+    /** Dato corto que acompaña al botón, por ejemplo los minutos. */
+    val note: String = "",
 )
 
 /** Inicio responde una pregunta: ¿qué puedo hacer hoy para seguir avanzando? */
@@ -117,56 +128,96 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             }, "Hice otra cosa", { showLog = true })
         }
         routineIndex >= 0 -> MoodRules.apply(resolved.day!!, version).let { d ->
-            Today(resolved.day.title, "${d.main.size} ejercicios, unos ${d.estimatedMinutes} minutos." + if (today?.swappedTraining == true) " La moviste a hoy." else "", if (s.sessions.isEmpty()) "Empezar mi primera sesión" else "Empezar", { startRoutine() }, "Cambiar lo de hoy", { showChange = true }, version = true)
+            Today("Hoy toca ${resolved.day.title.replaceFirstChar { it.lowercase() }}", "${d.main.size} ejercicios" + if (today?.swappedTraining == true) ". La moviste a hoy." else if (s.sessions.isEmpty()) ". Tu primera sesión." else "", "Empezar", { startRoutine() }, "Cambiar lo de hoy", { showChange = true }, version = true, note = "${d.estimatedMinutes} min")
         }
         restDay -> Today("Hoy toca descansar", "El descanso es parte del plan y no corta tu racha. Si quieres moverte, una caminata suave basta.", null, {}, "Registrar otra actividad", { showLog = true })
         else -> Today("Día libre", "Cualquier movimiento cuenta: una caminata, un partido o una clase.", "Registrar actividad", { showLog = true })
     }
 
-    val weeks = remember(s.sessions, date) { Stats.weeks(s.sessions, emptyList(), date, 4) }
     val marks = (0..6).map { i ->
         val d = date.minusDays((date.dayOfWeek.value - 1 - i).toLong())
         when {
-            weeks.last().minutes[i] > 0 || s.days.any { it.epochDay == d.toEpochDay() && it.trained } -> DayMark.DONE
+            s.sessions.any { it.epochDay == d.toEpochDay() } || s.days.any { it.epochDay == d.toEpochDay() && it.trained } -> DayMark.DONE
             d == date -> DayMark.TODAY
             (i + 1) in profile.activeDays && d.isAfter(date) -> DayMark.PLANNED
             else -> DayMark.FREE
         }
     }
-    val front = Fx.Ridges.last()
+    val goal = profile.activeDays.size.coerceIn(1, 7); val active = marks.count { it == DayMark.DONE }
+
+    // Lo que se enciende en el cuerpo: los músculos de la rutina de hoy, o los que más usa tu deporte.
+    val stop = InjuryRules.stopsAll(s.injuries)
+    val sport = resolved.day?.sport ?: profile.sportOn(date.dayOfWeek.value)?.sport?.takeIf { routineIndex < 0 }
+    val muscles: List<Muscle> = remember(resolved, stop, sport, today) {
+        when {
+            stop || today?.swappedRest == true -> emptyList()
+            routineIndex >= 0 -> resolved.day!!.main.mapNotNull { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { it.primary to pe.sets } }
+                .flatMap { (m, n) -> m.map { it to n } }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedByDescending { it.value }.map { it.key }.filter { it != Muscle.HEART }.take(4)
+            sport != null -> buildList { if (sport.legHeavy) { add(Muscle.QUADS); add(Muscle.GLUTES); add(Muscle.CALVES) }; if (sport.upperHeavy) { add(Muscle.SHOULDERS); add(Muscle.BACK) } }.take(4)
+            else -> emptyList()
+        }
+    }
+    val help: List<Muscle> = remember(resolved, muscles) { if (routineIndex >= 0 && muscles.isNotEmpty()) resolved.day!!.main.flatMap { ExerciseLibrary.get(it.exerciseId)?.secondary.orEmpty() }.distinct() - muscles.toSet() else emptyList() }
+    var picked by remember(muscles) { mutableStateOf<Muscle?>(null) }
+    var back by remember(muscles) { mutableStateOf(seenFromBack(muscles)) }
 
     Box(Modifier.fillMaxSize().background(Fx.Bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // Cielo y cordillera: tus últimas cuatro semanas reales.
-            Box(Modifier.fillMaxWidth()) {
-                RidgeScene(weeks, marks, date.dayOfWeek.value - 1, Modifier.matchParentSize())
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp).padding(top = 10.dp).height(330.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LogoMark(38.dp); Spacer(Modifier.width(10.dp)); Wordmark(26); Spacer(Modifier.weight(1f))
-                        Box(Modifier.size(48.dp).pressable({ nav.navigate("me") }), contentAlignment = Alignment.Center) {
-                            Avatar(profile.name.ifBlank { "Tú" }, photo, "#C03B1B", 46.dp, lit = false)
+            Column(
+                Modifier.fillMaxWidth().background(Brush.radialGradient(0f to Fx.Glow, 1f to Fx.Glow.copy(alpha = 0f), radius = with(LocalDensity.current) { 230.dp.toPx() }))
+                    .statusBarsPadding().padding(horizontal = 18.dp).padding(top = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Wordmark(25); Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(52.dp).pressable({ goToTab(4) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 50.dp, lit = false) }
+                }
+                Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
+                Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
+                if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                // Tu semana es el anillo; lo que toca hoy, el cuerpo.
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(344.dp), contentAlignment = Alignment.Center) {
+                    SegRing(goal, active.coerceAtMost(goal), 262.dp, 10.dp, "$active de $goal días esta semana", disc = Fx.Surface)
+                    BodyFigure(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, 340.dp)
+                    Column(Modifier.align(Alignment.TopStart).pressable({ goToTab(2) })) {
+                        Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    }
+                    Row(Modifier.align(Alignment.TopEnd).pressable({ back = !back; picked = null }).clip(Rx.Round).background(Fx.Surface).heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(if (back) "Frente" else "Espalda", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    muscles.forEach { m ->
+                        val on = picked == m
+                        Box(Modifier.weight(m.short.length.coerceAtLeast(6).toFloat()).pressable({ if (on) picked = null else { picked = m; back = seenFromBack(listOf(m)) } }).clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface).heightIn(min = 46.dp), contentAlignment = Alignment.Center) {
+                            Text(m.short, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1, softWrap = false)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(greeting() + if (profile.name.isNotBlank()) ", ${profile.name}" else "", style = MaterialTheme.typography.headlineSmall)
-                    Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Text)
                 }
-            }
-            // Hoy: continúa la ladera de esta semana.
-            Column(Modifier.fillMaxWidth().background(front).padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(now.title, style = MaterialTheme.typography.headlineMedium, color = Snow)
-                Text(now.sub, style = MaterialTheme.typography.bodyLarge, color = SnowSoft)
-                if (now.version) Row(Modifier.pressable({ showAdapt = true }).clip(Rx.Small).background(Color(0x26FFFFFF)).heightIn(min = 44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (version == Adaptation.NORMAL) "Versión completa" else version.label, style = MaterialTheme.typography.labelLarge, color = Snow)
-                    Icon(Icons.Rounded.ExpandMore, "Cambiar versión", tint = Snow, modifier = Modifier.padding(start = 4.dp))
+                Spacer(Modifier.height(12.dp))
+                now.action?.let { a ->
+                    Row(Modifier.fillMaxWidth().pressable(now.run).clip(Rx.Round).background(Fx.Action).heightIn(min = 68.dp).padding(start = 26.dp, end = 9.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(a, style = MaterialTheme.typography.titleLarge, color = Fx.OnAction, modifier = Modifier.weight(1f))
+                        if (now.note.isNotBlank()) Text(now.note, style = MaterialTheme.typography.titleSmall, color = Fx.OnAction, modifier = Modifier.padding(end = 12.dp))
+                        Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon(if (now.version || w != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color(0xFF18181B)) }
+                    }
                 }
-                now.action?.let { PrimaryButton(it, Modifier.fillMaxWidth(), onClick = now.run) }
-                now.other?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Snow, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().pressable(now.runOther).heightIn(min = 44.dp).wrapContentHeight()) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    if (now.version) Row(Modifier.pressable({ showAdapt = true }).heightIn(min = 50.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (version == Adaptation.NORMAL) "Versión completa" else version.label, style = MaterialTheme.typography.labelLarge); Icon(Icons.Rounded.ExpandMore, "Cambiar versión")
+                    }
+                    now.other?.let { Text(it, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.pressable(now.runOther).heightIn(min = 50.dp).wrapContentHeight().padding(horizontal = 14.dp)) }
+                }
             }
 
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp).padding(top = 4.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val insight = remember(s) { Insights.all(s).first() }
-                CoachNote(insight.title, insight.text, insight.action) { insight.route?.let { if (it == "progress/strength") nav.navigate(it) else nav.navigate(it) } }
+                CoachNote(insight.title, insight.text, insight.action) { insight.route?.let { nav.navigate(it) } }
+
+                ForjaCard(onClick = { nav.navigate("diary") }, padding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { marks.forEachIndexed { i, m -> WeekDot(date.plusDays((i + 1 - date.dayOfWeek.value).toLong()), m, i + 1 == date.dayOfWeek.value) } }
+                    Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+                }
 
                 Text("Tus hábitos de hoy", style = MaterialTheme.typography.titleLarge)
                 Group {
@@ -178,10 +229,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                             if (level >= 2) Text("Agregar detalle", style = MaterialTheme.typography.labelMedium, color = Fx.Ember, modifier = Modifier.pressable({ showFood = true }).padding(vertical = 8.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Sano" to Fx.Lime, "Más o menos" to Fx.Gold, "Chatarra" to Fx.Pink).forEachIndexed { i, (t, c) ->
+                            listOf("Sano", "Más o menos", "Chatarra").forEachIndexed { i, t ->
                                 val on = level == i + 1
-                                Box(Modifier.weight(if (i == 1) 1.35f else 1f).heightIn(min = 48.dp).pressable({ scope.launch { repo.setFood(if (on) 0 else i + 1) } }).clip(Rx.Small).background(if (on) c else Fx.Surface2), contentAlignment = Alignment.Center) {
-                                    Text(t, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.Bg else Fx.Text, maxLines = 1)
+                                Box(Modifier.weight(if (i == 1) 1.35f else 1f).heightIn(min = 48.dp).pressable({ scope.launch { repo.setFood(if (on) 0 else i + 1) } }).clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2), contentAlignment = Alignment.Center) {
+                                    Text(t, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1)
                                 }
                             }
                         }
@@ -212,18 +263,30 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Pending(s, nav)
                 Goals.next(s, remember(s) { Achievements.all(s) })?.let { g ->
                     ForjaCard(onClick = { when (g.route) { "train" -> goToTab(1); null -> Unit; else -> nav.navigate(g.route) } }) {
-                        Row { Text("Lo próximo: ${g.title.replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)); Text("${g.done} de ${g.total}", style = MaterialTheme.typography.titleSmall, color = Fx.Lime) }
+                        Row { Text("Lo próximo: ${g.title.replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)); Text("${g.done} de ${g.total}", style = MaterialTheme.typography.titleSmall, color = Fx.Ember) }
                         Text(g.detail, style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
                         StepBar(g.done, g.total, Modifier.padding(top = 10.dp))
                     }
                 }
 
                 Text("Ir a", style = MaterialTheme.typography.titleLarge)
-                listOf(
-                    listOf(Triple("Clases", Icons.Rounded.Groups, "classes") to Fx.Pink, Triple("Ejercicios", Icons.Rounded.MenuBook, "exercises") to Fx.Sky, Triple("Dolor", Icons.Rounded.Healing, "injury") to Fx.Danger),
-                    listOf(Triple("Mi registro", Icons.Rounded.CalendarMonth, "diary") to Fx.Lime, Triple("Medidas", Icons.Rounded.Straighten, "measures") to Fx.Blue, Triple("Comida", Icons.Rounded.Restaurant, "diary?tab=1") to Fx.Gold),
-                    listOf(Triple("Logros", Icons.Rounded.EmojiEvents, "achievements") to Fx.Gold, Triple("Avisos", Icons.Rounded.Notifications, "alerts") to Fx.Violet, Triple("Google", Icons.Rounded.CloudUpload, "backup") to Fx.Sky),
-                ).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { (t, c) -> ShortcutTile(t.first, t.second, c, Modifier.weight(1f)) { nav.navigate(t.third) } } } }
+                ForjaCard(padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
+                    listOf(
+                        listOf(Triple("Clases", Icons.Rounded.Event, "classes"), Triple("Registro", Icons.Rounded.EditCalendar, "diary"), Triple("Medidas", Icons.Rounded.Straighten, "measures"), Triple("Lesión", Icons.Rounded.Healing, "injury")),
+                        listOf(Triple("Equipo", Icons.Rounded.Groups, "team"), Triple("Ejercicios", Icons.Rounded.FitnessCenter, "exercises"), Triple("Comida", Icons.Rounded.Restaurant, "diary?tab=1"), Triple("Logros", Icons.Rounded.EmojiEvents, "achievements")),
+                        listOf(Triple("Fuerza", Icons.Rounded.TrendingUp, "progress/strength"), Triple("Avisos", Icons.Rounded.Notifications, "alerts"), Triple("Widgets", Icons.Rounded.Widgets, "widgets"), Triple("Respaldo", Icons.Rounded.CloudUpload, "backup")),
+                    ).forEachIndexed { i, row -> if (i > 0) Spacer(Modifier.height(16.dp)); Row { row.forEach { t -> ShortcutTile(t.first, t.second, Modifier.weight(1f)) { nav.navigate(t.third) } } } }
+                }
+                // Solo datos que registraste: lo que no existe, no aparece.
+                val weight by repo.measures.collectAsState(initial = emptyList())
+                val data = listOfNotNull(
+                    today?.takeIf { it.checkinDone && it.sleepHours > 0 }?.let { Triple(Icons.Rounded.Bedtime, "${MeasureRules.fmt(it.sleepHours)} h", "Dormiste") },
+                    streak.train.takeIf { it > 0 }?.let { Triple(Icons.Rounded.LocalFireDepartment, if (it == 1) "1 día" else "$it días", "Racha") },
+                    weight.lastOrNull()?.let { MeasureRules.values(it)["peso"] }?.let { Triple(Icons.Rounded.Straighten, "${MeasureRules.fmt(it)} kg", "Peso") },
+                )
+                if (data.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.forEach { (ic, v, n) -> ForjaCard(Modifier.weight(1f), padding = PaddingValues(14.dp)) { Icon(ic, null, tint = Fx.Ring); Text(v, style = MaterialTheme.typography.titleLarge, maxLines = 1, modifier = Modifier.padding(top = 6.dp)); Text(n, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) } }
+                }
             }
         }
         if (!tourDone) Tour { scope.launch { repo.settings.setTourDone() } }
@@ -251,14 +314,28 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     }
 }
 
+private enum class DayMark { DONE, TODAY, PLANNED, FREE }
+
+@Composable
+private fun WeekDot(d: java.time.LocalDate, m: DayMark, today: Boolean) {
+    val say = when (m) { DayMark.DONE -> "hecho"; DayMark.TODAY -> "hoy"; DayMark.PLANNED -> "planificado"; DayMark.FREE -> "libre" }
+    Column(Modifier.clearAndSetSemantics { contentDescription = "${d.dayOfMonth}, $say" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("LMXJVSD"[d.dayOfWeek.value - 1].toString(), style = MaterialTheme.typography.labelMedium, color = if (today) Fx.Text else Fx.Sub)
+        Box(Modifier.size(40.dp).clip(CircleShape).background(when (m) { DayMark.DONE -> Fx.Action; DayMark.TODAY -> Fx.Ink; else -> Fx.Surface2 }).then(if (m == DayMark.PLANNED) Modifier.border(2.dp, Fx.Sub, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+            if (m == DayMark.DONE) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            else Text("${d.dayOfMonth}", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), color = if (m == DayMark.TODAY) Fx.OnInk else Fx.Text)
+        }
+    }
+}
+
 private fun greeting(): String = when (java.time.LocalTime.now().hour) { in 5..11 -> "Buen día"; in 12..19 -> "Buenas tardes"; else -> "Buenas noches" }
 
 /** Una frase de estado: reconoce lo hecho o invita a volver, sin reproches. */
 private fun statusLine(s: Snapshot, st: StreakState): String = when {
-    s.sessions.isEmpty() -> "Tu cordillera empieza hoy"
+    s.sessions.isEmpty() -> "Tu primera semana empieza hoy"
     s.comingBack -> "Qué bueno verte de nuevo"
     st.train > 0 -> "Racha de ${st.train} ${if (st.train == 1) "día" else "días"}" + if (st.shields > 0) " y ${st.shields} ${if (st.shields == 1) "escudo" else "escudos"}" else ""
-    else -> "Cada cumbre es un día que te moviste"
+    else -> "Cada día que te mueves llena un tramo del anillo"
 }
 
 /** Un solo pendiente a la vez. */
@@ -294,7 +371,7 @@ private fun NewAchievement(s: Snapshot) {
     val close = { scope.launch { repo.settings.setSeenAchievements(Achievements.all(s).filter { it.earned }.map { it.id }.toSet()) }; show = null }
     ModalBottomSheet(onDismissRequest = { close() }, containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Peak(true, 96.dp)
+            Medal(true, 96.dp)
             Text(a.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Text("Lo lograste: ${a.how.replaceFirstChar { it.lowercase() }}.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, textAlign = TextAlign.Center)
             PrimaryButton("Seguir", Modifier.fillMaxWidth()) { close() }
@@ -304,10 +381,10 @@ private fun NewAchievement(s: Snapshot) {
 
 @Composable
 private fun Tour(onDone: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0x99081A20)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(Color(0x99101012)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.padding(20.dp).fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Así funciona tu Inicio", style = MaterialTheme.typography.headlineSmall)
-            Text("Cada cumbre es un día que te moviste; mientras más minutos, más alta. Las montañas de atrás son tus semanas anteriores.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+            Text("El cuerpo muestra los músculos que trabajas hoy: toca uno para verlo de cerca. El anillo es tu semana, y cada día que te mueves llena un tramo.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
             Text("El botón naranjo siempre es lo que toca hoy. Los días de descanso no cortan tu racha, y cada 7 días ganas un escudo por si un día no puedes.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
             PrimaryButton("Entendido", Modifier.fillMaxWidth(), onClick = onDone)
         }

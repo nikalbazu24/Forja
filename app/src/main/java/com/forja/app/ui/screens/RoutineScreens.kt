@@ -131,7 +131,7 @@ private data class WeekSlot(
     val done: Boolean get() = entry?.trained == true
 }
 
-private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; 3 -> com.forja.app.ui.components.JunkPink; else -> Fx.Lime }
+private fun kindColor(k: Int) = when (k) { 1 -> Fx.Ember; 2 -> Fx.Blue; 3 -> com.forja.app.ui.components.JunkPink; else -> Fx.Violet }
 private fun kindIcon(k: Int) = when (k) { 1 -> Icons.Rounded.FitnessCenter; 2 -> Icons.Rounded.SportsBasketball; 3 -> Icons.Rounded.Groups; else -> Icons.Rounded.Bedtime }
 
 private val moodNames = listOf("", "Agotado", "Bajón", "Normal", "Bien", "A tope")
@@ -160,7 +160,7 @@ fun RoutineScreen(nav: NavController) {
     val p = plan
     if (p == null) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 24.dp + com.forja.app.ui.theme.LocalBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Tu plan a medida", style = MaterialTheme.typography.headlineLarge)
@@ -190,7 +190,7 @@ fun RoutineScreen(nav: NavController) {
     val slot = slots[selected - 1]
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 24.dp + com.forja.app.ui.theme.LocalBarSpace.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Encabezado
@@ -337,19 +337,13 @@ fun RoutineScreen(nav: NavController) {
 
 @Composable
 private fun WeekChip(s: WeekSlot, selected: Boolean, isToday: Boolean, onClick: () -> Unit) {
-    val c = kindColor(s.kind)
-    val letter = "LMXJVSD"[s.date.dayOfWeek.value - 1].toString()
-    Column(
-        Modifier.width(44.dp).heightIn(min = 72.dp).pressable(onClick).clip(Rx.Control)
-            .background(if (selected) c.copy(alpha = 0.14f) else Fx.Surface)
-            .border(1.5.dp, if (selected) c else Fx.Line, Rx.Control).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(letter, style = MaterialTheme.typography.labelMedium, color = if (isToday) Fx.Ember else if (selected) Fx.Text else Fx.Sub)
-        Box(Modifier.size(26.dp).clip(CircleShape).background(if (s.done) Fx.Lime else c.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), null, tint = if (s.done) Fx.Bg else c, modifier = Modifier.size(16.dp))
+    val name = s.date.dayOfWeek.getDisplayName(TextStyle.FULL, esL)
+    Column(Modifier.width(46.dp).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("LMXJVSD"[s.date.dayOfWeek.value - 1].toString(), style = MaterialTheme.typography.labelMedium, color = if (isToday) Fx.Ember else if (selected) Fx.Text else Fx.Sub)
+        Box(Modifier.size(44.dp).clip(CircleShape).background(if (selected) Fx.Ink else if (s.done) Fx.Action else Fx.Surface), contentAlignment = Alignment.Center) {
+            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), "$name${if (s.done) ", hecho" else ""}", tint = if (selected) Fx.OnInk else if (s.done) Color.White else if (s.kind == 0) Fx.Sub else Fx.Text, modifier = Modifier.size(21.dp))
         }
-        Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) Fx.Ember else Color.Transparent))
+        Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) Fx.Action else Color.Transparent))
     }
 }
 
@@ -545,31 +539,30 @@ private fun ExerciseTabs(d: RoutineDay, onOpen: (block: Int, pos: Int) -> Unit) 
     var tab by rememberSaveable(d.title) { mutableIntStateOf(1) }
     val blocks = listOf("Calentar" to d.warmup, "Principal" to d.main, "Calma" to d.cooldown)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(Rx.Round).background(Fx.Surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             blocks.forEachIndexed { i, (name, list) ->
                 val on = tab == i
                 Box(
-                    Modifier.weight(1f).heightIn(min = 40.dp).clip(Rx.Control).background(if (on) Fx.Ember else Color.Transparent).pressable({ tab = i }),
+                    Modifier.weight(1f).heightIn(min = 46.dp).clip(Rx.Round).background(if (on) Fx.Ink else Color.Transparent).pressable({ tab = i }),
                     contentAlignment = Alignment.Center,
-                ) { Text("$name ${list.size}", style = MaterialTheme.typography.labelLarge, color = if (on) Fx.Bg else Fx.Sub) }
+                ) { Text("$name ${list.size}", style = MaterialTheme.typography.labelLarge, color = if (on) Fx.OnInk else Fx.Sub) }
             }
         }
-        Group {
-            if (blocks[tab].second.isEmpty()) Text("Hoy no hay ejercicios en esta parte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, modifier = Modifier.padding(vertical = 14.dp))
-            blocks[tab].second.forEachIndexed { pos, pe ->
-                val ex = ExerciseLibrary.get(pe.exerciseId) ?: return@forEachIndexed
-                if (pos > 0) Hair()
-                LineRow(exIcon(ex), ex.name, ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, Fx.Blue, dose(pe), onClick = { onOpen(tab, pos) })
+        if (blocks[tab].second.isEmpty()) Text("Hoy no hay ejercicios en esta parte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, modifier = Modifier.padding(vertical = 14.dp))
+        blocks[tab].second.forEachIndexed { pos, pe ->
+            val ex = ExerciseLibrary.get(pe.exerciseId) ?: return@forEachIndexed
+            ForjaCard(onClick = { onOpen(tab, pos) }, padding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.forja.app.ui.components.BodyThumb(ex.primary, ex.secondary, 72.dp); Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(ex.name, style = MaterialTheme.typography.titleMedium)
+                        Text(ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    }
+                    Text(dose(pe), style = MaterialTheme.typography.titleSmall, color = Fx.Soft, modifier = Modifier.padding(horizontal = 10.dp))
+                }
             }
         }
     }
-}
-
-private fun exIcon(ex: Exercise): ImageVector = when (ex.kind) {
-    com.forja.app.data.ExKind.CARDIO -> Icons.Rounded.DirectionsRun
-    com.forja.app.data.ExKind.MOBILITY -> Icons.Rounded.SelfImprovement
-    com.forja.app.data.ExKind.CORE -> Icons.Rounded.Accessibility
-    else -> Icons.Rounded.FitnessCenter
 }
 
 @Composable
@@ -668,7 +661,7 @@ private fun GuidedWorkout(day: RoutineDay, onList: () -> Unit, onExit: () -> Uni
             TextButton(onList) { Text("Ver lista", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) }
         }
         val progress by animateFloatAsState(if (phase == Phase.DONE) 1f else index / steps.size.toFloat(), tween(400), label = "wp")
-        Box(Modifier.fillMaxWidth().height(5.dp).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fx.Lime)) }
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fx.Ring)) }
         AnimatedContent(
             targetState = Triple(index, phase, if (phase == Phase.DONE) 0 else set),
             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "workout", modifier = Modifier.weight(1f),
@@ -769,7 +762,7 @@ internal fun FinishView(day: RoutineDay, minutes: Int, reading: (Int) -> String,
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(10.dp))
-        Peak(true, 104.dp)
+        Medal(true, 104.dp)
         Text("Sesión terminada", style = MaterialTheme.typography.headlineMedium)
         Text("${day.title}, $minutes ${if (minutes == 1) "minuto" else "minutos"}", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
         CoachNote("Tu coach", reading(effort.toInt()))

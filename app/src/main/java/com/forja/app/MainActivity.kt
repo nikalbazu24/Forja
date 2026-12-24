@@ -149,6 +149,7 @@ private fun AppNav() {
         composable("routine_edit?day={day}", arguments = listOf(navArgument("day") { type = NavType.IntType; defaultValue = -1 })) {
             com.forja.app.ui.screens.RoutineEditScreen(it.arguments?.getInt("day") ?: -1, nav) { nav.popBackStack() }
         }
+        composable("team") { com.forja.app.ui.screens.TeamScreen(nav) { nav.popBackStack() } }
         composable("me") { com.forja.app.ui.screens.MeScreen(nav) { nav.popBackStack() } }
         composable("measures?add={add}", arguments = listOf(navArgument("add") { type = NavType.BoolType; defaultValue = false })) {
             com.forja.app.ui.screens.MeasuresScreen(it.arguments?.getBoolean("add") == true) { nav.popBackStack() }

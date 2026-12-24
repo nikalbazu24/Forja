@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,15 +20,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,6 +108,8 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
     var finishing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<Item?>(null) }
     var adding by remember { mutableStateOf(false) }
+    // Dos formas de ver lo mismo: un ejercicio a la vez (con el anillo) o la lista completa.
+    var asList by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(items) {
         val saved = repo.setsToday().groupBy { it.exerciseId }
@@ -115,7 +123,11 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
             val n = maxOf(it.pe.sets, (mine.keys.maxOrNull() ?: -1) + 1)
             sets[it.key] = (0 until n).map { i -> mine[i]?.let { s -> SetUi(s.weight, s.reps, true) } ?: SetUi((prev.getOrNull(i) ?: prev.lastOrNull())?.weight ?: 0f, target) }
         }
-        if (open == null || items.none { it.key == open }) open = items.firstOrNull { i -> i.block == "Principal" && sets[i.key].orEmpty().any { !it.done } }?.key
+        if (open == null || items.none { it.key == open }) {
+            val started = sets.values.any { l -> l.any { it.done } }
+            // Se parte por el calentamiento; si ya empezaste, por lo que sigue en la parte principal.
+            open = (if (started) items.firstOrNull { i -> i.block == "Principal" && sets[i.key].orEmpty().any { !it.done } } else null)?.key ?: items.firstOrNull { i -> sets[i.key].orEmpty().any { !it.done } }?.key
+        }
         ready = true
     }
 
@@ -180,8 +192,13 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 TextButton({ finishing = true }, enabled = any) { Text("Terminar", style = MaterialTheme.typography.labelLarge, color = if (any) Fx.Ember else Fx.Sub) }
             }
         }
-        val pct by animateFloatAsState(if (items.isEmpty()) 0f else doneCount / items.size.toFloat(), tween(400), label = "pct")
-        Box(Modifier.fillMaxWidth().height(5.dp).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(pct).height(5.dp).background(Fx.Lime)) }
+        // Un tramo por ejercicio: se llena con cada serie.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = "$doneCount de ${items.size} ejercicios hechos" }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items.forEach { i ->
+                val l = sets[i.key].orEmpty(); val f by animateFloatAsState(if (l.isEmpty()) 0f else l.count { it.done } / l.size.toFloat(), tween(400), label = "seg")
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Fx.Track)) { Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(if (i.key == open && !finishing) Fx.Ring else Fx.Ink)) }
+            }
+        }
 
         val prs = items.mapNotNull { prOf(it) }
         when {
@@ -207,8 +224,42 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 }
             }
             !ready -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { LogoMark(64.dp, beating = true) }
+            !asList && items.isNotEmpty() -> {
+                val at = items.indexOfFirst { it.key == open }.takeIf { it >= 0 } ?: items.lastIndex
+                val i = items[at]; val l = sets[i.key].orEmpty()
+                val tip = remember(snap, i.pe) { snap?.let { x -> if (i.block == "Principal") Progression.suggest(i.pe, x.sets, x.injuries, x.entry, x.today.toEpochDay()) else null } }
+                Focus(
+                    i, at, items.size, l, last[i.key], prOf(i) != null, tip, ws, doneCount == items.size, Modifier.weight(1f),
+                    onPrev = { open = items[at - 1].key }, onNext = { open = items[at + 1].key }, onMenu = { menu = i }, onTechnique = { onExercise(i.ex.id) },
+                    onList = { asList = true }, onSkipWarmup = { items.firstOrNull { it.block == "Principal" }?.let { open = it.key } },
+                    onTip = { t -> update(i) { x -> x.map { y -> if (y.done) y else y.copy(weight = t.weight ?: y.weight, reps = t.reps ?: y.reps) } } },
+                    onMoreRest = { ws?.let { rest(((it.restUntil - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0) + 15) } }, onEndRest = { endRest() },
+                )
+                AnimatedVisibility(banner != null) { banner?.let { pr -> RecordRow(pr, canShare && pr.item.key !in shared, { shared = shared + pr.item.key; banner = null; val text = shareText(listOf(pr), 0, 0, day.title, showKilos); app.appScope.launch { runCatching { app.social.shareProgress("marca:${pr.item.key}", text) } } }) { banner = null } } }
+                val n = l.indexOfFirst { !it.done }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(Fx.Surface).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when {
+                        n >= 0 -> {
+                            val x = l[n]; val timed = i.pe.seconds > 0; val step = if (timed) (if (i.pe.seconds >= 120) 60 else 5) else 1
+                            // Cambiar el peso de esta serie también cambia el de las que faltan.
+                            fun put(v: SetUi) = update(i) { all -> all.mapIndexed { k, y -> if (k == n) v else if (k > n && !y.done && v.weight != x.weight) y.copy(weight = v.weight) else y } }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (usesWeight(i.ex)) BigStepper(null, x.weight, "kg", "peso", Modifier.weight(1f), { put(x.copy(weight = it)) }, { put(x.copy(weight = (x.weight - Progression.step(i.ex)).coerceAtLeast(0f))) }) { put(x.copy(weight = x.weight + Progression.step(i.ex))) }
+                                BigStepper(if (timed) formatTime(x.reps) else "${x.reps}", 0f, if (timed) "tiempo" else "reps", if (timed) "tiempo" else "repeticiones", Modifier.weight(1f), {}, { put(x.copy(reps = (x.reps - step).coerceAtLeast(step))) }) { put(x.copy(reps = x.reps + step)) }
+                            }
+                            PrimaryButton(if (l.size > 1) "Serie lista" else "Listo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Check, ink = true) { update(i) { all -> all.mapIndexed { k, y -> if (k == n) y.copy(done = true) else y } } }
+                        }
+                        doneCount == items.size -> PrimaryButton("Terminar la sesión", Modifier.fillMaxWidth()) { finishing = true }
+                        else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SecondaryButton("Otra serie", Modifier.weight(1f), icon = Icons.Rounded.Add) { update(i) { all -> all + all.last().copy(done = false) } }
+                            PrimaryButton("Siguiente", Modifier.weight(1f), ink = true) { open = (items.drop(at + 1) + items).firstOrNull { !allDone(it.key) }?.key }
+                        }
+                    }
+                }
+            }
             else -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (items.isNotEmpty()) SecondaryButton("Ver de a uno", Modifier.fillMaxWidth(), icon = Icons.Rounded.DonutLarge) { asList = false }
                     if (items.isEmpty()) Empty(Icons.Rounded.Spa, "Hoy es mejor descansar", "Por tu lesión, no queda nada seguro que hacer en esta rutina. Si te sientes bien, camina suave y vuelve mañana.")
                     if (ws?.pausedAt ?: 0 > 0) InfoBox("El reloj está detenido. Tus series siguen guardadas.", title = "Sesión en pausa")
                     items.groupBy { it.block }.forEach { (block, list) ->
@@ -231,21 +282,7 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                     if (items.isNotEmpty()) Text("Prefiero que me guíes paso a paso", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().pressable(onGuided).padding(vertical = 14.dp))
                 }
                 AnimatedVisibility(banner != null) {
-                    banner?.let { pr ->
-                        Row(Modifier.fillMaxWidth().background(Fx.LimeDeep).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Peak(true, 36.dp); Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("¡Nueva marca!", style = MaterialTheme.typography.titleSmall, color = Fx.Lime)
-                                Text("${pr.item.ex.name}: ${markText(pr.item.ex, pr.to.weight, pr.to.reps)}. Antes ${markText(pr.item.ex, pr.from.weight, pr.from.reps)}.", style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (canShare && pr.item.key !in shared) TextButton({
-                                shared = shared + pr.item.key; banner = null
-                                val text = shareText(listOf(pr), 0, 0, day.title, showKilos)
-                                app.appScope.launch { runCatching { app.social.shareProgress("marca:${pr.item.key}", text) } }
-                            }) { Text("Compartir", color = Fx.Ember) }
-                            IconButton({ banner = null }) { Icon(Icons.Rounded.Close, "Cerrar aviso", tint = Fx.Sub) }
-                        }
-                    }
+                    banner?.let { pr -> RecordRow(pr, canShare && pr.item.key !in shared, { shared = shared + pr.item.key; banner = null; val text = shareText(listOf(pr), 0, 0, day.title, showKilos); app.appScope.launch { runCatching { app.social.shareProgress("marca:${pr.item.key}", text) } } }) { banner = null } }
                 }
                 ws?.takeIf { it.restUntil > 0 }?.let { RestBar(it, { rest(((it.restUntil - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0) + 15) }) { endRest() } }
                 // La siguiente serie, siempre en el mismo lugar.
@@ -281,7 +318,7 @@ private fun Elapsed(w: WorkoutState) {
 
 /** Descanso: cuenta desde una hora fija, así no se atrasa si bloqueas el teléfono. */
 @Composable
-private fun RestBar(w: WorkoutState, onMore: () -> Unit, onEnd: () -> Unit) {
+private fun restLeft(w: WorkoutState, onEnd: () -> Unit): Int {
     val haptic = LocalHapticFeedback.current
     var left by remember(w.restUntil) { mutableIntStateOf(((w.restUntil - System.currentTimeMillis() + 999) / 1000).toInt()) }
     LaunchedEffect(w.restUntil) {
@@ -291,13 +328,105 @@ private fun RestBar(w: WorkoutState, onMore: () -> Unit, onEnd: () -> Unit) {
             delay(250)
         }
     }
+    return left.coerceAtLeast(0)
+}
+
+@Composable
+private fun RestBar(w: WorkoutState, onMore: () -> Unit, onEnd: () -> Unit) {
+    val left = restLeft(w, onEnd)
     Box(Modifier.fillMaxWidth().height(60.dp).background(Fx.Surface2)) {
-        Box(Modifier.fillMaxWidth((left / w.restTotal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().background(Fx.Blue.copy(alpha = 0.22f)))
+        Box(Modifier.fillMaxWidth((left / w.restTotal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().background(Fx.Ring.copy(alpha = 0.28f)))
         Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Descansa ${formatTime(left.coerceAtLeast(0))}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Descansa ${formatTime(left)}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             TextButton(onMore) { Text("+15 s", style = MaterialTheme.typography.labelLarge, color = Fx.Text) }
             TextButton(onEnd) { Text("Saltar", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) }
         }
+    }
+}
+
+@Composable
+private fun RecordRow(pr: Pr, canShare: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
+    Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().clip(Rx.Card).background(Fx.EmberDeep).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Medal(true, 36.dp); Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("¡Nueva marca!", style = MaterialTheme.typography.titleSmall, color = Fx.Ember)
+            Text("${pr.item.ex.name}: ${markText(pr.item.ex, pr.to.weight, pr.to.reps)}. Antes ${markText(pr.item.ex, pr.from.weight, pr.from.reps)}.", style = MaterialTheme.typography.bodySmall)
+        }
+        if (canShare) TextButton(onShare) { Text("Compartir", color = Fx.Ember) }
+        IconButton(onClose) { Icon(Icons.Rounded.Close, "Cerrar aviso", tint = Fx.Sub) }
+    }
+}
+
+/** Un ejercicio a la vez: el anillo cuenta las series y el cuerpo muestra qué trabaja. En el descanso, el anillo muestra el reloj. */
+@Composable
+private fun Focus(
+    i: Item, at: Int, total: Int, sets: List<SetUi>, last: Mark?, pr: Boolean, tip: Suggestion?, ws: WorkoutState?, allDone: Boolean, modifier: Modifier,
+    onPrev: () -> Unit, onNext: () -> Unit, onMenu: () -> Unit, onTechnique: () -> Unit, onList: () -> Unit, onSkipWarmup: () -> Unit,
+    onTip: (Suggestion) -> Unit, onMoreRest: () -> Unit, onEndRest: () -> Unit,
+) {
+    val glow = Fx.Coach
+    BoxWithConstraints(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Fx.Bg, glow[1].copy(alpha = if (Fx.dark) 0.45f else 0.5f), Fx.Bg)))) {
+        val ring = minOf(maxHeight * 0.56f, 290.dp).coerceAtLeast(190.dp)
+        Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(Icons.Rounded.ChevronLeft, "Ejercicio anterior", enabled = at > 0, onClick = onPrev)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Ejercicio ${at + 1} de $total", style = MaterialTheme.typography.titleSmall)
+                    Text(when (i.block) { "Calentar" -> "Calentamiento"; "Calma" -> "Vuelta a la calma"; else -> "Parte principal" }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                }
+                RoundButton(Icons.Rounded.ChevronRight, "Ejercicio siguiente", enabled = at < total - 1, onClick = onNext)
+            }
+            Spacer(Modifier.height(8.dp))
+            val done = sets.count { it.done }
+            SegRing(sets.size, done, ring, 11.dp, "$done de ${sets.size} series hechas", disc = Fx.Surface, discGap = 9.dp) {
+                val resting = ws?.takeIf { it.restUntil > 0 }
+                if (resting != null) {
+                    val left = restLeft(resting, onEndRest)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Descansa", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
+                        Text(formatTime(left), style = MaterialTheme.typography.displayLarge)
+                        Row { TextButton(onMoreRest) { Text("+15 s", style = MaterialTheme.typography.labelLarge, color = Fx.Text) }; TextButton(onEndRest) { Text("Saltar", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) } }
+                    }
+                } else BodyFigure(i.ex.primary, i.ex.secondary, seenFromBack(i.ex.primary), ring * 0.8f, Modifier.pressable(onTechnique))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(i.ex.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text(
+                when { allDone -> "Completaste todo. Buen trabajo."; done == sets.size -> "Ejercicio listo"; sets.size > 1 -> "Serie ${done + 1} de ${sets.size}"; else -> dose(i.pe) } + if (pr) ". ¡Nueva marca!" else if (last != null && !allDone) ". La vez pasada: ${markText(i.ex, last.weight, last.reps)}" else "",
+                style = MaterialTheme.typography.bodyMedium, color = if (pr) Fx.Ember else Fx.Soft, textAlign = TextAlign.Center,
+            )
+            if (i.pe.note.isNotBlank()) Text(i.pe.note, style = MaterialTheme.typography.bodyMedium, color = Fx.Gold, textAlign = TextAlign.Center)
+            if (tip != null && sets.any { !it.done && (tip.weight != null && it.weight != tip.weight || tip.reps != null && it.reps != tip.reps) }) {
+                Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(Rx.Card).background(Brush.linearGradient(Fx.Coach)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tip.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(if (tip.weight != null) "Usar ${MeasureRules.fmt(tip.weight)} kg" else "Usar ${tip.reps}", style = MaterialTheme.typography.labelMedium, color = Fx.OnInk, modifier = Modifier.padding(start = 8.dp).pressable({ onTip(tip) }).clip(Rx.Round).background(Fx.Ink).padding(horizontal = 16.dp, vertical = 14.dp))
+                }
+            }
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (i.block == "Calentar" && done == 0) TextButton(onSkipWarmup) { Text("Saltar calentamiento", style = MaterialTheme.typography.labelMedium, color = Fx.Ember) }
+                else TextButton(onMenu) { Text("Cambiar", style = MaterialTheme.typography.labelMedium, color = Fx.Ember) }
+                TextButton(onTechnique) { Text("Cómo se hace", style = MaterialTheme.typography.labelMedium, color = Fx.Ember) }
+                TextButton(onList) { Text("Ver lista", style = MaterialTheme.typography.labelMedium, color = Fx.Ember) }
+            }
+        }
+    }
+}
+
+/** Control grande de la sesión: se usa con una mano. El peso también se puede escribir. */
+@Composable
+private fun BigStepper(value: String?, weight: Float, unit: String, name: String, modifier: Modifier, onType: (Float) -> Unit, onMinus: () -> Unit, onPlus: () -> Unit) {
+    var text by remember { mutableStateOf(MeasureRules.fmt(weight)) }
+    LaunchedEffect(weight) { if ((text.replace(',', '.').toFloatOrNull() ?: 0f) != weight) text = MeasureRules.fmt(weight) }
+    Row(modifier.clip(Rx.Round).background(Fx.Surface2).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(Icons.Rounded.Remove, "Menos $name", onClick = onMinus)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val st = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, color = Fx.Text)
+            if (value != null) Text(value, style = st, maxLines = 1)
+            else BasicTextField(text, { t -> if (t.length <= 5 && t.all { it.isDigit() || it == ',' || it == '.' }) { text = t; onType(t.replace(',', '.').toFloatOrNull() ?: 0f) } }, textStyle = st, singleLine = true, cursorBrush = SolidColor(Fx.Ember),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Peso en kilos" })
+            Text(unit, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        }
+        RoundButton(Icons.Rounded.Add, "Más $name", color = Fx.Ink, tint = Fx.OnInk, onClick = onPlus)
     }
 }
 
@@ -333,7 +462,7 @@ private fun shareText(prs: List<Pr>, done: Int, total: Int, title: String, kilos
 @Composable
 private fun FinishExtras(done: Int, total: Int, volume: Int, prs: List<Pr>) {
     Group {
-        LineRow(Icons.Rounded.Check, "Ejercicios hechos", color = Fx.Lime, value = "$done de $total")
+        LineRow(Icons.Rounded.Check, "Ejercicios hechos", color = Fx.Ember, value = "$done de $total")
         if (volume > 0) { Hair(); LineRow(Icons.Rounded.FitnessCenter, "Peso total movido", color = Fx.Blue, value = "%,d kg".format(java.util.Locale("es", "CL"), volume)) }
         prs.forEach { p -> Hair(); LineRow(Icons.Rounded.EmojiEvents, p.item.ex.name, "Antes ${markText(p.item.ex, p.from.weight, p.from.reps)}", Fx.Gold, markText(p.item.ex, p.to.weight, p.to.reps)) }
     }
@@ -345,19 +474,19 @@ private fun ExerciseCheck(
     onToggleOpen: () -> Unit, onCheckAll: () -> Unit, onSet: (Int, SetUi) -> Unit, onAddSet: () -> Unit, onDropSet: () -> Unit, onTip: (Suggestion) -> Unit, onMenu: () -> Unit,
 ) {
     val all = sets.isNotEmpty() && sets.all { it.done }
-    val bg by animateColorAsState(if (all) Fx.LimeDeep else Fx.Surface, label = "ebg")
-    Column(Modifier.fillMaxWidth().sheet(bg, elevation = if (open) 5.dp else 2.dp).then(if (open) Modifier.border(2.dp, Fx.Blue, Rx.Card) else Modifier)) {
+    val bg by animateColorAsState(if (all) Fx.EmberDeep else Fx.Surface, label = "ebg")
+    Column(Modifier.fillMaxWidth().sheet(bg, elevation = if (open) 5.dp else 2.dp).then(if (open) Modifier.border(2.dp, Fx.Ink, Rx.Card) else Modifier)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).pressable(onCheckAll), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(if (all) Fx.Lime else Color.Transparent).border(2.5.dp, if (all) Fx.Lime else Fx.Sub, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(if (all) Fx.Ember else Color.Transparent).border(2.5.dp, if (all) Fx.Ember else Fx.Sub, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Check, if (all) "${i.ex.name}, hecho" else "Marcar ${i.ex.name}", tint = if (all) Fx.Bg else Color.Transparent, modifier = Modifier.size(22.dp))
                 }
             }
             Column(Modifier.weight(1f).pressable(onToggleOpen).padding(vertical = 12.dp)) {
                 Text(i.ex.name, style = MaterialTheme.typography.titleSmall)
-                Text(when { pr -> "¡Nueva marca!"; last != null -> "La vez pasada: ${markText(i.ex, last.weight, last.reps)}"; else -> dose(i.pe) }, style = MaterialTheme.typography.bodySmall, color = if (pr) Fx.Lime else Fx.Sub)
+                Text(when { pr -> "¡Nueva marca!"; last != null -> "La vez pasada: ${markText(i.ex, last.weight, last.reps)}"; else -> dose(i.pe) }, style = MaterialTheme.typography.bodySmall, color = if (pr) Fx.Ember else Fx.Sub)
             }
-            if (sets.size > 1) Text("${sets.count { it.done }} de ${sets.size}", style = MaterialTheme.typography.titleSmall, color = if (all) Fx.Lime else Fx.Soft)
+            if (sets.size > 1) Text("${sets.count { it.done }} de ${sets.size}", style = MaterialTheme.typography.titleSmall, color = if (all) Fx.Ember else Fx.Soft)
             IconButton(onMenu) { Icon(Icons.Rounded.MoreVert, "Opciones de ${i.ex.name}", tint = Fx.Sub) }
         }
         AnimatedVisibility(open) {
@@ -381,7 +510,7 @@ private fun ExerciseCheck(
                         if (w) WeightField(s.weight, Progression.step(i.ex), Modifier.weight(1f)) { onSet(n, s.copy(weight = it)) }
                         val step = if (timed) (if (i.pe.seconds >= 120) 60 else 5) else 1
                         Stepper(if (timed) formatTime(s.reps) else "${s.reps}", Modifier.weight(1f), { onSet(n, s.copy(reps = (s.reps - step).coerceAtLeast(step))) }) { onSet(n, s.copy(reps = s.reps + step)) }
-                        Box(Modifier.size(52.dp).pressable({ onSet(n, s.copy(done = !s.done)) }).clip(Rx.Small).background(if (s.done) Fx.Lime else Fx.Surface2), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(52.dp).pressable({ onSet(n, s.copy(done = !s.done)) }).clip(Rx.Small).background(if (s.done) Fx.Ember else Fx.Surface2), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Check, "Serie ${n + 1} hecha", tint = if (s.done) Fx.Bg else Fx.Sub)
                         }
                     }
