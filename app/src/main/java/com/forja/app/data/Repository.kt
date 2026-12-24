@@ -100,6 +100,21 @@ class ForjaRepository(
         afterChange()
     }
 
+    /** Guarda todo lo que hiciste en un día. Si una actividad ya estaba anotada, no la repite. */
+    suspend fun logActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate = today()) {
+        if (list.isEmpty()) return
+        insertActivities(list, effort, notes, date)
+        dao.upsertDay(dayOrNew(date).copy(trained = true))
+        afterChange()
+    }
+
+    private suspend fun insertActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate) {
+        val there = dao.sessionsBetween(date.toEpochDay(), date.toEpochDay()).map { it.type to it.title }.toSet()
+        list.distinctBy { it.type to it.title }.filter { (it.type.name to it.title) !in there }.forEach {
+            dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = it.type.name, title = it.title, minutes = it.minutes, effort = effort, notes = notes))
+        }
+    }
+
     suspend fun deleteSession(s: SessionEntry) {
         dao.deleteSession(s.id)
         if (dao.sessionCount(s.epochDay) == 0) {
@@ -314,9 +329,8 @@ class ForjaRepository(
         copy(foodLevel = level, ateWell = level == 1, foodWhat = what.joinToString(","), foodWhy = why.joinToString(","))
 
     /** Guarda o corrige un día. Si un escudo ya lo había protegido y no hacía falta, vuelve a tus escudos. */
-    suspend fun saveDay(date: LocalDate, activity: SessionType?, title: String, minutes: Int, trained: Boolean, food: Int, what: List<String>, why: List<String>) {
-        if (activity != null && dao.sessionCount(date.toEpochDay()) == 0)
-            dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = activity.name, title = title, minutes = minutes, effort = 6))
+    suspend fun saveDay(date: LocalDate, activities: List<Activity>, trained: Boolean, food: Int, what: List<String>, why: List<String>) {
+        insertActivities(activities, 6, "", date)
         var d = dayOrNew(date).copy(trained = trained).withFood(food, what, why)
         var back = 0
         if (d.shieldUsedTrain && d.trained) { d = d.copy(shieldUsedTrain = false); back++ }

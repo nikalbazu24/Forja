@@ -169,12 +169,12 @@ fun LogScreen(onBack: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val sessions by repo.sessions.collectAsState(initial = emptyList())
-    var type by remember { mutableStateOf(SessionType.SPORT_TEAM) }
+    val profile by repo.profile.collectAsState(initial = com.forja.app.data.Profile())
     var title by remember { mutableStateOf("") }
-    var minutes by remember { mutableFloatStateOf(60f) }
     var effort by remember { mutableFloatStateOf(6f) }
     var notes by remember { mutableStateOf("") }
     var daysAgo by remember { mutableStateOf(0) }
+    val pick = remember(profile, daysAgo) { ActivityPick(profile, repo.today().minusDays(daysAgo.toLong())) }
     val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
 
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -186,15 +186,6 @@ fun LogScreen(onBack: () -> Unit) {
             ForjaCard {
                 Text("Nueva actividad", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(10.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SessionType.entries.filter { it != SessionType.ROUTINE }.forEach { t -> Pill(t.label, type == t) { type = t } }
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    title, { title = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = colors,
-                    label = { Text(if (type == SessionType.SPORT_TEAM || type == SessionType.SPORT_SOLO) "¿Qué deporte? (ej: fútbol, tenis)" else if (type == SessionType.CLASS) "¿Qué clase? (ej: Zumba)" else "Nombre (opcional)") },
-                )
-                Spacer(Modifier.height(10.dp))
                 Text("¿Cuándo?", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Hoy", daysAgo == 0) { daysAgo = 0 }
@@ -202,17 +193,24 @@ fun LogScreen(onBack: () -> Unit) {
                     Pill("Anteayer", daysAgo == 2) { daysAgo = 2 }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Duración: ${minutes.toInt()} min", style = MaterialTheme.typography.titleSmall)
-                Slider(minutes, { minutes = it }, valueRange = 5f..240f, steps = 46, colors = sliderColors())
+                Text("¿Qué hiciste?", style = MaterialTheme.typography.titleSmall)
+                ActivityPicker(pick)
+                Spacer(Modifier.height(10.dp))
+                // Con una sola actividad se le puede poner nombre propio.
+                if (pick.list.size == 1) {
+                    OutlinedTextField(title, { title = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = colors, label = { Text("Nombre (opcional)") })
+                    Spacer(Modifier.height(10.dp))
+                }
                 Text("Esfuerzo: ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
                 Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), colors = colors)
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Guardar", Modifier.fillMaxWidth()) {
-                    val name = title.trim().ifBlank { type.label }.replaceFirstChar { it.uppercase() }
+                PrimaryButton("Guardar", Modifier.fillMaxWidth(), enabled = pick.valid) {
+                    val name = title.trim().replaceFirstChar { it.uppercase() }
+                    val list = if (pick.list.size == 1 && name.isNotBlank()) listOf(pick.list[0].copy(title = name)) else pick.list
                     scope.launch {
-                        repo.logSession(type, name, minutes.toInt(), effort.toInt(), notes, repo.today().minusDays(daysAgo.toLong()))
-                        title = ""; notes = ""
+                        repo.logActivities(list, effort.toInt(), notes, repo.today().minusDays(daysAgo.toLong()))
+                        title = ""; notes = ""; pick.clear()
                     }
                 }
             }

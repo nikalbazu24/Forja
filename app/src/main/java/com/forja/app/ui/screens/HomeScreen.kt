@@ -298,7 +298,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
     if (showLog) {
         val sp = profile.sportOn(date.dayOfWeek.value)
-        QuickLogSheet(sp?.let { if (it.sport.team) SessionType.SPORT_TEAM else SessionType.SPORT_SOLO } ?: SessionType.GYM, sp?.sport?.label, sp?.minutes ?: profile.minutesPerSession, { showLog = false }) { showLog = false; nav.navigate("log") }
+        QuickLogSheet(profile, if (sp != null) listOf("Deporte") else emptyList(), { showLog = false }) { showLog = false; nav.navigate("log") }
     }
     if (showFood) FoodSheet(today) { showFood = false }
     if (showCheckin) CheckinSheet(today) { showCheckin = false }

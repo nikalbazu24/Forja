@@ -219,7 +219,7 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         }
         val code = conn.responseCode
         val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (code !in 200..299) throw BackupException(when (code) {
+        if (code !in 200..299) throw BackupException(if ("provider_disabled" in text) "Tu cuenta de Google está bien, pero el respaldo aún no está encendido en el servidor de Forja. Falta activar Google en Supabase." else when (code) {
             400, 422 -> "El servidor rechazó la cuenta de Google ($code): ${text.take(160)}"
             401, 403 -> "Tu sesión expiró. Vuelve a iniciar con Google."
             else -> "No se pudo conectar con el respaldo ($code)."
