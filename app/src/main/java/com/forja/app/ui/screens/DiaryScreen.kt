@@ -209,8 +209,7 @@ private fun SummaryTab(month: YearMonth, days: List<DayEntry>) {
         }
         val next = month.plusMonths(1)
         if (!next.isBefore(YearMonth.now())) ForjaCard(border = Fx.Lime.copy(alpha = 0.5f)) {
-            Text("Para ${next.format(DateTimeFormatter.ofPattern("MMMM", esD))}", style = MaterialTheme.typography.titleMedium, color = Fx.Lime)
-            Text(r.advice, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            Text("Meta para ${next.format(DateTimeFormatter.ofPattern("MMMM", esD))}", style = MaterialTheme.typography.titleMedium, color = Fx.Lime)
             Spacer(Modifier.height(10.dp))
             if (goalMonth == next.toString()) Text("Meta guardada: máximo $goalMax ${if (goalMax == 1) "día" else "días"} de chatarra.", style = MaterialTheme.typography.titleSmall, color = Fx.Lime)
             else SecondaryButton("Tomar la meta: máximo ${r.nextMax} días", Modifier.fillMaxWidth()) { scope.launch { repo.settings.setFoodGoal("$next|${r.nextMax}") } }

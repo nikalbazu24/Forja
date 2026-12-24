@@ -238,19 +238,6 @@ fun RoutineScreen(nav: NavController) {
             }
         }
 
-        // Un consejo del coach
-        val advice = remember(profile) { com.forja.app.domain.Coaching.advise(profile) }
-        val tip = advice.firstOrNull { it.addDay != null } ?: advice.firstOrNull { it.important }
-        tip?.let { a ->
-            com.forja.app.ui.components.AdviceCard(a) { day ->
-                scope.launch {
-                    val np = com.forja.app.domain.Coaching.withExtraDay(profile, day)
-                    repo.settings.saveProfile(np); repo.generateRoutine(np)
-                    toast = "Listo: sumé un día a tu semana."
-                }
-            }
-        }
-
         // Herramientas
         Group {
             LineRow(Icons.Rounded.EditNote, "Editar mi rutina", "Ejercicios, orden, series y descansos", Fx.Ember, onClick = { nav.navigate("routine_edit?day=${slot.index}") }); Hair()
@@ -258,7 +245,7 @@ fun RoutineScreen(nav: NavController) {
             LineRow(Icons.Rounded.MenuBook, "Ejercicios", "Buscar, guardar favoritos y ver la técnica", Fx.Sky, onClick = { nav.navigate("exercises") }); Hair()
             LineRow(Icons.Rounded.Groups, "Clases", "Horario de tu gimnasio", Fx.Pink, onClick = { nav.navigate("classes") }); Hair()
             LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto los ejercicios", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
-            LineRow(Icons.Rounded.Tune, "Tipo de rutina y cuidados", "Cómo se reparte tu semana", Fx.Blue, onClick = { showSettings = true })
+            LineRow(Icons.Rounded.Tune, "Tipo de rutina", "Cómo se reparte tu semana", Fx.Blue, onClick = { showSettings = true })
         }
         toast?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Fx.Lime, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
     }
@@ -306,11 +293,6 @@ fun RoutineScreen(nav: NavController) {
                         }
                     }
                 }
-                if (p.summary.isNotBlank()) InfoBox(p.summary, color = Fx.Lime, title = "Cómo funciona tu plan")
-                val others = com.forja.app.domain.Coaching.advise(profile)
-                others.forEach { com.forja.app.ui.components.AdviceCard(it) }
-                if (p.notes.isNotEmpty()) Text("Cuidados", style = MaterialTheme.typography.titleSmall, color = Fx.Sub)
-                p.notes.forEach { n -> InfoBox(n, color = if (n.startsWith("Siempre")) Fx.Danger else Fx.Blue) }
             }
         }
     }

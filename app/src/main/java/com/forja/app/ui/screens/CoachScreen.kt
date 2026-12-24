@@ -4,8 +4,10 @@ package com.forja.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,12 +15,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,80 +30,260 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.forja.app.LocalRepo
 import com.forja.app.data.Personality
 import com.forja.app.data.ai.ForjaModel
-import com.forja.app.domain.Insights
+import com.forja.app.domain.CoachTips
+import com.forja.app.domain.Coaching
+import com.forja.app.domain.Tip
+import com.forja.app.domain.TipArea
 import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
+import com.forja.app.ui.theme.LocalBarSpace
 import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private data class Msg(val fromUser: Boolean, val text: String)
 
-/** Coach: lo que notó en tus datos y una conversación corta. Todo ocurre en el teléfono. */
+private fun areaColor(a: TipArea): Color = when (a) { TipArea.TRAIN -> Fx.Ember; TipArea.PROGRESS -> Fx.Violet; TipArea.RECOVER -> Fx.Sky; TipArea.FOOD -> Fx.Lime; TipArea.CARE -> Fx.Danger }
+
+private fun tipIcon(id: String): ImageVector = when (id) {
+    "up" -> Icons.AutoMirrored.Rounded.TrendingUp; "gym" -> Icons.Rounded.FitnessCenter; "calendar" -> Icons.Rounded.CalendarMonth; "walk" -> Icons.AutoMirrored.Rounded.DirectionsWalk
+    "spa" -> Icons.Rounded.Spa; "moon" -> Icons.Rounded.Bedtime; "food" -> Icons.Rounded.Restaurant; "medical" -> Icons.Rounded.MedicalServices; "sport" -> Icons.Rounded.SportsBasketball
+    "chart" -> Icons.Rounded.BarChart; "trophy" -> Icons.Rounded.EmojiEvents; "balance" -> Icons.Rounded.SwapVert; "body" -> Icons.Rounded.Accessibility; "healing" -> Icons.Rounded.Healing; else -> Icons.Rounded.Shield
+}
+
+/** Coach: todos los consejos de la app en un lugar, y un espacio aparte para preguntar. Todo ocurre en el teléfono. */
 @Composable
-fun CoachScreen(nav: NavController) {
+fun CoachScreen(nav: NavController, goToTab: (Int) -> Unit = {}) {
+    val repo = LocalRepo.current
+    val personality by repo.settings.personality.collectAsState(initial = Personality.MOTIVATOR)
+    val tips by repo.tips.collectAsState(initial = null)
+    val seen by repo.settings.tipsSeen.collectAsState(initial = null)
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    var settings by remember { mutableStateOf(false) }
+    val chat = rememberChat()
+    // Lo nuevo se marca como visto al abrirlo aquí, pero la etiqueta queda mientras estás en la pantalla.
+    var fresh by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(tips, view) {
+        val l = tips ?: return@LaunchedEffect
+        if (view != 0) return@LaunchedEffect
+        val before = repo.settings.tipsSeen.first()
+        if (before != null) fresh = fresh.orEmpty() + l.map { it.key }.filter { it !in before }
+        val now = l.map { it.key }.toSet()
+        if (before != now) repo.settings.setTipsSeen(now)
+    }
+    val pending = tips?.let { l -> seen?.let { s -> l.count { it.key !in s } } } ?: 0
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Tu coach", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            RoundButton(Icons.Rounded.Tune, "Ajustes del coach") { settings = true }
+        }
+        Segmented(listOf(if (view == 1 && pending > 0) "Consejos, ${if (pending == 1) "1 nuevo" else "$pending nuevos"}" else "Consejos", "Preguntar"), view, Modifier.padding(horizontal = 18.dp)) { view = it }
+        if (view == 0) tips?.let { Tips(it, fresh.orEmpty(), nav, goToTab) } else Chat(chat, personality)
+    }
+    if (settings) CoachSettings(personality) { settings = false }
+}
+
+// ─────────────────────────── Consejos ───────────────────────────
+
+@Composable
+private fun Tips(tips: List<Tip>, fresh: Set<String>, nav: NavController, goToTab: (Int) -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
-    val personality by repo.settings.personality.collectAsState(initial = Personality.MOTIVATOR)
-    val snap by repo.snapshot.collectAsState(initial = null)
-    val messages = remember { mutableStateListOf<Msg>() }
-    var input by rememberSaveable { mutableStateOf("") }
-    var typing by remember { mutableStateOf(false) }
-    var settings by remember { mutableStateOf(false) }
-    val list = rememberLazyListState()
-    LaunchedEffect(messages.size, typing) { if (messages.isNotEmpty()) list.animateScrollToItem(list.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1) }
+    val day = remember { repo.today().toEpochDay() }
+    val marks by remember { repo.settings.tipsToday(day) }.collectAsState(initial = null)
+    val saved by repo.settings.tipsSaved.collectAsState(initial = emptyList())
+    val m = marks ?: return
+    var area by rememberSaveable { mutableStateOf("Todos") }
+    var open by rememberSaveable { mutableStateOf("") }
+    var later by remember { mutableStateOf<Tip?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var askDay by remember { mutableStateOf<Tip?>(null) }
 
-    fun send(t: String) {
-        val text = t.trim(); if (text.isEmpty() || typing) return
-        messages += Msg(true, text); input = ""; typing = true
-        scope.launch {
-            try { messages += Msg(false, repo.coachReply(text, personality)) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { messages += Msg(false, "No pude leer tus registros. Prueba de nuevo en un momento.") }
-            finally { typing = false }
+    val load = tips.firstOrNull { it.id == "load" }
+    val using = load != null && "usar:${load.cmd.removePrefix("load:")}" in m
+    val top = if (later != null || using) null else CoachTips.top(tips, m.filter { it.startsWith("luego:") }.map { it.removePrefix("luego:") }.toSet())
+
+    fun run(t: Tip) {
+        val arg = t.cmd.substringAfter(":")
+        when (t.cmd.substringBefore(":")) {
+            "go" -> nav.navigate(arg)
+            "tab" -> goToTab(arg.toInt())
+            "day" -> askDay = t
+            "load" -> scope.launch { repo.settings.markTip(day, "usar:$arg", true) }
+            "goal" -> scope.launch { repo.settings.setFoodGoal(arg); note = "Meta guardada: máximo ${arg.substringAfter("|")} días de chatarra." }
         }
     }
 
-    Column(Modifier.fillMaxSize().then(if (SessionFlags.typing && WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = com.forja.app.ui.theme.LocalBarSpace.current))) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tu coach", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-            IconButton({ settings = true }) { Icon(Icons.Rounded.Tune, "Ajustes del coach", tint = Fx.Text) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 14.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (area == "Todos") Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (using) Confirm("Listo: hoy usas ${load!!.sub.replaceFirstChar { it.lowercase() }}.") { scope.launch { repo.settings.markTip(day, "usar:${load.cmd.removePrefix("load:")}", false) } }
+            later?.let { t -> Confirm("Lo dejamos para otro día.") { later = null; scope.launch { repo.settings.markTip(day, "luego:${t.key}", false) } } }
+            top?.let { t -> Hero(t, onAction = { run(t) }) { later = t; scope.launch { repo.settings.markTip(day, "luego:${t.key}", true) } } }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            snap?.let { s ->
-                val found = Insights.all(s).take(3)
-                item(key = "titulo") { Text("Lo que veo en tus registros", style = MaterialTheme.typography.titleLarge) }
-                items(found, key = { "nota-" + it.title }) { i -> CoachNote(i.title, i.text, i.action) { i.route?.let { nav.navigate(it) } } }
+        note?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Fx.Lime, modifier = Modifier.padding(horizontal = 24.dp)) }
+
+        // Lo destacado no se repite en la lista.
+        val list = tips.filter { it.key != top?.key && !(using && it.id == "load") }
+        val pinned = saved.map { s -> tips.firstOrNull { it.id == s.id } ?: if (s.cmd.startsWith("go:") || s.cmd.startsWith("tab:")) s else s.copy(action = "", cmd = "") }
+        val shown = when (area) { "Todos" -> list; "Guardados" -> pinned; else -> tips.filter { it.area.label == area } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val areas = TipArea.entries.filter { a -> tips.any { it.area == a } }
+            (listOf("Todos" to tips.size) + areas.map { a -> a.label to tips.count { it.area == a } } + ("Guardados" to saved.size)).forEach { (t, n) ->
+                val on = area == t
+                Row(Modifier.pressable({ area = t }).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface).heightIn(min = 48.dp).padding(horizontal = 17.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text)
+                    Text("$n", style = MaterialTheme.typography.labelMedium, color = (if (on) Fx.OnInk else Fx.Sub))
+                }
             }
-            item(key = "preguntas") {
-                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pregúntame", style = MaterialTheme.typography.titleLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("¿Qué me toca hoy?", "¿Cómo voy?", "¿Cuándo subo el peso?", "Estoy cansado", "Quiero retomar").forEach { q -> Chip(q, false) { send(q) } }
+        }
+        if (area == "Guardados" && saved.isEmpty()) Text("Aún no guardas consejos. Abre uno y toca Guardar para tenerlo siempre a mano.", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 30.dp, vertical = 20.dp))
+        TipArea.entries.forEach { a ->
+            val l = shown.filter { it.area == a }
+            if (l.isNotEmpty()) Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(a.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                Group {
+                    l.forEachIndexed { i, t ->
+                        if (i > 0) Hair()
+                        TipRow(t, open == t.id, t.key in fresh, saved.any { it.id == t.id }, onToggle = { open = if (open == t.id) "" else t.id }, onAction = { run(t) }) { scope.launch { repo.settings.toggleTip(t) } }
                     }
                 }
             }
-            items(messages.size, key = { "mensaje-$it" }) { i -> Bubble(messages[i]) }
-            if (typing) item(key = "escribiendo") { TypingDots() }
-            if (messages.isNotEmpty() && !typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ messages.clear(); repo.resetCoach() }).padding(vertical = 10.dp)) }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                input, { input = it.take(1000) }, modifier = Modifier.weight(1f).onFocusChanged { SessionFlags.typing = it.isFocused }, placeholder = { Text("Escribe tu pregunta") }, maxLines = 4, shape = Rx.Control,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(input) }),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line, focusedContainerColor = Fx.Surface, unfocusedContainerColor = Fx.Surface),
-            )
-            IconButton({ send(input) }, enabled = !typing && input.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Enviar", tint = if (input.isNotBlank()) Fx.Ember else Fx.Sub) }
+        Text("Son orientaciones a partir de tus registros. No reemplazan a un profesional de salud.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp))
+    }
+
+    askDay?.let { t ->
+        val d = t.cmd.removePrefix("day:").toInt()
+        AlertDialog(
+            onDismissRequest = { askDay = null }, containerColor = Fx.Surface,
+            title = { Text("¿${t.action}?") }, text = { Text("Armo una rutina nueva con ese día. Reemplaza la actual, con los cambios que le hayas hecho.") },
+            confirmButton = { TextButton({
+                askDay = null
+                scope.launch { val np = Coaching.withExtraDay(repo.profile.first(), d); repo.generateRoutine(np); repo.settings.saveProfile(np); note = "Listo: sumé el ${Coaching.dayName(d)} a tu semana." }
+            }) { Text(t.action, color = Fx.Ember) } },
+            dismissButton = { TextButton({ askDay = null }) { Text("Cancelar", color = Fx.Sub) } },
+        )
+    }
+}
+
+/** El consejo más importante de hoy. */
+@Composable
+private fun Hero(t: Tip, onAction: () -> Unit, onLater: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(Rx.Card).background(Brush.linearGradient(Fx.Coach)).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(34.dp); Spacer(Modifier.width(10.dp)); Text("Para hoy", style = MaterialTheme.typography.titleSmall) }
+        Text(t.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        Text(t.text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+        Text(t.source, style = MaterialTheme.typography.bodySmall, color = Fx.Soft, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (t.action.isNotBlank()) Box(Modifier.pressable(onAction).clip(Rx.Round).background(Fx.Action).heightIn(min = 54.dp).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) { Text(t.action, style = MaterialTheme.typography.labelLarge, color = Fx.OnAction) }
+            // Una pausa por salud no se puede dejar para después.
+            if (t.id != "stop") Box(Modifier.pressable(onLater).clip(Rx.Round).background(Fx.Surface).heightIn(min = 54.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { Text("Ahora no", style = MaterialTheme.typography.titleSmall) }
         }
     }
-    if (settings) CoachSettings(personality) { settings = false }
+}
+
+@Composable
+private fun Confirm(text: String, onUndo: () -> Unit) = Row(Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Badge(Icons.Rounded.Check, Fx.Lime); Spacer(Modifier.width(14.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+    Text("Deshacer", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.pressable(onUndo).padding(start = 12.dp, top = 14.dp, bottom = 14.dp))
+}
+
+@Composable
+private fun TipRow(t: Tip, open: Boolean, fresh: Boolean, saved: Boolean, onToggle: () -> Unit, onAction: () -> Unit, onSave: () -> Unit) {
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "abrir")
+    Column {
+        Row(Modifier.fillMaxWidth().pressable(onToggle).semantics { stateDescription = if (open) "Abierto" else "Cerrado" }.heightIn(min = 72.dp).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Badge(tipIcon(t.icon), areaColor(t.area)); Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) { Text(t.title, style = MaterialTheme.typography.titleSmall); Text(t.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
+            if (fresh && !open) Text("Nuevo", style = MaterialTheme.typography.labelMedium, color = Fx.Ember, modifier = Modifier.padding(start = 8.dp))
+            Icon(Icons.Rounded.ExpandMore, null, tint = Fx.Sub, modifier = Modifier.padding(start = 6.dp).rotate(turn))
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(bottom = 16.dp)) {
+                Text(t.text, style = MaterialTheme.typography.bodyLarge)
+                Text(t.source, style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.padding(top = 10.dp))
+                FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (t.action.isNotBlank()) SoftPill(t.action, true, onAction)
+                    SoftPill(if (saved) "Guardado" else "Guardar", false, onSave)
+                }
+            }
+        }
+    }
+}
+
+// ─────────────────────────── Preguntar ───────────────────────────
+
+private class ChatState { val messages = mutableStateListOf<Msg>(); var input by mutableStateOf(""); var typing by mutableStateOf(false) }
+
+@Composable private fun rememberChat() = remember { ChatState() }
+
+private val questions = listOf(
+    Triple("¿Qué me toca hoy?", "gym", TipArea.TRAIN), Triple("¿Cómo voy?", "up", TipArea.PROGRESS), Triple("¿Cuándo subo el peso?", "chart", TipArea.PROGRESS),
+    Triple("Estoy cansado", "moon", TipArea.RECOVER), Triple("Quiero retomar", "spa", TipArea.CARE),
+)
+
+@Composable
+private fun ColumnScope.Chat(c: ChatState, personality: Personality) {
+    val repo = LocalRepo.current
+    val scope = rememberCoroutineScope()
+    val profile by repo.profile.collectAsState(initial = null)
+    val list = rememberLazyListState()
+    LaunchedEffect(c.messages.size, c.typing) { if (c.messages.isNotEmpty()) list.animateScrollToItem((c.messages.size - 1).coerceAtLeast(0)) }
+    // Al salir en medio de una respuesta, el campo no queda bloqueado.
+    DisposableEffect(Unit) { onDispose { c.typing = false; SessionFlags.typing = false } }
+
+    fun send(t: String) {
+        val text = t.trim(); if (text.isEmpty() || c.typing) return
+        c.messages += Msg(true, text); c.input = ""; c.typing = true
+        scope.launch {
+            try { c.messages += Msg(false, repo.coachReply(text, personality)) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { c.messages += Msg(false, "No pude leer tus registros. Prueba de nuevo en un momento.") }
+            finally { c.typing = false }
+        }
+    }
+
+    Column(Modifier.weight(1f).then(if (SessionFlags.typing && WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = LocalBarSpace.current))) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (c.messages.isEmpty()) item(key = "titulo") { Text("¿En qué te ayudo${profile?.name?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()}?", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
+            items(c.messages.size, key = { "mensaje-$it" }) { i -> Bubble(c.messages[i]) }
+            if (c.typing) item(key = "escribiendo") { TypingDots() }
+            val left = questions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }
+            items(left, key = { "pregunta-" + it.first }) { (q, icon, area) ->
+                Row(Modifier.fillMaxWidth().pressable({ send(q) }).clip(Rx.Control).background(Fx.Surface).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Badge(tipIcon(icon), areaColor(area)); Spacer(Modifier.width(14.dp)); Text(q, style = MaterialTheme.typography.titleSmall) }
+            }
+            if (c.messages.isNotEmpty() && !c.typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp)) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(Fx.Surface).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                c.input, { c.input = it.take(1000) }, Modifier.weight(1f).onFocusChanged { SessionFlags.typing = it.isFocused }.semantics { contentDescription = "Escribe tu pregunta" }, maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Fx.Text), cursorBrush = SolidColor(Fx.Ember), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(c.input) }),
+                decorationBox = { inner -> Box(Modifier.heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { if (c.input.isEmpty()) Text("Escribe tu pregunta", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub); inner() } },
+            )
+            val can = !c.typing && c.input.isNotBlank()
+            RoundButton(Icons.Rounded.ArrowUpward, "Enviar", size = 50.dp, color = if (can) Fx.Action else Fx.Surface2, tint = Fx.OnAction, enabled = can) { send(c.input) }
+        }
+    }
 }
 
 @Composable
@@ -147,7 +331,7 @@ private fun Bubble(m: Msg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
         Text(
             m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
-            modifier = Modifier.widthIn(max = 310.dp).sheet(if (m.fromUser) Fx.Blue else Fx.Surface, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = if (m.fromUser) 16.dp else 4.dp, bottomEnd = if (m.fromUser) 4.dp else 16.dp), 2.dp).padding(horizontal = 15.dp, vertical = 12.dp),
+            modifier = Modifier.widthIn(max = 310.dp).sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
         )
     }
 }

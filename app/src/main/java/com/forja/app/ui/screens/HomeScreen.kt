@@ -213,10 +213,6 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             }
 
             Column(Modifier.padding(horizontal = 18.dp).padding(top = if (now.other == null && !now.version) 16.dp else 4.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                val insight = remember(s) { Insights.all(s).first() }
-                // Con una alarma de salud activa no hay consejos ni metas: primero el médico.
-                if (!stop) CoachNote(insight.title, insight.text, insight.action) { insight.route?.let { nav.navigate(it) } }
-
                 ForjaCard(onClick = { nav.navigate("diary") }, padding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { marks.forEachIndexed { i, m -> WeekDot(date.plusDays((i + 1 - date.dayOfWeek.value).toLong()), m, i + 1 == date.dayOfWeek.value) } }
                     Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
@@ -264,14 +260,6 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
 
                 Pending(s, nav)
-                if (!stop) Goals.next(s, remember(s) { Achievements.all(s) })?.let { g ->
-                    ForjaCard(onClick = { when (g.route) { "train" -> goToTab(1); null -> Unit; else -> nav.navigate(g.route) } }) {
-                        Row { Text("Lo próximo: ${g.title.replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)); Text("${g.done} de ${g.total}", modifier = Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall, color = Fx.Ember) }
-                        Text(g.detail, style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
-                        StepBar(g.done, g.total, Modifier.padding(top = 10.dp))
-                    }
-                }
-
                 Text("Ir a", style = MaterialTheme.typography.titleLarge)
                 ForjaCard(padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
                     listOf(

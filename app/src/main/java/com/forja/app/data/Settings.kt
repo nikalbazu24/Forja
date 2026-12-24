@@ -45,6 +45,9 @@ class Settings(private val context: Context) {
         val seenAch = stringPreferencesKey("seen_achievements")
         val look = stringPreferencesKey("profile_look")
         val intro = booleanPreferencesKey("intro_on")
+        val tipsSeen = stringPreferencesKey("tips_seen")
+        val tipsSaved = stringPreferencesKey("tips_saved")
+        val tipsToday = stringPreferencesKey("tips_today")      // "día|usar:ejercicio|luego:clave|…": solo vale por ese día
     }
 
     private val ds get() = context.dataStore
@@ -83,6 +86,19 @@ class Settings(private val context: Context) {
     suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
     val intro: Flow<Boolean> = ds.data.map { it[K.intro] ?: true }
     suspend fun setIntro(on: Boolean) = ds.edit { it[K.intro] = on }
+    /** Consejos que ya viste; null = aún no abres el nuevo Coach. */
+    val tipsSeen: Flow<Set<String>?> = ds.data.map { p -> p[K.tipsSeen]?.split("\n")?.toSet() }
+    suspend fun setTipsSeen(keys: Set<String>) = ds.edit { it[K.tipsSeen] = keys.joinToString("\n") }
+    val tipsSaved: Flow<List<com.forja.app.domain.Tip>> = ds.data.map { p -> p[K.tipsSaved]?.let { runCatching { ForjaJson.decodeFromString<List<com.forja.app.domain.Tip>>(it) }.getOrNull() }.orEmpty() }
+    suspend fun toggleTip(t: com.forja.app.domain.Tip) = ds.edit { p ->
+        val l = p[K.tipsSaved]?.let { runCatching { ForjaJson.decodeFromString<List<com.forja.app.domain.Tip>>(it) }.getOrNull() }.orEmpty()
+        p[K.tipsSaved] = ForjaJson.encodeToString(if (l.any { it.id == t.id }) l.filter { it.id != t.id } else l + t)
+    }
+    fun tipsToday(day: Long): Flow<Set<String>> = ds.data.map { p -> p[K.tipsToday]?.split("|")?.takeIf { it.first() == "$day" }?.drop(1)?.toSet().orEmpty() }
+    suspend fun markTip(day: Long, mark: String, on: Boolean) = ds.edit { p ->
+        val l = p[K.tipsToday]?.split("|")?.takeIf { it.first() == "$day" }?.drop(1)?.toSet().orEmpty()
+        p[K.tipsToday] = (listOf("$day") + (if (on) l + mark else l - mark)).joinToString("|")
+    }
     val favorites: Flow<Set<String>> = ds.data.map { p -> p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet() }
     suspend fun toggleFavorite(id: String) = ds.edit { p ->
         val f = p[K.favorites].orEmpty().split(",").filter { it.isNotBlank() }.toSet()

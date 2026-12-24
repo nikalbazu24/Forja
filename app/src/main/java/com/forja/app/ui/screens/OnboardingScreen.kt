@@ -271,7 +271,7 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Toca un día para ver por qué está ahí.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 val advice = remember(p) { com.forja.app.domain.Coaching.advise(p) }
-                val tip = advice.firstOrNull { it.important } ?: advice.firstOrNull { it.addDay != null } ?: advice.firstOrNull()
+                val tip = advice.firstOrNull { it.important }   // los demás consejos están en Coach
                 tip?.let { a -> com.forja.app.ui.components.AdviceCard(a) { day -> shown = 0; onProfileChange(com.forja.app.domain.Coaching.withExtraDay(p, day)) } }
                 val coachStyle by repo.settings.personality.collectAsState(initial = com.forja.app.data.Personality.MOTIVATOR)
                 Text("¿Cómo quieres que te hable tu coach?", style = MaterialTheme.typography.titleMedium)

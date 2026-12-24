@@ -61,7 +61,7 @@ fun ProgressScreen(nav: NavController) {
             Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
             return@Column
         }
-        val w = weeks[pick]; val plan = s.profile.activeDays.size
+        val w = weeks[pick]
         ForjaCard {
             Text(if (pick == 7) "Esta semana" else "Semana del ${w.monday.format(dayMonth)}", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
@@ -73,8 +73,6 @@ fun ProgressScreen(nav: NavController) {
             Bars(weeks.map { it.total }, pick, Modifier.padding(top = 14.dp).height(120.dp), "Minutos por semana, últimas 8 semanas") { pick = it }
             Text("Toca una barra para ver esa semana.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.padding(top = 8.dp))
         }
-        CoachNote("Qué significa", readWeeks(weeks, plan))
-
         Text("Mirar más de cerca", style = MaterialTheme.typography.titleLarge)
         Group {
             val up = strength.count { it.improved }
@@ -105,20 +103,6 @@ fun ProgressScreen(nav: NavController) {
             }
         }
     }
-}
-
-private fun readWeeks(w: List<WeekStat>, plan: Int): String {
-    val done = w.dropLast(1).dropWhile { it.sessions == 0 }
-    val now = w.last()
-    if (done.isEmpty()) return "Es tu primera semana con registros. En la próxima podré comparar y contarte cómo vas."
-    val recent = done.takeLast(3).map { it.total }.average(); val before = done.dropLast(3).map { it.total }
-    val days = done.takeLast(4).map { x -> x.minutes.count { it > 0 } }.average()
-    return buildString {
-        append("En las últimas semanas te mueves cerca de ${"%.0f".format(days)} ${if ("%.0f".format(days) == "1") "día" else "días"} por semana")
-        if (plan > 0) append(when { days >= plan - 0.3 -> ", justo lo que planificaste. "; days >= plan * 0.6 -> ", bastante cerca de tu plan de $plan. "; else -> ". Tu plan dice $plan: si te queda grande, ajustarlo también es avanzar. " }) else append(". ")
-        if (before.size >= 2) { val b = before.average(); if (b > 0) append(when { recent > b * 1.15 -> "Estás sumando más minutos que antes. "; recent < b * 0.7 -> "Vienes con menos minutos que antes; una sesión corta esta semana ayuda a retomar. "; else -> "Tus minutos se mantienen parejos: eso es constancia. " }) }
-        if (now.total >= 150) append("Esta semana ya pasaste los 150 minutos que recomienda la OMS para adultos.")
-    }.trim()
 }
 
 /** Fuerza por ejercicio, con su evolución. */
@@ -184,8 +168,7 @@ fun MusclesScreen(onBack: () -> Unit) {
                 Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(10.dp).clip(CircleShape).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(n / c.max().toFloat()).height(10.dp).clip(CircleShape).background(Fx.Ring)) }
             }
         }
-        val zero = Stats.groups.zip(c).filter { it.second == 0 }.map { it.first.lowercase() }
-        CoachNote("Qué significa", (if (zero.isNotEmpty()) "En este período no marcaste series de ${zero.joinToString(" ni de ")}. " else "Trabajaste todos los grupos. ") + "No tienen que quedar iguales: las piernas suelen llevar más series y los brazos ya ayudan en pecho y espalda. Cuento solo el músculo principal de cada ejercicio.")
+        Text("Cuento solo el músculo principal de cada ejercicio.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
     }
 }
 

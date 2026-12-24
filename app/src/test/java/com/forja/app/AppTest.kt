@@ -175,7 +175,7 @@ class AppTest {
             repo.settings.setLastSettled(today.toEpochDay() - 4); repo.settleStreaks()
             assertTrue(repo.dayFlow(today.minusDays(1)).first()!!.swappedRest)
         }
-        show("pausa", act = { rule.onAllNodesWithText("Vas bien").assertCountEquals(0) }) { HomeScreen(rememberNavController()) {} }
+        show("pausa", act = { assertEquals(listOf("stop"), runBlocking { repo.tips.first() }.map { it.id }) }) { HomeScreen(rememberNavController()) {} }
     }
 
     @Test fun home() { seed(); show("inicio") { HomeScreen(rememberNavController()) {} } }
@@ -226,9 +226,51 @@ class AppTest {
         rule.onNodeWithText("Agregar un ejercicio").performScrollTo().performClick(); snap("editar_agregar")
     }) { RoutineEditScreen(i, rememberNavController()) {} } }
     @Test fun coachScreen() { seed(); show("coach", act = {
+        rule.onNodeWithText("Cómo va tu semana", substring = true).performScrollTo().performClick(); snap("coach_abierto")
+        rule.onNodeWithText("Guardar").performScrollTo().performClick(); rule.onNodeWithText("Guardados").performScrollTo().performClick(); snap("coach_guardados")
+        assertEquals(listOf("week"), runBlocking { repo.settings.tipsSaved.first() }.map { it.id })
+        assertEquals(0, runBlocking { repo.newTips.first() })
+        rule.onNodeWithText("Preguntar").performClick(); snap("coach_preguntar")
         rule.onNodeWithText("¿Cómo voy?").performClick(); snap("coach_respuesta")
         rule.onNodeWithContentDescription("Ajustes del coach").performClick(); snap("coach_ajustes")
     }) { CoachScreen(rememberNavController()) } }
+    @Test fun coachDark() { seed(); show("coach_noche", dark = true) { CoachScreen(rememberNavController()) } }
+    @Test fun coachLoad() {
+        seed(); val day = runBlocking { repo.resolvedToday().day!! }
+        val pe = day.main.first { x -> ExerciseLibrary.get(x.exerciseId)!!.let { !it.timed && it.kind != ExKind.CARDIO && it.kind != ExKind.MOBILITY } }
+        runBlocking { listOf(4L, 8L).forEach { d -> (0 until pe.sets).forEach { i -> repo.backupDao.upsertSet(SetLog(today.minusDays(d).toEpochDay(), pe.exerciseId, i, 10f, pe.reps + 1)) } } }
+        val tip = runBlocking { repo.tips.first() }.first { it.id == "load" }
+        assertNull(runBlocking { repo.acceptedLoad(pe) })
+        show("coach_peso", act = {
+            rule.onNodeWithText("Ahora no").performClick(); snap("coach_luego"); rule.onNodeWithText("Deshacer").performClick(); snap("x")
+            rule.onNodeWithText(tip.action).performClick(); snap("coach_peso_listo")
+            assertTrue(runBlocking { repo.acceptedLoad(pe) }!!.weight!! > 10f)
+            // Con dolor marcado después, el peso aceptado ya no se aplica.
+            runBlocking { val e = repo.dayFlow(today).first() ?: DayEntry(today.toEpochDay()); repo.backupDao.upsertDay(e.copy(checkinDone = true, pain = true)) }
+            assertNull(runBlocking { repo.acceptedLoad(pe) }); snap("coach_dolor")
+            rule.onNodeWithText("Cuidemos ese dolor").assertExists()
+        }) { CoachScreen(rememberNavController()) }
+    }
+    @Test fun tipsRules() = runBlocking {
+        fun s(p: Profile = profile, ses: List<SessionEntry> = emptyList(), days: List<DayEntry> = emptyList(), entry: DayEntry? = null, inj: List<Injury> = emptyList()) = Snapshot(today, p, entry, days, ses, emptyList(), inj, null)
+        val now = today.toEpochDay()
+        // Alarma de salud: solo el aviso médico.
+        val heart = InjuryRules.readNote("me falta el aire y siento presión en el pecho").first
+        assertEquals(listOf("stop"), CoachTips.all(s(inj = listOf(Injury(flags = heart, level = 2))), null).map { it.id })
+        // Con una lesión, o al volver tras una pausa, no pide sumar días.
+        val few = profile.copy(trainingDays = listOf(2), sportPlans = emptyList())
+        assertTrue(CoachTips.all(s(few), null).any { it.id == "add" })
+        assertFalse(CoachTips.all(s(few, inj = listOf(Injury(id = 1, groups = listOf("rodilla")))), null).any { it.id == "add" })
+        val back = CoachTips.all(s(few, listOf(SessionEntry(epochDay = now - 20, type = "ROUTINE", title = "x", minutes = 40, effort = 6))), null)
+        assertFalse(back.any { it.id == "add" }); assertEquals("return", CoachTips.top(back)!!.id)
+        assertNotEquals("return", CoachTips.top(back, setOf(CoachTips.top(back)!!.key))?.id)
+        // Cada consejo dice de dónde sale, y no hay dos iguales.
+        val plan = LocalRoutineEngine().generate(profile.copy(conditions = setOf(Condition.KNEE, Condition.ASTHMA), sleepHours = 5.5f))
+        val all = CoachTips.all(s(profile.copy(conditions = setOf(Condition.KNEE, Condition.ASTHMA), sleepHours = 5.5f)), plan)
+        assertTrue(all.all { it.source.isNotBlank() && it.sub.isNotBlank() }); assertEquals(all.size, all.map { it.id }.distinct().size)
+        assertTrue(all.map { it.id }.containsAll(listOf("asthma", "sleep", "care", "plan", "sport")))
+        all.forEach { println("COACH: ${it.area.label} / ${it.title} / ${it.sub} / ${it.text.replace("\n", " ")} [${it.action}]") }
+    }
     @Test fun onboarding() { show("bienvenida", act = {
         rule.onNodeWithText("Siguiente").performClick(); snap("x"); rule.onNodeWithText("Siguiente").performClick(); snap("x")
         rule.onNodeWithText("Crear mi perfil").performClick(); snap("bienvenida_nombre")

@@ -16,7 +16,7 @@ data class Advice(val title: String, val text: String, val addDay: Int? = null, 
  */
 object Coaching {
     private val es = Locale("es", "CL")
-    private fun dayName(d: Int) = DayOfWeek.of(d).getDisplayName(TextStyle.FULL, es)
+    fun dayName(d: Int) = DayOfWeek.of(d).getDisplayName(TextStyle.FULL, es)
 
     fun recommendedDays(p: Profile): Int = when (p.goal) {
         Goal.LOSE_WEIGHT -> 5

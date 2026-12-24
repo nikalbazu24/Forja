@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -183,6 +184,17 @@ class ForjaRepository(
         val day = com.forja.app.domain.DayResolver.resolve(plan, p, e, t, hurt).day?.takeIf { it.sport == null }
         com.forja.app.domain.Snapshot(t, p, e, days, ses, sets, hurt, day, me.size)
     } }
+
+    /** Todos los consejos, y cuántos no has visto. */
+    val tips: Flow<List<com.forja.app.domain.Tip>> by lazy { combine(snapshot, activeRoutine) { s, plan -> com.forja.app.domain.CoachTips.all(s, plan) }.flowOn(kotlinx.coroutines.Dispatchers.Default) }
+    val newTips: Flow<Int> by lazy { combine(tips, settings.tipsSeen) { t, seen -> if (seen == null) 1 else t.count { it.key !in seen } } }
+
+    /** El peso o las repeticiones que aceptaste en Coach para hoy. Se vuelve a revisar: si marcaste dolor después, no se aplica. */
+    suspend fun acceptedLoad(pe: com.forja.app.data.PlannedExercise): com.forja.app.domain.Suggestion? {
+        if ("usar:${pe.exerciseId}" !in settings.tipsToday(today().toEpochDay()).first()) return null
+        val s = snapshot.first()
+        return com.forja.app.domain.Progression.suggest(pe, s.sets, s.injuries, s.entry, s.today.toEpochDay())
+    }
 
     suspend fun coachReply(message: String, personality: Personality): String {
         val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay()

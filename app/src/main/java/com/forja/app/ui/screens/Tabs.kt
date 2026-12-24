@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
@@ -24,6 +25,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.forja.app.ui.components.TopBar
@@ -47,6 +50,7 @@ fun MainTabs(nav: NavController) {
     LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
     // Un enlace de invitación abre el equipo una sola vez.
     LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; nav.navigate("team") } } }
+    val fresh by com.forja.app.LocalRepo.current.newTips.collectAsState(initial = 0)
     BackHandler(tab != 0) { tab = 0 }
     CompositionLocalProvider(LocalBarSpace provides 84.dp) {
         Box(Modifier.fillMaxSize().background(Fx.Bg)) {
@@ -64,19 +68,19 @@ fun MainTabs(nav: NavController) {
                     when (t) {
                         1 -> RoutineScreen(nav)
                         2 -> ProgressScreen(nav)
-                        3 -> CoachScreen(nav)
+                        3 -> CoachScreen(nav) { tab = it }
                         else -> MeScreen(nav, null)
                     }
                 }
             }
-            if (!(tab == 3 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            if (!(tab == 3 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, fresh > 0, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }
 
 /** Barra flotante: la pestaña abierta muestra su nombre; las demás, solo el ícono. */
 @Composable
-private fun BottomBar(selected: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
+private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     Row(
         modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 460.dp).fillMaxWidth()
             .shadow(14.dp, Rx.Round, ambientColor = Color(0x55000000), spotColor = Color(0x55000000)).clip(Rx.Round).background(Fx.Bar).padding(7.dp),
@@ -91,7 +95,10 @@ private fun BottomBar(selected: Int, modifier: Modifier, onSelect: (Int) -> Unit
                 Modifier.weight(w).height(54.dp).selectable(on, role = Role.Tab, onClick = { onSelect(i) }, interactionSource = remember { MutableInteractionSource() }, indication = null).clip(Rx.Round).background(bg),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(item.icon, contentDescription = if (on) null else item.label, tint = c, modifier = Modifier.size(24.dp))
+                Box {
+                    Icon(item.icon, contentDescription = if (on) null else item.label, tint = c, modifier = Modifier.size(24.dp))
+                    if (i == 3 && news && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).semantics { contentDescription = "Consejos nuevos" }.clip(CircleShape).background(Fx.Bar).padding(2.dp).clip(CircleShape).background(Fx.Action))
+                }
                 if (on) { Spacer(Modifier.width(7.dp)); Text(item.label, style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1, softWrap = false) }
             }
         }

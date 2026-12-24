@@ -48,7 +48,7 @@ object Insights {
         return s.sessions.filter { it.epochDay in mon - 28 until mon }.map { it.epochDay }.distinct().size / 4.0
     }
 
-    private fun lowConsistency(s: Snapshot): Insight? {
+    internal fun lowConsistency(s: Snapshot): Insight? {
         val avg = weeklyAverage(s) ?: return null
         val plan = s.profile.activeDays.size
         if (plan < 3 || avg > plan * 0.6 || avg < 0.5) return null
@@ -56,13 +56,13 @@ object Insights {
         return Insight("¿Ajustamos tus días?", "Planificaste $plan días por semana y vienes haciendo cerca de $n. Un plan de ${(n + 1).coerceAtMost(plan - 1)} días que cumples te sirve más que uno de $plan que pesa.", "Cambiar mis días", "profile")
     }
 
-    private fun balance(s: Snapshot): Insight? {
+    internal fun balance(s: Snapshot): Insight? {
         val m = Stats.muscleSets(s.sets, s.today.toEpochDay() - 28)
         val push = m[1]; val pull = m[2]
         return if (push >= 12 && pull * 2 < push) Insight("Un poco más de espalda", "En 4 semanas marcaste $push series de pecho y $pull de espalda. Equilibrarlas cuida tus hombros.", "Editar mi rutina", "routine_edit") else null
     }
 
-    private fun record(s: Snapshot): Insight? = Stats.strength(s.sets).firstOrNull { it.improved && it.best.epochDay >= s.today.toEpochDay() - 7 }?.let {
+    internal fun record(s: Snapshot): Insight? = Stats.strength(s.sets).firstOrNull { it.improved && it.best.epochDay >= s.today.toEpochDay() - 7 }?.let {
         Insight("Subiste en ${it.ex.name.lowercase()}", "Partiste con ${Stats.mark(it.ex, it.first)} y ya vas en ${Stats.mark(it.ex, it.best)}.", "Ver mi fuerza", "progress/strength")
     }
 
@@ -71,6 +71,21 @@ object Insights {
         val done = s.sessions.filter { it.epochDay >= mon }.map { it.epochDay }.distinct().size
         val plan = s.profile.activeDays.size
         return if (plan in 1..done) Insight("Semana cumplida", "Hiciste los $plan días que te propusiste. Lo que queda de semana es para disfrutarlo.") else null
+    }
+
+    /** Lectura de las últimas semanas, comparadas con las anteriores y con tu plan. */
+    fun readWeeks(w: List<WeekStat>, plan: Int): String {
+        val done = w.dropLast(1).dropWhile { it.sessions == 0 }
+        val now = w.last()
+        if (done.isEmpty()) return "Es tu primera semana con registros. En la próxima podré comparar y contarte cómo vas."
+        val recent = done.takeLast(3).map { it.total }.average(); val before = done.dropLast(3).map { it.total }
+        val days = done.takeLast(4).map { x -> x.minutes.count { it > 0 } }.average()
+        return buildString {
+            append("En las últimas semanas te mueves cerca de ${"%.0f".format(days)} ${if ("%.0f".format(days) == "1") "día" else "días"} por semana")
+            if (plan > 0) append(when { days >= plan - 0.3 -> ", justo lo que planificaste. "; days >= plan * 0.6 -> ", bastante cerca de tu plan de $plan. "; else -> ". Tu plan dice $plan: si te queda grande, ajustarlo también es avanzar. " }) else append(". ")
+            if (before.size >= 2) { val b = before.average(); if (b > 0) append(when { recent > b * 1.15 -> "Estás sumando más minutos que antes. "; recent < b * 0.7 -> "Vienes con menos minutos que antes; una sesión corta esta semana ayuda a retomar. "; else -> "Tus minutos se mantienen parejos: eso es constancia. " }) }
+            if (now.total >= 150) append("Esta semana ya pasaste los 150 minutos que recomienda la OMS para adultos.")
+        }.trim()
     }
 
     /** Lectura al terminar: qué pasó en esta sesión, comparado con la anterior del mismo ejercicio. */

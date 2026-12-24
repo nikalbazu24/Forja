@@ -120,8 +120,9 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
             if (main) repo.bestSet(it.key)?.let { m -> best[it.key] = Mark(m.weight, m.reps) }
             val target = if (it.pe.seconds > 0) it.pe.seconds else it.pe.reps
             val mine = saved[it.key].orEmpty().associateBy { s -> s.setIndex }
+            val chosen = if (main) repo.acceptedLoad(it.pe) else null
             val n = maxOf(it.pe.sets, (mine.keys.maxOrNull() ?: -1) + 1)
-            sets[it.key] = (0 until n).map { i -> mine[i]?.let { s -> SetUi(s.weight, s.reps, true) } ?: SetUi((prev.getOrNull(i) ?: prev.lastOrNull())?.weight ?: 0f, target) }
+            sets[it.key] = (0 until n).map { i -> mine[i]?.let { s -> SetUi(s.weight, s.reps, true) } ?: SetUi(chosen?.weight ?: (prev.getOrNull(i) ?: prev.lastOrNull())?.weight ?: 0f, chosen?.reps ?: target) }
         }
         if (open == null || items.none { it.key == open }) {
             val started = sets.values.any { l -> l.any { it.done } }
