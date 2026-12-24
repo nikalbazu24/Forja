@@ -14,7 +14,7 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "3g" }
+        unitTests.all { it.systemProperty("roborazzi.test.record", "true"); it.maxHeapSize = "3g"; it.dependsOn("robolectricJars"); it.systemProperty("robolectric.offline", "true"); it.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.absolutePath) }
     }
 
     defaultConfig {
@@ -101,3 +101,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+val robolectricSdk by configurations.creating { isTransitive = false }
+dependencies { robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+tasks.register<Copy>("robolectricJars") { from(robolectricSdk); into(layout.buildDirectory.dir("robolectric")) }
