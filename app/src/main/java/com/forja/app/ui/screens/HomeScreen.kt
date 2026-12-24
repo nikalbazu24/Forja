@@ -56,6 +56,8 @@ object SessionFlags {
     var typing by mutableStateOf(false)
     /** Lo que una notificación pidió abrir en Inicio: "comida" o "cambiar". */
     var openOnHome by mutableStateOf<String?>(null)
+    /** Inicio pidió sacar una foto de la comida. */
+    var shootFood by mutableStateOf(false)
 }
 
 /** Lo único que hay que decidir hoy: un título, una explicación y una acción. */
@@ -118,7 +120,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi informe", { nav.navigate("injury") })
         w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Descartar esta sesión", { scope.launch { repo.settings.setWorkout(null) } })
         plan == null && profile.gymDays.isNotEmpty() -> Today("Armemos tu rutina", "Con tus objetivos, tus días y lo que tengas para entrenar. Toma un minuto.", "Crear mi rutina", { goToTab(1) }, "Registrar otra actividad", { showLog = true })
-        trained && nextClass == null -> Today("Día cumplido", s.sessions.filter { it.epochDay == epoch }.let { l -> if (l.isEmpty()) "Ya marcaste tu entrenamiento de hoy." else l.joinToString(" y ") { it.title } + ", ${l.sumOf { it.minutes }} minutos." }, "Ver cómo voy", { goToTab(2) }, "Registrar otra actividad", { showLog = true })
+        trained && nextClass == null -> Today("Día cumplido", s.sessions.filter { it.epochDay == epoch }.let { l -> if (l.isEmpty()) "Ya marcaste tu entrenamiento de hoy." else l.joinToString(" y ") { it.title } + ", ${l.sumOf { it.minutes }} minutos." }, "Ver cómo voy", { goToTab(3) }, "Registrar otra actividad", { showLog = true })
         nextClass != null -> Today(nextClass.name, "Tu clase es a las ${nextClass.time}. ${GymClasses.get(nextClass.name).focus}." + if (routineIndex >= 0 && !trained) " También te toca ${resolved.day!!.title.lowercase()}." else "",
             "Ya fui a la clase", { scope.launch { repo.logSession(SessionType.CLASS, nextClass.name, GymClasses.get(nextClass.name).minutes, 7, "") } },
             if (routineIndex >= 0 && !trained) "Empezar mi rutina" else "Ver mis clases", { if (routineIndex >= 0 && !trained) startRoutine() else nav.navigate("classes") })
@@ -172,7 +174,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Wordmark(25); Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(52.dp).pressable({ goToTab(4) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 50.dp, lit = false) }
+                    Box(Modifier.size(52.dp).pressable({ goToTab(5) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 50.dp, lit = false) }
                 }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
@@ -181,7 +183,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(352.dp)) {
                     SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 44.dp), disc = Fx.Surface)
                     BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.fillMaxSize())
-                    Column(Modifier.align(Alignment.TopStart).pressable({ goToTab(2) })) {
+                    Column(Modifier.align(Alignment.TopStart).pressable({ goToTab(3) })) {
                         Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                     }
                     RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd)) { back = !back; picked = null }
@@ -217,24 +219,11 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
 
                 Text("Tus hábitos de hoy", style = MaterialTheme.typography.titleLarge)
+                val meals by remember(date) { repo.meals(date, date) }.collectAsState(initial = emptyList())
+                val foodPrefs by repo.settings.foodPrefs.collectAsState(initial = com.forja.app.domain.FoodPrefs())
+                FoodHomeCard(meals, today?.foodLevel?.takeIf { it > 0 } ?: if (today?.ateWell == true) 1 else 0, foodPrefs.showKcal(profile), { goToTab(2) }, { SessionFlags.shootFood = true; goToTab(2) }, { showFood = true }) { l -> scope.launch { repo.setFood(l) } }
+                WaterCard(today?.waterMl ?: 0, profile)
                 Group {
-                    val level = today?.foodLevel?.takeIf { it > 0 } ?: if (today?.ateWell == true) 1 else 0
-                    Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Restaurant, null, tint = Fx.Lime, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(12.dp))
-                            Text(if (level == 0) "¿Cómo comiste?" else "Comida anotada", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            if (level >= 2) Text("Agregar detalle", style = MaterialTheme.typography.labelMedium, color = Fx.Ember, modifier = Modifier.pressable({ showFood = true }).padding(vertical = 8.dp))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("Sano", "Más o menos", "Chatarra").forEachIndexed { i, t ->
-                                val on = level == i + 1
-                                Box(Modifier.weight(if (i == 1) 1.35f else 1f).heightIn(min = 48.dp).pressable({ scope.launch { repo.setFood(if (on) 0 else i + 1) } }).clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2), contentAlignment = Alignment.Center) {
-                                    Text(t, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                    Hair()
                     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (mood == 0) "¿Cómo te sientes?" else "Te sientes: ${MoodRules.labels[mood - 1].lowercase()}", style = MaterialTheme.typography.titleSmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -251,14 +240,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     LineRow(Icons.Rounded.Spa, r?.label ?: "¿Cómo llegas hoy?", if (r == null) "Sueño, energía y molestias, en 20 segundos" else "Toca para actualizar tu chequeo",
                         when (r) { Readiness.STOP -> Fx.Danger; Readiness.GO -> Fx.Lime; null -> Fx.Blue; else -> Fx.Gold }, onClick = { showCheckin = true })
                 }
-                WaterCard(today?.waterMl ?: 0, profile)
 
                 Pending(s, nav)
                 Text("Ir a", style = MaterialTheme.typography.titleLarge)
                 ForjaCard(padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
                     listOf(
                         listOf(Triple("Clases", Icons.Rounded.Event, "classes"), Triple("Registro", Icons.Rounded.EditCalendar, "diary"), Triple("Medidas", Icons.Rounded.Straighten, "measures"), Triple("Lesión", Icons.Rounded.Healing, "injury")),
-                        listOf(Triple("Equipo", Icons.Rounded.Groups, "team"), Triple("Ejercicios", Icons.Rounded.FitnessCenter, "exercises"), Triple("Comida", Icons.Rounded.Restaurant, "diary?tab=1"), Triple("Logros", Icons.Rounded.EmojiEvents, "achievements")),
+                        listOf(Triple("Equipo", Icons.Rounded.Groups, "team"), Triple("Ejercicios", Icons.Rounded.FitnessCenter, "exercises"), Triple("Mi mes", Icons.Rounded.CalendarMonth, "diary?tab=1"), Triple("Logros", Icons.Rounded.EmojiEvents, "achievements")),
                         listOf(Triple("Fuerza", Icons.Rounded.TrendingUp, "progress/strength"), Triple("Avisos", Icons.Rounded.Notifications, "alerts"), Triple("Widgets", Icons.Rounded.Widgets, "widgets"), Triple("Respaldo", Icons.Rounded.CloudUpload, "backup")),
                     ).forEachIndexed { i, row -> if (i > 0) Spacer(Modifier.height(16.dp)); Row { row.forEach { t -> ShortcutTile(t.first, t.second, Modifier.weight(1f)) { nav.navigate(t.third) } } } }
                 }

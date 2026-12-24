@@ -126,7 +126,7 @@ private fun Tips(tips: List<Tip>, fresh: Set<String>, nav: NavController, goToTa
         val arg = t.cmd.substringAfter(":")
         when (t.cmd.substringBefore(":")) {
             "go" -> nav.navigate(arg)
-            "tab" -> goToTab(arg.toInt())
+            "tab" -> goToTab(if (arg == "2") 3 else arg.toInt())   // "tab:2" es Progreso, que ahora va después de Comida
             "day" -> askDay = t
             "load" -> scope.launch { repo.settings.markTip(day, "usar:$arg", true) }
             "goal" -> scope.launch { repo.settings.setFoodGoal(arg); note = "Meta guardada: máximo ${arg.substringAfter("|")} días de chatarra." }

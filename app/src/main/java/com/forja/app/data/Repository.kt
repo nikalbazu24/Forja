@@ -89,6 +89,18 @@ class ForjaRepository(
         ))
     }
 
+    // ───────── Comidas ─────────
+    fun meals(from: LocalDate, to: LocalDate): Flow<List<MealEntry>> = dao.mealsFlow(from.toEpochDay(), to.toEpochDay())
+    suspend fun saveMeal(m: MealEntry) { dao.insertMeal(m); markFromMeals(m.epochDay) }
+    suspend fun deleteMeal(m: MealEntry) { dao.deleteMeal(m.id); markFromMeals(m.epochDay) }
+    /** Las últimas comidas distintas, para repetirlas. */
+    suspend fun recentMeals(): List<MealEntry> = dao.recentMeals().distinctBy { it.name.lowercase() }.take(20)
+    private suspend fun markFromMeals(day: Long) {
+        val date = LocalDate.ofEpochDay(day); val level = com.forja.app.domain.MealRules.dayLevel(dao.mealsOn(day)); val d = dayOrNew(date)
+        if (d.foodLevel != level || d.ateWell != (level == 1)) dao.upsertDay(d.copy(foodLevel = level, ateWell = level == 1))
+        afterChange()
+    }
+
     /** Suma agua en mililitros y recuerda cada toque, para poder deshacerlo. */
     suspend fun addWater(ml: Int) {
         val d = dayOrNew(today()); val total = (d.waterMl + ml).coerceIn(0, com.forja.app.domain.WaterPrefs.MAX_DAY)

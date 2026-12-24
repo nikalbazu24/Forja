@@ -39,6 +39,7 @@ private data class TabItem(val label: String, val icon: ImageVector)
 private val tabs = listOf(
     TabItem("Inicio", Icons.Rounded.Home),
     TabItem("Entrenar", Icons.Rounded.FitnessCenter),
+    TabItem("Comida", Icons.Rounded.Restaurant),
     TabItem("Progreso", Icons.Rounded.BarChart),
     TabItem("Coach", Icons.Rounded.ChatBubble),
     TabItem("Perfil", Icons.Rounded.Person),
@@ -67,13 +68,14 @@ fun MainTabs(nav: NavController) {
                 else Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     when (t) {
                         1 -> RoutineScreen(nav)
-                        2 -> ProgressScreen(nav)
-                        3 -> CoachScreen(nav) { tab = it }
+                        2 -> FoodScreen(nav)
+                        3 -> ProgressScreen(nav)
+                        4 -> CoachScreen(nav) { tab = it }
                         else -> MeScreen(nav, null)
                     }
                 }
             }
-            if (!(tab == 3 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, fresh > 0, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            if (!(tab == 4 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, fresh > 0, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }
@@ -83,12 +85,12 @@ fun MainTabs(nav: NavController) {
 private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     Row(
         modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 460.dp).fillMaxWidth()
-            .shadow(14.dp, Rx.Round, ambientColor = Color(0x55000000), spotColor = Color(0x55000000)).clip(Rx.Round).background(Fx.Bar).padding(7.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .shadow(14.dp, Rx.Round, ambientColor = Color(0x55000000), spotColor = Color(0x55000000)).clip(Rx.Round).background(Fx.Bar).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         tabs.forEachIndexed { i, item ->
             val on = i == selected
-            val w by animateFloatAsState(if (on) 2.1f else 1f, tween(260), label = "tabw")
+            val w by animateFloatAsState(if (on) 2.7f else 1f, tween(260), label = "tabw")
             val bg by animateColorAsState(if (on) Fx.Ink else Color.Transparent, tween(200), label = "tabbg")
             val c by animateColorAsState(if (on) Fx.OnInk else Fx.Text, tween(200), label = "tabc")
             Row(
@@ -97,7 +99,7 @@ private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect
             ) {
                 Box {
                     Icon(item.icon, contentDescription = if (on) null else item.label, tint = c, modifier = Modifier.size(24.dp))
-                    if (i == 3 && news && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).semantics { contentDescription = "Consejos nuevos" }.clip(CircleShape).background(Fx.Bar).padding(2.dp).clip(CircleShape).background(Fx.Action))
+                    if (i == 4 && news && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).semantics { contentDescription = "Consejos nuevos" }.clip(CircleShape).background(Fx.Bar).padding(2.dp).clip(CircleShape).background(Fx.Action))
                 }
                 if (on) { Spacer(Modifier.width(7.dp)); Text(item.label, style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1, softWrap = false) }
             }

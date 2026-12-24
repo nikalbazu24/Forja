@@ -59,6 +59,7 @@ data class BackupData(
     val sets: List<com.forja.app.data.SetLog> = emptyList(),
     val measures: List<com.forja.app.data.MeasureEntry> = emptyList(),
     val injuries: List<com.forja.app.data.InjuryEntry> = emptyList(),
+    val meals: List<com.forja.app.data.MealEntry> = emptyList(),   // sin fotos
 )
 
 data class BackupState(val email: String?, val lastBackup: Long)
@@ -157,7 +158,7 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
             settings = repo.settings.exportPrefs(),
             social = social.exportPrefs(),
             days = dao.allDays(), sessions = dao.allSessions(), routines = dao.allRoutines(),
-            sets = dao.allSets(), measures = dao.allMeasures(), injuries = dao.allInjuries(),
+            sets = dao.allSets(), measures = dao.allMeasures(), injuries = dao.allInjuries(), meals = dao.allMealsNoPhoto(),
         )
         val dataJson = ForjaJson.encodeToString(BackupData.serializer(), data)
         val uid = userId()
@@ -181,9 +182,9 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         val obj = arr.firstOrNull()?.jsonObject?.get("data") as? JsonObject ?: return false
         val data = ForjaJson.decodeFromJsonElement(BackupData.serializer(), obj)
         val dao = repo.backupDao
-        dao.clearDays(); dao.clearSessions(); dao.clearRoutines(); dao.clearSets(); dao.clearMeasures(); dao.clearInjuries()
+        dao.clearDays(); dao.clearSessions(); dao.clearRoutines(); dao.clearSets(); dao.clearMeasures(); dao.clearInjuries(); dao.clearMeals()
         dao.insertDays(data.days.map { if (it.waterMl == 0 && it.waterGlasses > 0) it.copy(waterMl = it.waterGlasses * 250) else it }); dao.insertSessions(data.sessions); dao.insertRoutines(data.routines)
-        dao.insertSets(data.sets); dao.insertMeasures(data.measures); dao.insertInjuries(data.injuries)
+        dao.insertSets(data.sets); dao.insertMeasures(data.measures); dao.insertInjuries(data.injuries); dao.insertMeals(data.meals)
         social.importPrefs(data.social)
         repo.settings.importPrefs(data.settings)
         context.backupStore.edit { it[K.last] = data.at }

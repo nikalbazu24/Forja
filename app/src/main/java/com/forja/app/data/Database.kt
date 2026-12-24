@@ -103,8 +103,32 @@ data class InjuryEntry(
     val active: Boolean = true,
 )
 
+/** Una comida anotada: qué había en el plato y cómo la marcaste (1 sano, 2 más o menos, 3 chatarra). */
+@kotlinx.serialization.Serializable
+@Entity(tableName = "meals")
+data class MealEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val slot: Int,               // 0 desayuno, 1 almuerzo, 2 once, 3 cena, 4 colación
+    val name: String,
+    val level: Int,
+    val itemsJson: String = "[]",
+    val photo: String = "",      // miniatura; no va en el respaldo
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 @Dao
 interface ForjaDao {
+    // ── Comidas ──
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeal(m: MealEntry): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeals(l: List<MealEntry>)
+    @Query("DELETE FROM meals WHERE id = :id") suspend fun deleteMeal(id: Long)
+    @Query("DELETE FROM meals") suspend fun clearMeals()
+    @Query("SELECT * FROM meals WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay, slot, id") fun mealsFlow(from: Long, to: Long): Flow<List<MealEntry>>
+    @Query("SELECT * FROM meals WHERE epochDay = :day") suspend fun mealsOn(day: Long): List<MealEntry>
+    @Query("SELECT id, epochDay, slot, name, level, itemsJson, '' AS photo, createdAt FROM meals") suspend fun allMealsNoPhoto(): List<MealEntry>
+    @Query("SELECT * FROM meals ORDER BY createdAt DESC LIMIT 60") suspend fun recentMeals(): List<MealEntry>
+
     // ── Checklist ──
     @Upsert suspend fun upsertSet(s: SetLog)
     @Query("DELETE FROM set_logs WHERE epochDay = :day AND exerciseId = :ex AND setIndex = :i") suspend fun deleteSet(day: Long, ex: String, i: Int)
@@ -200,13 +224,20 @@ interface ForjaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutines(l: List<RoutineEntry>)
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class], version = 6, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class, MealEntry::class], version = 7, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+
+        /** v7: comidas. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `meals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, `slot` INTEGER NOT NULL, `name` TEXT NOT NULL, `level` INTEGER NOT NULL, `itemsJson` TEXT NOT NULL, `photo` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+            }
+        }
 
         /** v6: el agua pasa de vasos a mililitros. */
         val MIGRATION_5_6 = object : Migration(5, 6) {

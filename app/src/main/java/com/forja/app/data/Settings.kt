@@ -46,6 +46,8 @@ class Settings(private val context: Context) {
         val look = stringPreferencesKey("profile_look")
         val intro = booleanPreferencesKey("intro_on")
         val water = stringPreferencesKey("water_prefs")
+        val foodPrefs = stringPreferencesKey("food_prefs")
+        val foodWho = stringPreferencesKey("food_who")
         val waterLog = stringPreferencesKey("water_log")        // "día|250|500|…"
         val tipsSeen = stringPreferencesKey("tips_seen")
         val tipsSaved = stringPreferencesKey("tips_saved")
@@ -86,6 +88,10 @@ class Settings(private val context: Context) {
     suspend fun setTheme(v: String) = ds.edit { it[K.theme] = v }
     val look: Flow<ProfileLook> = ds.data.map { p -> p[K.look]?.let { runCatching { ForjaJson.decodeFromString<ProfileLook>(it) }.getOrNull() } ?: ProfileLook() }
     suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
+    val foodPrefs: Flow<com.forja.app.domain.FoodPrefs> = ds.data.map { p -> p[K.foodPrefs]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.FoodPrefs>(it) }.getOrNull() } ?: com.forja.app.domain.FoodPrefs() }
+    suspend fun setFoodPrefs(f: com.forja.app.domain.FoodPrefs) = ds.edit { it[K.foodPrefs] = ForjaJson.encodeToString(f) }
+    /** Número al azar que solo sirve para contar las fotos del día. No dice quién eres. */
+    suspend fun foodWho(): String { ds.edit { if (it[K.foodWho] == null) it[K.foodWho] = java.util.UUID.randomUUID().toString() }; return ds.data.first()[K.foodWho]!! }
     val water: Flow<com.forja.app.domain.WaterPrefs> = ds.data.map { p -> p[K.water]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.WaterPrefs>(it) }.getOrNull() }?.takeIf { it.cups.size == 3 } ?: com.forja.app.domain.WaterPrefs() }
     suspend fun setWater(w: com.forja.app.domain.WaterPrefs) = ds.edit { it[K.water] = ForjaJson.encodeToString(w) }
     fun waterLog(day: Long): Flow<List<Int>> = ds.data.map { p -> p[K.waterLog]?.split("|")?.takeIf { it.first() == "$day" }?.drop(1)?.mapNotNull { it.toIntOrNull() }.orEmpty() }

@@ -1,5 +1,11 @@
 # Cambios
 
+## Comida (diciembre de 2026)
+- Comida tiene su propio botón en la barra: desayuno, almuerzo, once, cena y colación, con foto.
+- Una foto o una frase bastan: la IA identifica qué hay y cuánto, y puedes corregirlo. También se puede anotar sin internet, desde una lista.
+- Cada comida se marca sana, más o menos o chatarra, y de ahí sale la marca del día.
+- Mi semana: tus marcas y promedios. Las calorías se pueden apagar.
+
 ## Agua y muñeco (diciembre de 2026)
 - Agua a tu medida: meta propia, en litros, ml, vasos o botellas, con tres botones que puedes ajustar y deshacer.
 - El muñeco de Inicio sale por delante del anillo y se integra al círculo.

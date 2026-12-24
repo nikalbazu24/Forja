@@ -98,10 +98,11 @@ class AppTest {
             db.execSQL("INSERT INTO sessions VALUES (1,20000,'ROUTINE','Empuje',45,7,'',1,'')")
             db.version = 4
         }
-        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5, ForjaDatabase.MIGRATION_5_6).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5, ForjaDatabase.MIGRATION_5_6, ForjaDatabase.MIGRATION_6_7).build()
         val d = room.dao().allDays().single()
         assertTrue(d.trained && d.ateWell); assertEquals(1, d.foodLevel); assertEquals(1000, d.waterMl); assertEquals(1, room.dao().allSessions().size)
         room.dao().upsertSet(SetLog(1, "x", 0, 2f, 3)); assertEquals(1, room.dao().allSets().size)
+        room.dao().insertMeal(MealEntry(epochDay = 1, slot = 0, name = "x", level = 1, photo = "f")); assertEquals("", room.dao().allMealsNoPhoto().single().photo)
         room.close()
     }
 
@@ -252,6 +253,47 @@ class AppTest {
             assertEquals(before, runBlocking { repo.dayFlow(today).first()!!.waterMl })
         }) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(androidx.compose.ui.unit.Dp(18f))) { WaterCard(runBlocking { repo.dayFlow(today).first() }?.waterMl ?: 0, profile) } }
     }
+    private fun thumb() = java.io.ByteArrayOutputStream().also { o -> android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF6FA345.toInt()) }.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o) }.toByteArray().let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+    private suspend fun seedMeals() {
+        val e = today.toEpochDay(); fun j(vararg n: String) = ForjaJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(FoodItem.serializer()), n.map { FoodTable.search(it).first() })
+        repo.saveMeal(MealEntry(epochDay = e, slot = 0, name = "Avena con plátano", level = 1, itemsJson = j("avena", "plátano", "leche descremada")))
+        repo.saveMeal(MealEntry(epochDay = e, slot = 1, name = "Pollo con arroz y ensalada", level = 1, itemsJson = j("pollo a la", "arroz", "ensalada", "aceite"), photo = thumb()))
+        (1L..3L).forEach { d -> repo.saveMeal(MealEntry(epochDay = e - d, slot = (d % 4).toInt(), name = "Completo", level = d.toInt(), itemsJson = j("completo"))) }
+    }
+    @Test fun food() { seed(); runBlocking { seedMeals() }; show("comida", act = {
+        rule.onNodeWithText("Mi semana").performClick(); snap("comida_semana"); rule.onNodeWithText("Hoy").performClick(); snap("x")
+        rule.onNodeWithContentDescription("Agregar once").performClick(); snap("comida_agregar")
+        rule.onNodeWithText("Elegir de la lista").performClick(); snap("comida_lista")
+        rule.onNodeWithContentDescription("Buscar alimento").performTextInput("platano"); snap("x"); rule.onNodeWithText("Plátano").performClick(); snap("x")
+        rule.onNodeWithContentDescription("Más Plátano").performClick(); snap("x"); rule.onNodeWithText("Chatarra").performScrollTo().performClick(); snap("comida_editar")
+        rule.onNodeWithText("Guardar once").performScrollTo().performClick(); snap("x")
+        val m = runBlocking { repo.meals(today, today).first() }.single { it.slot == 2 }
+        assertEquals("Plátano", m.name); assertEquals(1.5f, MealRules.items(m).single().count)
+        assertEquals(3, runBlocking { repo.dayFlow(today).first() }!!.foodLevel)
+        runBlocking { repo.deleteMeal(m) }; assertEquals(1, runBlocking { repo.dayFlow(today).first() }!!.foodLevel)
+    }) { androidx.compose.foundation.layout.Box { FoodScreen(rememberNavController()) } } }
+    @Test fun foodDark() { seed(); runBlocking { seedMeals() }; show("comida_noche", dark = true) { FoodScreen(rememberNavController()) } }
+    @Test fun foodAi() { seed(); runBlocking { repo.settings.setFoodPrefs(FoodPrefs(consent = true)) }
+        var sent = ""; val real = FoodAi.transport
+        FoodAi.transport = { sent = it; if ("falla" in it) 429 to "{\"error\":\"person\"}" else 200 to "{\"is_food\":true,\"name\":\"Marraqueta con palta\",\"items\":[{\"name\":\"Marraqueta\",\"count\":2,\"unit\":\"pan\",\"units\":\"panes\",\"grams\":100,\"kcal\":270,\"protein\":9,\"carbs\":56,\"fat\":1,\"veg\":0}],\"left\":9}" }
+        try { show("comida_ia", act = {
+            rule.onNodeWithContentDescription("Agregar once").performClick(); snap("x"); rule.onNodeWithText("Escribir qué comí").performClick(); snap("comida_escribir")
+            rule.onNodeWithContentDescription("Qué comiste").performTextInput("dos marraquetas"); rule.onNodeWithText("Identificar").performClick(); snap("comida_resultado")
+            rule.onNodeWithText("2 panes, 200 g").assertExists(); rule.onNodeWithText("Unas 540 kcal").assertExists(); assertTrue("dos marraquetas" in sent && "who" in sent)
+        }) { FoodScreen(rememberNavController()) }
+            val e = runCatching { runBlocking { FoodAi.text("x", "falla") } }.exceptionOrNull(); assertTrue(e is FoodException && "máximo de fotos" in e.message!!)
+        } finally { FoodAi.transport = real }
+    }
+    @Test fun foodRules() {
+        assertEquals("½", MealRules.count(0.5f)); assertEquals("1 ½", MealRules.count(1.5f)); assertEquals("2", MealRules.count(2f))
+        assertEquals(1, FoodTable.search("PLATANO").size); assertEquals(FoodTable.all.size, FoodTable.all.map { it.name }.distinct().size)
+        // Los valores de la lista son coherentes: las calorías salen de sus macronutrientes (salvo el alcohol).
+        FoodTable.all.filter { it.name !in listOf("Cerveza", "Vino") }.forEach { x -> val c = x.protein * 4 + x.carbs * 4 + x.fat * 9; assertTrue("${x.name} ${x.kcal} $c", kotlin.math.abs(c - x.kcal) <= maxOf(15f, x.kcal * 0.2f)) }
+        val p = profile.copy(weightKg = 82f, heightCm = 175, age = 30, birthDate = null)
+        assertTrue(MealRules.kcalGoal(p)!! in 2200..3200); assertEquals(130, MealRules.proteinGoal(p))
+        assertNull(MealRules.kcalGoal(p.copy(age = 15))); assertNull(MealRules.kcalGoal(p.copy(conditions = setOf(Condition.PREGNANCY)))); assertFalse(FoodPrefs().showKcal(p.copy(age = 15)))
+        assertEquals(listOf(0, 1, 2, 3, 3), listOf(8, 13, 18, 21, 1).map { MealRules.slotFor(it) })
+    }
     @Test fun coachDark() { seed(); show("coach_noche", dark = true) { CoachScreen(rememberNavController()) } }
     @Test fun coachLoad() {
         seed(); val day = runBlocking { repo.resolvedToday().day!! }
@@ -384,7 +426,7 @@ class AppTest {
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun focusPhone() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_fono", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_fono2") }) { WorkoutScreen(idx) {} } }
     @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun tabsSmall() { seed(); show("pestanas_chica") { MainTabs(rememberNavController()) } }
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
-        listOf("Entrenar", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
+        listOf("Entrenar", "Comida", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
     }) { MainTabs(rememberNavController()) } }
     @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("lista_antes", act = {
         rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("lista")
