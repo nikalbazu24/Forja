@@ -8,7 +8,7 @@ import com.forja.app.data.Settings
 import com.forja.app.work.DailyWorker
 import kotlinx.coroutines.launch
 
-class ForjaApp : Application() {
+open class ForjaApp : Application() {
     lateinit var repo: ForjaRepository
         private set
     lateinit var social: com.forja.app.data.SocialRepository

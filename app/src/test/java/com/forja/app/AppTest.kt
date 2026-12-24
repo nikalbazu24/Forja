@@ -34,9 +34,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
+class TestApp : ForjaApp() {
+    override fun onCreate() {
+        androidx.work.WorkManager.initialize(this, androidx.work.Configuration.Builder().build())
+        super.onCreate()
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h1500dp-xhdpi")
+@Config(application = TestApp::class, sdk = [34], qualifiers = "w390dp-h1500dp-xhdpi")
 class AppTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<ForjaApp>()
