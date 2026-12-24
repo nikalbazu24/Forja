@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Únete a mi equipo en Forja</title>
+<meta property="og:title" content="¡Entrena conmigo en Forja!">
+<meta property="og:description" content="Toca para agregarme como amigo en la app.">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0E0F12;color:#F4F1EC;font-family:Barlow,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:16px;text-align:center}
+h1{font-family:'Saira Stencil One',sans-serif;font-weight:400;font-size:34px;margin:0;line-height:1.1}
+.code{font-family:'Saira Stencil One',sans-serif;font-size:30px;color:#FF6A2B;background:#16181C;border:1.5px solid #2A2D33;border-radius:20px;padding:14px}
+p{margin:0;color:#A7A39C;font-size:16px;line-height:1.4}
+a.btn{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;font-weight:700;font-size:17px;text-decoration:none}
+.main{background:linear-gradient(90deg,#FFB23F,#FF6A2B,#E0307A);color:#0E0F12}
+.sec{border:1.5px solid #3A3D44;color:#F4F1EC}
+small{color:#6E6A64;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+<svg width="72" height="72" viewBox="0 0 64 64" style="align-self:center" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB23F"/><stop offset=".55" stop-color="#FF6A2B"/><stop offset="1" stop-color="#E0307A"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#16181C"/><path d="M8 34h12l5-12 7 22 6-16 4 6h14" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h1>¡Entrena conmigo en Forja!</h1>
+<p>Agrégame como amigo y cargamos la barra juntos cada día.</p>
+<div class="code" id="code">FORJA-····</div>
+<a class="btn main" id="open" href="#">Abrir en Forja</a>
+<a class="btn sec" href="https://github.com/nikalbazu24/Forja/releases/latest">Descargar Forja (Android)</a>
+<small id="hint">Si ya tienes la app, se abrirá sola y te pedirá confirmar.</small>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search), c=(q.get('c')||'').toUpperCase().replace(/[^A-Z0-9-]/g,'');
+  if(c && c.indexOf('FORJA-')!==0) c='FORJA-'+c;
+  var ok=/^FORJA-[A-Z0-9]{4,8}$/.test(c);
+  document.getElementById('code').textContent = ok ? c : 'Código no válido';
+  var fallback = location.origin+location.pathname+'?nf=1&c='+encodeURIComponent(c);
+  var intent = 'intent://amigo/'+c+'#Intent;scheme=forja;package=com.forja.app;S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+  var deep = 'forja://amigo/'+c;
+  var android=/Android/i.test(navigator.userAgent);
+  var btn=document.getElementById('open');
+  btn.href = android ? intent : deep;
+  if(q.get('nf')==='1'){ document.getElementById('hint').textContent='Parece que aún no tienes Forja: descárgala, instálala y vuelve a tocar el link.'; }
+  else if(ok && android){ setTimeout(function(){ location.href=intent; }, 400); }
+})();
+</script>
+</body>
+</html>
