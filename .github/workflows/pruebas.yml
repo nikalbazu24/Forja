@@ -12,7 +12,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && for i in 1 2 3 4 5; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 40; done
+      # El servidor de Maven limita las descargas: estos dos archivos grandes se guardan entre corridas.
+      - uses: actions/cache@v4
+        with: { path: app/build/robolectric, key: robolectric-14-15 }
+      - run: chmod +x gradlew && [ "$(ls app/build/robolectric/*.jar 2>/dev/null | wc -l)" = 2 ] || for i in 1 2 3 4 5 6; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 60; done
       - run: ./gradlew -PforjaNativeAi=false :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true

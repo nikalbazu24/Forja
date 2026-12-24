@@ -117,4 +117,4 @@ dependencies {
     robolectric14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     robolectric15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
-tasks.register<Copy>("robolectricJars") { from(robolectric14, robolectric15); into(layout.buildDirectory.dir("robolectric")) }
+tasks.register<Copy>("robolectricJars") { onlyIf { (layout.buildDirectory.dir("robolectric").get().asFile.listFiles { f -> f.extension == "jar" }?.size ?: 0) < 2 }; from(robolectric14, robolectric15); into(layout.buildDirectory.dir("robolectric")) }
