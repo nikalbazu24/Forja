@@ -101,7 +101,7 @@ fun FollowUpCard(i: Injury) {
         Text(if (last == null) "Partió con dolor ${i.pain} de 10" else "${if (done) "Hoy" else if (last.day == today - 1) "Ayer" else "El ${LocalDate.ofEpochDay(last.day).format(shortDate)}"}: ${last.answer.lowercase()}, dolor ${last.pain} de 10", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         Spacer(Modifier.height(12.dp))
         listOf("Mejor", "Igual", "Peor", "Ya no me duele").chunked(2).forEachIndexed { k, row ->
-            Row(Modifier.padding(top = if (k > 0) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> Option(a, false, Modifier.weight(1f)) { answer = a } } }
+            Row(Modifier.padding(top = if (k > 0) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> PainOption(a, false, Modifier.weight(1f)) { answer = a } } }
         }
     }
     if (answer == "Ya no me duele") AlertDialog(
@@ -112,7 +112,7 @@ fun FollowUpCard(i: Injury) {
 }
 
 @Composable
-private fun Option(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.pressable(onClick).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2).heightIn(min = 50.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1) }
+private fun PainOption(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.pressable(onClick).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2).heightIn(min = 50.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1) }
 
 /** El registro de hoy: cómo sigue, cuánto duele, qué se siente y si limitó. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,14 +127,14 @@ private fun PainSheet(i: Injury, start: String, onDismiss: () -> Unit, onSave: (
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("${InjuryRules.label(i).replaceFirstChar { it.uppercase() }}, hoy", style = MaterialTheme.typography.headlineSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Mejor", "Igual", "Peor").forEach { a -> Option(a, answer == a, Modifier.weight(1f)) { answer = a } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Mejor", "Igual", "Peor").forEach { a -> PainOption(a, answer == a, Modifier.weight(1f)) { answer = a } } }
             Text("¿Cuánto duele?", style = MaterialTheme.typography.titleSmall); PainScale(pain) { pain = it }
             Text("¿Qué sientes?", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InjuryRules.signOptions.forEach { s -> Option(s, s in signs) { signs = if (s in signs) signs - s else if (s == "Nada nuevo") setOf(s) else signs - "Nada nuevo" + s } }
+                InjuryRules.signOptions.forEach { s -> PainOption(s, s in signs) { signs = if (s in signs) signs - s else if (s == "Nada nuevo") setOf(s) else signs - "Nada nuevo" + s } }
             }
             Text("¿Te limitó hoy?", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { InjuryRules.limitOptions.forEach { a -> Option(a, limit == a, Modifier.weight(1f)) { limit = if (limit == a) "" else a } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { InjuryRules.limitOptions.forEach { a -> PainOption(a, limit == a, Modifier.weight(1f)) { limit = if (limit == a) "" else a } } }
             if (InjuryRules.worrying(answer, pain, signs, limit)) Text("Con esto, mejor que te vea un profesional de salud. Tu rutina deja descansar esa zona.", style = MaterialTheme.typography.titleSmall, color = Fx.Danger)
             PrimaryButton("Guardar", Modifier.fillMaxWidth()) { onSave(InjuryRules.followUp(i, answer, pain, today, InjuryRules.signOptions.filter { it in signs }, limit)) }
         }

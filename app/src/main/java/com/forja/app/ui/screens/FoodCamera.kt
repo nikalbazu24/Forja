@@ -126,7 +126,7 @@ private class PhoneLens(context: Context) : Lens {
     }
 }
 
-private enum class Phase { AIM, READING, DONE, FAILED }
+private enum class CamPhase { AIM, READING, DONE, FAILED }
 
 /** Cámara de Comida: la foto sale sola al quedar quieta y cada alimento aparece encima apenas se reconoce. */
 @Composable
@@ -144,7 +144,7 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
     val lens = remember { Lenses.make(context) }
     val steady = remember { Steady() }
     var hold by remember { mutableFloatStateOf(0f) }
-    var phase by remember { mutableStateOf(Phase.AIM) }
+    var phase by remember { mutableStateOf(CamPhase.AIM) }
     var still by remember { mutableStateOf<Bitmap?>(null) }
     var shot by remember { mutableStateOf<FoodShot?>(null) }
     var spots by remember { mutableStateOf<List<FoodSpot>>(emptyList()) }
@@ -162,21 +162,21 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
     val items = spots.map { it.item }
     val mark = if (level > 0) level else MealRules.autoLevel(items)
     fun draft() = Draft(slot = slot, name = name, photo = shot?.thumb.orEmpty(), level = mark, items = items, auto = level == 0)
-    fun fail(m: String) { error = m; phase = Phase.FAILED }
+    fun fail(m: String) { error = m; phase = CamPhase.FAILED }
     fun read(b: Bitmap?) {
         if (b == null) return fail("No se pudo sacar la foto. Prueba de nuevo.")
-        still = b; spots = emptyList(); name = ""; level = 0; cut = false; phase = Phase.READING
+        still = b; spots = emptyList(); name = ""; level = 0; cut = false; phase = CamPhase.READING
         job = scope.launch {
             try {
                 val s = FoodAi.shot(b); shot = s
                 if (!ai) { FoodFlow.draft = draft(); onClose(); return@launch }
                 val end = FoodAi.live(repo.settings.foodWho(), s) { spots = spots + it }
-                name = end.name.ifBlank { spots.take(2).joinToString(" con ") { it.item.name } }; cut = end.cut; phase = Phase.DONE
+                name = end.name.ifBlank { spots.take(2).joinToString(" con ") { it.item.name } }; cut = end.cut; phase = CamPhase.DONE
             } catch (e: CancellationException) { throw e } catch (e: FoodException) { fail(e.message.orEmpty()) } catch (_: Exception) { fail("No se pudo leer la comida. Prueba de nuevo o anótala a mano.") }
         }
     }
-    fun snap() { if (phase != Phase.AIM || job?.isActive == true) return; hold = 1f; job = scope.launch { val b = lens.shoot(); job = null; read(b) } }
-    fun again() { job?.cancel(); job = null; still = null; shot = null; spots = emptyList(); hold = 0f; steady.reset(); phase = Phase.AIM }
+    fun snap() { if (phase != CamPhase.AIM || job?.isActive == true) return; hold = 1f; job = scope.launch { val b = lens.shoot(); job = null; read(b) } }
+    fun again() { job?.cancel(); job = null; still = null; shot = null; spots = emptyList(); hold = 0f; steady.reset(); phase = CamPhase.AIM }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) { job?.cancel(); job = scope.launch { val b = FoodAi.open(context, uri); job = null; if (b == null) fail("No pude abrir esa foto. Prueba con otra.") else read(b) } } }
     LaunchedEffect(hold >= 1f, auto) { if (hold >= 1f && auto) snap() }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
@@ -186,21 +186,21 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
         val photo = still
         if (photo != null) Image(remember(photo) { photo.asImageBitmap() }, "Tu foto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (granted) {
-            val live = rememberUpdatedState(auto && phase == Phase.AIM && job?.isActive != true)
+            val live = rememberUpdatedState(auto && phase == CamPhase.AIM && job?.isActive != true)
             lens.View(Modifier.fillMaxSize()) { frame, t -> if (live.value) { val s = steady.feed(frame, t); scope.launch { if (live.value) hold = s } } else steady.reset() }
         }
         Box(Modifier.fillMaxWidth().height(160.dp).background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent))))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000)))))
-        val frame = when (phase) { Phase.DONE -> Color(0xFF8FD0A6); Phase.READING -> Color(0xFFFF7241); else -> Color.White }
+        val frame = when (phase) { CamPhase.DONE -> Color(0xFF8FD0A6); CamPhase.READING -> Color(0xFFFF7241); else -> Color.White }
         if (granted || photo != null) Canvas(Modifier.fillMaxSize()) {
             val m = 34.dp.toPx(); val r = 24.dp.toPx(); val len = 30.dp.toPx(); val side = minOf(size.width - 2 * m, size.height * 0.5f); val x0 = (size.width - side) / 2; val y0 = size.height * 0.43f - side / 2; val x1 = x0 + side; val y1 = y0 + side
             fun corner(x: Float, y: Float, dx: Float, dy: Float) { val q = Path().apply { moveTo(x, y + dy * (r + len)); lineTo(x, y + dy * r); quadraticTo(x, y, x + dx * r, y); lineTo(x + dx * (r + len), y) }; drawPath(q, frame, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round)) }
             corner(x0, y0, 1f, 1f); corner(x1, y0, -1f, 1f); corner(x0, y1, 1f, -1f); corner(x1, y1, -1f, -1f)
         }
         // Cada etiqueta va sobre su alimento; las que chocan se corren hacia abajo.
-        if (photo != null && phase != Phase.FAILED) {
+        if (photo != null && phase != CamPhase.FAILED) {
             val k = maxOf(w / photo.width, h / photo.height); val dx = (w - photo.width * k) / 2; val dy = (h - photo.height * k) / 2
-            val lh = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }; val top = h * 0.13f; val low = h * if (phase == Phase.DONE) 0.60f else 0.72f
+            val lh = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }; val top = h * 0.13f; val low = h * if (phase == CamPhase.DONE) 0.60f else 0.72f
             val taken = mutableListOf<Offset>()
             spots.forEachIndexed { i, s ->
                 val want = Offset((dx + (s.x ?: 0.5f) * photo.width * k).coerceIn(w * 0.24f, w * 0.76f), (dy + (s.y ?: (0.25f + 0.1f * (i % 6))) * photo.height * k).coerceIn(top, low))
@@ -211,7 +211,7 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
         }
 
         RoundCam(Icons.Rounded.Close, "Cerrar la cámara", Modifier.align(Alignment.TopStart).statusBarsPadding().padding(18.dp), 50.dp) { onClose() }
-        if (ai && phase == Phase.AIM) Box(
+        if (ai && phase == CamPhase.AIM) Box(
             Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(18.dp).pressable({ scope.launch { repo.settings.setFoodPrefs(f.copy(autoShot = !f.autoShot)) }; hold = 0f; steady.reset() }).semantics { selected = auto }
                 .clip(Rx.Round).background(if (auto) Color.White else Color(0xAA000000)).heightIn(min = 50.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center,
         ) { Text(if (auto) "Automática: sí" else "Automática: no", style = MaterialTheme.typography.labelMedium, color = if (auto) Color(0xFF18181B) else Color.White) }
@@ -222,19 +222,19 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
             Box(Modifier.pressable({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) } }).clip(Rx.Round).background(Color.White).padding(horizontal = 22.dp, vertical = 15.dp)) { Text("Abrir los permisos", style = MaterialTheme.typography.titleSmall, color = Color(0xFF18181B)) }
         }
 
-        if (phase == Phase.AIM || phase == Phase.READING) Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (phase == CamPhase.AIM || phase == CamPhase.READING) Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val kcal = MealRules.total(items).kcal
             val (a, b) = when {
-                phase == Phase.READING -> (if (spots.isEmpty()) "Leyendo tu plato…" else if (f.showKcal(p) && kcal > 0) "${MealRules.kcal(kcal)} kcal hasta ahora" else "Reconociendo…") to ""
+                phase == CamPhase.READING -> (if (spots.isEmpty()) "Leyendo tu plato…" else if (f.showKcal(p) && kcal > 0) "${MealRules.kcal(kcal)} kcal hasta ahora" else "Reconociendo…") to ""
                 !granted -> "" to ""
                 auto -> (if (hold > 0f) "Quédate así…" else "Apunta a tu plato") to "La foto sale sola cuando está quieta"
                 else -> "Toca el botón para sacarla" to "Que se vea el plato completo"
             }
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(a, style = MaterialTheme.typography.titleLarge, color = Color.White); Text(b, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 30.dp).padding(top = 18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                RoundCam(Icons.Rounded.PhotoLibrary, "Elegir de mi galería", Modifier, 58.dp) { if (phase == Phase.AIM) gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                val ring by animateFloatAsState(if (phase == Phase.READING) 1f else hold, label = "quieta")
-                Box(Modifier.size(90.dp).pressable({ snap() }, granted && phase == Phase.AIM).semantics { contentDescription = "Sacar la foto" }, contentAlignment = Alignment.Center) {
+                RoundCam(Icons.Rounded.PhotoLibrary, "Elegir de mi galería", Modifier, 58.dp) { if (phase == CamPhase.AIM) gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                val ring by animateFloatAsState(if (phase == CamPhase.READING) 1f else hold, label = "quieta")
+                Box(Modifier.size(90.dp).pressable({ snap() }, granted && phase == CamPhase.AIM).semantics { contentDescription = "Sacar la foto" }, contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize().padding(4.dp)) { val st = Stroke(6.dp.toPx(), cap = StrokeCap.Round); drawCircle(Color(0x66FFFFFF), style = st, radius = size.minDimension / 2 - 3.dp.toPx()); val i = 3.dp.toPx(); if (ring > 0f) drawArc(Color(0xFFFF7241), -90f, 360f * ring, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = st) }
                     Box(Modifier.size(64.dp).clip(CircleShape).background(if (granted) Color.White else Color(0x66FFFFFF)))
                 }
@@ -242,11 +242,11 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
             }
         }
 
-        if (phase == Phase.DONE || phase == Phase.FAILED) Column(
+        if (phase == CamPhase.DONE || phase == CamPhase.FAILED) Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)).background(Fx.Surface).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (phase == Phase.FAILED) {
+            if (phase == CamPhase.FAILED) {
                 Text(error, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetButton("Anotar a mano", false, Modifier.weight(1f)) { FoodFlow.draft = draft(); onClose() }
