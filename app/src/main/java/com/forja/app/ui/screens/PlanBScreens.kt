@@ -394,9 +394,12 @@ fun GearCameraScreen(onClose: () -> Unit) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000)))))
         if (photo != null && phase == GearPhase.DONE) {
             // Cada etiqueta sobre su implemento (aproximado: la foto se recorta para llenar la pantalla).
-            spots.forEach { s ->
+            // Las que quedarían encima de otra se corren hacia abajo.
+            var last = 0f
+            spots.sortedBy { it.y }.forEach { s ->
+                val y = maxOf(s.y.coerceIn(0.12f, 0.36f), if (last == 0f) 0f else last + 0.065f); last = y
                 Text(s.item.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF18181B),
-                    modifier = Modifier.offset(x = (w * s.x.coerceIn(0.08f, 0.7f)), y = (h * s.y.coerceIn(0.12f, 0.36f))).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp))
+                    modifier = Modifier.offset(x = (w * s.x.coerceIn(0.06f, 0.55f)), y = (h * y)).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
         Row(Modifier.statusBarsPadding().padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
