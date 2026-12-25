@@ -63,6 +63,7 @@ class AppTest {
 
     private fun seed() = runBlocking {
         repo.settings.saveProfile(profile.copy(trainingDays = (listOf(today.dayOfWeek.value) + listOf(2, 4, 6)).distinct(), sportPlans = listOf(SportPlan(Sport.BASKETBALL, listOf(if (today.dayOfWeek.value == 1) 3 else 1), 90))))
+        repo.settings.setHealth { HealthPrefs() }
         repo.settings.setTourDone(); repo.settings.setGym(GymSchedule.pianura)
         repo.generateRoutine()
         val dao = repo.backupDao
