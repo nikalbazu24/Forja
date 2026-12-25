@@ -97,7 +97,7 @@ fun FollowUpCard(i: Injury) {
     val last = InjuryRules.notes(i).lastOrNull()
     val done = last?.day == today
     ForjaCard {
-        Text(if (done) "¿Cambió algo desde la mañana?" else "¿Cómo está ${InjuryRules.label(i)} hoy?", style = MaterialTheme.typography.titleLarge)
+        Text(if (done) "¿Cambió algo?" else "¿Cómo está ${InjuryRules.label(i)} hoy?", style = MaterialTheme.typography.titleLarge)
         Text(if (last == null) "Partió con dolor ${i.pain} de 10" else "${if (done) "Hoy" else if (last.day == today - 1) "Ayer" else "El ${LocalDate.ofEpochDay(last.day).format(shortDate)}"}: ${last.answer.lowercase()}, dolor ${last.pain} de 10", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         Spacer(Modifier.height(12.dp))
         listOf("Mejor", "Igual", "Peor", "Ya no me duele").chunked(2).forEachIndexed { k, row ->

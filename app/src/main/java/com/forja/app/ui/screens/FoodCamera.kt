@@ -249,8 +249,8 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
             if (phase == CamPhase.FAILED) {
                 Text(error, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SheetButton("Anotar a mano", false, Modifier.weight(1f)) { FoodFlow.draft = draft(); onClose() }
-                    SheetButton("Otra foto", true, Modifier.weight(1f)) { again() }
+                    SheetButton("Otra foto", false, Modifier.weight(1f)) { again() }
+                    SheetButton("Anotar a mano", true, Modifier.weight(1f)) { FoodFlow.draft = draft(); onClose() }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -30,6 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,12 +67,16 @@ fun PhotoSheet(hasPhoto: Boolean, onDismiss: () -> Unit, onPhoto: (String) -> Un
         if (bmp != null) encodeBitmap(bmp)?.let(onPhoto)
         onDismiss()
     }
+    // La app declara el permiso de cámara (por Comida), así que Android lo exige también para esta foto.
+    var denied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> denied = !ok; if (ok) runCatching { camera.launch(null) } }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Tu foto de perfil", style = MaterialTheme.typography.headlineSmall)
             Text("Se ve en Inicio, en tu ficha y en El Gimnasio de tus amigos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             SheetRow(Icons.Rounded.PhotoLibrary, "Elegir de la galería", Fx.Text) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            SheetRow(Icons.Rounded.PhotoCamera, "Tomar una foto", Fx.Text) { runCatching { camera.launch(null) } }
+            SheetRow(Icons.Rounded.PhotoCamera, "Tomar una foto", Fx.Text) { permission.launch(android.Manifest.permission.CAMERA) }
+            if (denied) Text("Falta el permiso de cámara. Puedes darlo en los ajustes de tu teléfono o elegir una foto de la galería.", style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
             if (hasPhoto) SheetRow(Icons.Rounded.Delete, "Quitar foto", Fx.Danger) { onPhoto(""); onDismiss() }
         }
     }
