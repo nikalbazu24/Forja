@@ -282,7 +282,6 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 val weight by repo.measures.collectAsState(initial = emptyList())
                 val data = listOfNotNull(
                     today?.takeIf { it.checkinDone && it.sleepHours > 0 }?.let { Triple(Icons.Rounded.Bedtime, "${MeasureRules.fmt(it.sleepHours)} h", "Dormiste") },
-                    streak.train.takeIf { it > 0 }?.let { Triple(Icons.Rounded.LocalFireDepartment, if (it == 1) "1 día" else "$it días", "Racha") },
                     weight.lastOrNull()?.let { MeasureRules.values(it)["peso"] }?.let { Triple(Icons.Rounded.Straighten, "${MeasureRules.fmt(it)} kg", "Peso") },
                 )
                 if (data.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -343,7 +342,8 @@ private fun streakLine(st: StreakState, mood: StreakMood): String = when (mood) 
 private fun statusLine(s: Snapshot, st: StreakState): String = when {
     s.sessions.isEmpty() -> "Tu primera semana empieza hoy"
     s.comingBack -> "Qué bueno verte de nuevo"
-    st.train > 0 -> "Racha de ${st.train} ${if (st.train == 1) "día" else "días"}" + if (st.shields > 0) " y ${st.shields} ${if (st.shields == 1) "escudo" else "escudos"}" else ""
+    // La racha ya va grande encima del anillo: aquí solo los escudos, para no repetirla.
+    st.shields > 0 -> "Tienes ${st.shields} ${if (st.shields == 1) "escudo" else "escudos"} por si un día no puedes"
     else -> "Cada día que te mueves llena un tramo del anillo"
 }
 
