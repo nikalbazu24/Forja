@@ -255,8 +255,9 @@ fun HomeTrainScreen(onDone: () -> Unit, onPhoto: () -> Unit, onBack: () -> Unit)
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     gearAll.forEachIndexed { i, g ->
                         val on = i !in off
-                        Box(Modifier.pressable({ off = if (on) off + i else off - i }).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Lime.copy(alpha = 0.18f) else Fx.Surface2).heightIn(min = 46.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                            Text(g.title, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.LimeDeep else Fx.Sub)
+                        Row(Modifier.pressable({ off = if (on) off + i else off - i }).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Lime.copy(alpha = 0.24f) else Fx.Surface2).heightIn(min = 46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (on) Icons.Rounded.Check else Icons.Rounded.Close, null, tint = if (on) Fx.Text else Fx.Sub, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                            Text(g.title, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.Text else Fx.Sub)
                         }
                     }
                 }
@@ -395,7 +396,7 @@ fun GearCameraScreen(onClose: () -> Unit) {
             // Cada etiqueta sobre su implemento (aproximado: la foto se recorta para llenar la pantalla).
             spots.forEach { s ->
                 Text(s.item.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF18181B),
-                    modifier = Modifier.offset(x = (w * s.x.coerceIn(0.08f, 0.7f)), y = (h * s.y.coerceIn(0.14f, 0.5f))).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp))
+                    modifier = Modifier.offset(x = (w * s.x.coerceIn(0.08f, 0.7f)), y = (h * s.y.coerceIn(0.12f, 0.36f))).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
         Row(Modifier.statusBarsPadding().padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
