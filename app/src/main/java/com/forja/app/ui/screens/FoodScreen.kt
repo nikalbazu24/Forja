@@ -76,15 +76,15 @@ private val esFood = Locale("es", "CL")
 /** Una comida mientras se anota o se corrige. */
 data class Draft(val id: Long = 0, val slot: Int, val name: String = "", val level: Int = 0, val items: List<FoodItem> = emptyList(), val photo: String = "", val createdAt: Long = System.currentTimeMillis())
 
-private sealed interface Step {
-    data class Add(val slot: Int) : Step
-    data class Write(val slot: Int) : Step
-    data class Repeat(val slot: Int) : Step
-    data class Scan(val slot: Int, val photo: String) : Step
-    data class Failed(val slot: Int, val photo: String, val message: String, val again: () -> Unit) : Step
-    data class Edit(val draft: Draft) : Step
-    data class Pick(val draft: Draft) : Step
-    data object Options : Step
+private sealed interface FoodStep {
+    data class Add(val slot: Int) : FoodStep
+    data class Write(val slot: Int) : FoodStep
+    data class Repeat(val slot: Int) : FoodStep
+    data class Scan(val slot: Int, val photo: String) : FoodStep
+    data class Failed(val slot: Int, val photo: String, val message: String, val again: () -> Unit) : FoodStep
+    data class Edit(val draft: Draft) : FoodStep
+    data class Pick(val draft: Draft) : FoodStep
+    data object Options : FoodStep
 }
 
 /** Comida: qué comiste hoy, cuánto fue y cómo lo marcaste. Sin consejos: esos viven en Coach. */
@@ -101,7 +101,7 @@ fun FoodScreen(nav: NavController) {
     val prefs by repo.settings.foodPrefs.collectAsState(initial = null)
     val meals by remember(date) { repo.meals(date, date) }.collectAsState(initial = null)
     val week by remember { repo.meals(monday, today) }.collectAsState(initial = emptyList())
-    var step by remember { mutableStateOf<Step?>(null) }
+    var step by remember { mutableStateOf<FoodStep?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var askFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
     var file by rememberSaveable { mutableStateOf("") }
@@ -111,24 +111,24 @@ fun FoodScreen(nav: NavController) {
     val ai = FoodAi.enabled && p.currentAge() >= 18
 
     fun guess(slot: Int, photo: String, call: suspend (String) -> FoodGuess) {
-        step = Step.Scan(slot, photo)
+        step = FoodStep.Scan(slot, photo)
         job?.cancel()
         job = scope.launch {
-            step = try { val g = call(repo.settings.foodWho()); Step.Edit(Draft(slot = slot, name = g.name, items = g.items, photo = photo)) }
+            step = try { val g = call(repo.settings.foodWho()); FoodStep.Edit(Draft(slot = slot, name = g.name, items = g.items, photo = photo)) }
             catch (e: CancellationException) { throw e }
-            catch (e: FoodException) { Step.Failed(slot, photo, e.message.orEmpty()) { guess(slot, photo, call) } }
-            catch (_: Exception) { Step.Failed(slot, photo, "No se pudo leer la comida. Prueba de nuevo o anótala a mano.") { guess(slot, photo, call) } }
+            catch (e: FoodException) { FoodStep.Failed(slot, photo, e.message.orEmpty()) { guess(slot, photo, call) } }
+            catch (_: Exception) { FoodStep.Failed(slot, photo, "No se pudo leer la comida. Prueba de nuevo o anótala a mano.") { guess(slot, photo, call) } }
         }
     }
     fun open(slot: Int, uri: Uri) {
-        step = Step.Scan(slot, "")
+        step = FoodStep.Scan(slot, "")
         job?.cancel()
         job = scope.launch {
             val shot: FoodShot? = FoodAi.read(context, uri)
             File(context.cacheDir, "food").listFiles()?.forEach { it.delete() }
-            if (shot == null) step = Step.Failed(slot, "", "No pude abrir esa foto. Prueba con otra.") { step = Step.Add(slot) }
+            if (shot == null) step = FoodStep.Failed(slot, "", "No pude abrir esa foto. Prueba con otra.") { step = FoodStep.Add(slot) }
             else if (ai) guess(slot, shot.thumb) { who -> FoodAi.photo(who, shot) }
-            else step = Step.Edit(Draft(slot = slot, photo = shot.thumb))
+            else step = FoodStep.Edit(Draft(slot = slot, photo = shot.thumb))
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok && file.isNotBlank()) open(slotAsked, Uri.parse(file)) }
@@ -138,7 +138,7 @@ fun FoodScreen(nav: NavController) {
         slotAsked = slot
         val to = File(File(context.cacheDir, "food").apply { mkdirs() }, "comida-${System.currentTimeMillis()}.jpg")
         file = FileProvider.getUriForFile(context, "${context.packageName}.files", to).toString()
-        runCatching { camera.launch(Uri.parse(file)) }.onFailure { step = Step.Failed(slot, "", "No encontré una app de cámara en este teléfono.") { step = Step.Add(slot) } }
+        runCatching { camera.launch(Uri.parse(file)) }.onFailure { step = FoodStep.Failed(slot, "", "No encontré una app de cámara en este teléfono.") { step = FoodStep.Add(slot) } }
     }
     fun now() = if (date == today) MealRules.slotFor(LocalTime.now().hour) else 1
     LaunchedEffect(SessionFlags.shootFood) { if (SessionFlags.shootFood) { SessionFlags.shootFood = false; date = today; view = 0; shoot(now()) } }
@@ -147,7 +147,7 @@ fun FoodScreen(nav: NavController) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 96.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Comida", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f).padding(start = 2.dp))
-                RoundButton(Icons.Rounded.Tune, "Ajustes de comida") { step = Step.Options }
+                RoundButton(Icons.Rounded.Tune, "Ajustes de comida") { step = FoodStep.Options }
             }
             val dayName = when (date) { today -> "Hoy"; today.minusDays(1) -> "Ayer"; else -> date.format(DateTimeFormatter.ofPattern("EEEE d", esFood)).replaceFirstChar { it.uppercase() } }
             Segmented(listOf(dayName, "Mi semana"), view) { view = it }
@@ -156,8 +156,8 @@ fun FoodScreen(nav: NavController) {
                 Summary(list, p, f)
                 (0..4).forEach { slot ->
                     val here = list.filter { it.slot == slot }
-                    here.forEach { m -> MealCard(m, f.showKcal(p)) { step = Step.Edit(Draft(m.id, m.slot, m.name, m.level, MealRules.items(m), m.photo, m.createdAt)) } }
-                    if (here.isEmpty()) EmptyMeal(slot) { step = Step.Add(slot) }
+                    here.forEach { m -> MealCard(m, f.showKcal(p)) { step = FoodStep.Edit(Draft(m.id, m.slot, m.name, m.level, MealRules.items(m), m.photo, m.createdAt)) } }
+                    if (here.isEmpty()) EmptyMeal(slot) { step = FoodStep.Add(slot) }
                 }
             } else {
                 WeekCard(week, monday, today) { date = it; view = 0 }
@@ -177,7 +177,7 @@ fun FoodScreen(nav: NavController) {
             onDismissRequest = { askFirst = null }, containerColor = Fx.Surface, title = { Text("Antes de la primera foto") },
             text = { Text("Para identificar tu comida, la foto o lo que escribas se envía a Gemini, la IA de Google. En su plan gratis, Google puede usarlo para mejorar sus productos y podrían verlo personas.\n\nQue salga solo la comida: sin caras, documentos ni lugares. Le quito la ubicación a la foto antes de enviarla, y el servidor de Forja no la guarda.") },
             confirmButton = { TextButton({ askFirst = null; scope.launch { repo.settings.setFoodPrefs(f.copy(consent = true)) }; go() }) { Text("Acepto", color = Fx.Ember) } },
-            dismissButton = { TextButton({ askFirst = null; step = Step.Edit(Draft(slot = now())) }) { Text("Anotar a mano", color = Fx.Sub) } },
+            dismissButton = { TextButton({ askFirst = null; step = FoodStep.Edit(Draft(slot = now())) }) { Text("Anotar a mano", color = Fx.Sub) } },
         )
     }
 
@@ -186,36 +186,36 @@ fun FoodScreen(nav: NavController) {
         ModalBottomSheet(onDismissRequest = { close() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (s) {
-                    is Step.Add -> {
+                    is FoodStep.Add -> {
                         Text(MealRules.slots[s.slot], style = MaterialTheme.typography.headlineSmall)
                         Way(Icons.Rounded.PhotoCamera, "Sacar una foto", if (ai) "Identifico qué es y cuánto hay" else "Queda junto a lo que anotes") { step = null; shoot(s.slot) }
                         Way(Icons.Rounded.PhotoLibrary, "Elegir de mi galería", "Una foto que ya tomaste") { step = null; allowed { slotAsked = s.slot; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-                        if (ai) Way(Icons.Rounded.Edit, "Escribir qué comí", "Por ejemplo: dos marraquetas con palta") { step = null; allowed { step = Step.Write(s.slot) } }
-                        Way(Icons.AutoMirrored.Rounded.List, "Elegir de la lista", "Funciona sin internet") { step = Step.Pick(Draft(slot = s.slot)) }
-                        Way(Icons.Rounded.Replay, "Repetir una comida", "Las que ya anotaste") { step = Step.Repeat(s.slot) }
+                        if (ai) Way(Icons.Rounded.Edit, "Escribir qué comí", "Por ejemplo: dos marraquetas con palta") { step = null; allowed { step = FoodStep.Write(s.slot) } }
+                        Way(Icons.AutoMirrored.Rounded.List, "Elegir de la lista", "Funciona sin internet") { step = FoodStep.Pick(Draft(slot = s.slot)) }
+                        Way(Icons.Rounded.Replay, "Repetir una comida", "Las que ya anotaste") { step = FoodStep.Repeat(s.slot) }
                     }
-                    is Step.Write -> {
+                    is FoodStep.Write -> {
                         var text by remember { mutableStateOf("") }
                         Text("¿Qué comiste?", style = MaterialTheme.typography.headlineSmall)
                         SoftField(text, "Dos marraquetas con palta y un té", "Qué comiste", lines = 4) { text = it.take(300) }
                         PrimaryButton("Identificar", Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { val t = text; guess(s.slot, "") { who -> FoodAi.text(who, t) } }
                     }
-                    is Step.Repeat -> {
+                    is FoodStep.Repeat -> {
                         val recent by produceState<List<MealEntry>?>(null) { value = repo.recentMeals() }
                         Text("Repetir una comida", style = MaterialTheme.typography.headlineSmall)
                         recent?.let { l ->
                             if (l.isEmpty()) Text("Aún no anotas comidas. Cuando lo hagas, podrás repetirlas aquí.", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
-                            l.forEach { m -> MealCard(m, f.showKcal(p), soft = true) { step = Step.Edit(Draft(slot = s.slot, name = m.name, level = m.level, items = MealRules.items(m), photo = m.photo)) } }
+                            l.forEach { m -> MealCard(m, f.showKcal(p), soft = true) { step = FoodStep.Edit(Draft(slot = s.slot, name = m.name, level = m.level, items = MealRules.items(m), photo = m.photo)) } }
                         }
                     }
-                    is Step.Scan -> Scanning(s.photo)
-                    is Step.Failed -> {
+                    is FoodStep.Scan -> Scanning(s.photo)
+                    is FoodStep.Failed -> {
                         if (s.photo.isNotBlank()) Thumb(s.photo, 0, 92.dp)
                         Text(s.message, style = MaterialTheme.typography.titleMedium)
-                        PrimaryButton("Anotar a mano", Modifier.fillMaxWidth()) { step = Step.Edit(Draft(slot = s.slot, photo = s.photo)) }
+                        PrimaryButton("Anotar a mano", Modifier.fillMaxWidth()) { step = FoodStep.Edit(Draft(slot = s.slot, photo = s.photo)) }
                         Box(Modifier.fillMaxWidth().pressable({ s.again() }).heightIn(min = 50.dp), contentAlignment = Alignment.Center) { Text("Probar de nuevo", style = MaterialTheme.typography.titleSmall, color = Fx.Ember) }
                     }
-                    is Step.Edit -> MealEditor(s.draft, f.showKcal(p), onChange = { step = Step.Edit(it) }, onAdd = { step = Step.Pick(s.draft) }, onDelete = {
+                    is FoodStep.Edit -> MealEditor(s.draft, f.showKcal(p), onChange = { step = FoodStep.Edit(it) }, onAdd = { step = FoodStep.Pick(s.draft) }, onDelete = {
                         val d = s.draft; step = null; scope.launch { repo.deleteMeal(MealEntry(d.id, date.toEpochDay(), d.slot, d.name, d.level)) }
                     }) { d ->
                         val items = d.items.filter { it.count > 0f }
@@ -223,8 +223,8 @@ fun FoodScreen(nav: NavController) {
                         val m = MealEntry(d.id, date.toEpochDay(), d.slot, name, d.level, ForjaJson.encodeToString(items), d.photo, d.createdAt)
                         step = null; scope.launch { repo.saveMeal(m) }
                     }
-                    is Step.Pick -> Picker(f.showKcal(p)) { item -> step = Step.Edit(s.draft.copy(items = s.draft.items + item)) }
-                    Step.Options -> Options(p, f, { scope.launch { repo.settings.setFoodPrefs(it) } }) { step = null }
+                    is FoodStep.Pick -> Picker(f.showKcal(p)) { item -> step = FoodStep.Edit(s.draft.copy(items = s.draft.items + item)) }
+                    FoodStep.Options -> Options(p, f, { scope.launch { repo.settings.setFoodPrefs(it) } }) { step = null }
                 }
             }
         }
