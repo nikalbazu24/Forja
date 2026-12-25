@@ -107,7 +107,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val resolved = DayResolver.resolve(plan, profile, today, date, s.injuries)
     val routineIndex = if (resolved.day != null && resolved.day.sport == null) resolved.index else -1
     val restDay = StreakRules.isRestDay(date, profile.activeDays, today)
-    val trained = today?.trained == true
+    val trained = today?.trained == true && !(s.onlyWatch && routineIndex >= 0)
     val stored = today?.adaptation?.let { runCatching { Adaptation.valueOf(it) }.getOrNull() }
     val mood = today?.mood ?: 0
     // Sin elección tuya, solo propongo lo mismo o algo más suave. Subir la exigencia siempre lo decides tú.

@@ -63,7 +63,7 @@ class AppTest {
 
     private fun seed() = runBlocking {
         repo.settings.saveProfile(profile.copy(trainingDays = (listOf(today.dayOfWeek.value) + listOf(2, 4, 6)).distinct(), sportPlans = listOf(SportPlan(Sport.BASKETBALL, listOf(if (today.dayOfWeek.value == 1) 3 else 1), 90))))
-        repo.settings.setHealth { HealthPrefs() }
+        repo.settings.setHealth { HealthPrefs() }; repo.settings.setWorkout(null); repo.settings.setWater(WaterPrefs())
         repo.settings.setTourDone(); repo.settings.setGym(GymSchedule.pianura)
         repo.generateRoutine()
         val dao = repo.backupDao
@@ -310,7 +310,7 @@ class AppTest {
         val d = today.minusDays(i); val wake = d.atTime(6, 50).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(); val m = if (i == 0L) sleep else 380 + (i * 13 % 60).toInt()
         HealthDay(d.toEpochDay(), m, wake - m * 60_000L, wake, 5240 + (i * 977 % 4000).toInt(), 3900, 310 + (i * 71 % 300).toInt(), 60 + (i % 4).toInt(), if (i % 2 == 0L) 82f + i / 10f else 0f, if (i == 0L) HealthRules.encode(listOf(walk(d))) else "[]")
     }
-    private fun wear(sleep: Int = 320): FakeWatch = FakeWatch(watchDays(sleep)).also { f -> repo.health.source = f; runBlocking { assertTrue(repo.health.connect()) } }
+    private fun wear(sleep: Int = 320): FakeWatch { runBlocking { repo.settings.saveProfile(repo.profile.first().copy(heightCm = 175, weightKg = 82.1f)) }; return FakeWatch(watchDays(sleep)).also { f -> repo.health.source = f; runBlocking { assertTrue(repo.health.connect()) } } }
 
     @Test fun watchConnect() { seed(); repo.health.source = FakeWatch(watchDays()); show("reloj_conectar", act = {
         rule.onNodeWithText("Garmin Connect").performClick(); snap("x"); rule.onNodeWithText("Conectar Garmin Connect").performClick(); snap("reloj_permisos")
@@ -332,7 +332,7 @@ class AppTest {
     }) { HealthScreen(rememberNavController()) {} } }
     @Test fun watchDark() { seed(); wear(); show("reloj_noche", dark = true) { HealthScreen(rememberNavController()) {} } }
     @Test fun watchEmpty() { seed(); repo.health.source = FakeWatch(); runBlocking { repo.health.connect() }; show("reloj_vacio") { HealthScreen(rememberNavController()) {} } }
-    @Test fun watchHome() { seed(); wear(); show("inicio_reloj", act = { rule.onNodeWithText("Sesión completa").performScrollTo().performClick(); snap("inicio_reloj2"); assertEquals("NORMAL", runBlocking { repo.dayFlow(today).first() }!!.adaptation) }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun watchHome() { seed(); wear(); show("inicio_reloj", act = { rule.onNodeWithText("Sesión completa").performScrollTo().performClick(); snap("inicio_reloj2"); rule.onNodeWithText("Sumar a mi semana").performScrollTo().performClick(); snap("inicio_reloj3"); rule.onNodeWithText("Empezar").assertExists(); assertEquals("NORMAL", runBlocking { repo.dayFlow(today).first() }!!.adaptation) }) { HomeScreen(rememberNavController()) {} } }
     @Test fun watchHomeOff() { seed(); repo.health.source = FakeWatch(); show("inicio_sin_reloj") { HomeScreen(rememberNavController()) {} } }
     @Test fun watchProgress() { seed(); wear(); show("progreso_reloj") { ProgressScreen(rememberNavController()) } }
     @Test fun watchMeasures() { seed(); wear(); show("medidas_reloj") { MeasuresScreen {} } }

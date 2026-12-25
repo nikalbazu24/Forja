@@ -201,7 +201,7 @@ private fun BodyScreen(s: Snapshot, nav: NavController, onBack: () -> Unit) {
                 Text(if (tab == 0) when (date) { s.today -> "Hoy"; s.today.minusDays(1) -> "Ayer"; else -> date.format(dayName).replaceFirstChar { it.uppercase() } } else if (s.today in monday..monday.plusDays(6)) "Esta semana" else "Semana del ${monday.format(DateTimeFormatter.ofPattern("d 'de' MMMM", esH))}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 4.dp))
                 val step = if (tab == 0) 1L else 7L
                 RoundButton(Icons.Rounded.ChevronLeft, if (tab == 0) "Día anterior" else "Semana anterior") { date = date.minusDays(step) }; Spacer(Modifier.width(8.dp))
-                RoundButton(Icons.Rounded.ChevronRight, if (tab == 0) "Día siguiente" else "Semana siguiente", enabled = date < s.today) { date = minOf(date.plusDays(step), s.today) }
+                RoundButton(Icons.Rounded.ChevronRight, if (tab == 0) "Día siguiente" else "Semana siguiente", enabled = if (tab == 0) date < s.today else monday.plusDays(7) <= s.today) { date = minOf(date.plusDays(step), s.today) }
             }
             if (tab == 0) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -238,6 +238,8 @@ private fun axes(s: Snapshot, date: LocalDate, h: HealthDay?): List<Axis> {
     val entry = s.days.firstOrNull { it.epochDay == day }
     val sessions = s.sessions.filter { it.epochDay == day }
     val done = HealthRules.counted(h, s.sessions); val wait = HealthRules.pending(h, s.sessions).size
+    // Una caminata que sumó el reloj no reemplaza la rutina de hoy.
+    val open = today && s.todayRoutine != null && s.onlyWatch
     val stored = entry?.adaptation?.let { runCatching { Adaptation.valueOf(it) }.getOrNull() }
     val less = today && stored == null && HealthRules.version(entry, h, p) != null || stored == Adaptation.LIGHT
     val kcal = h?.activeKcal ?: 0; val moved = HealthRules.food(h, p, food); val showKcal = food.showKcal(who)
@@ -248,14 +250,15 @@ private fun axes(s: Snapshot, date: LocalDate, h: HealthDay?): List<Axis> {
         Axis("Sueño", Icons.Rounded.Bedtime, Fx.Violet, h?.sleepMin?.takeIf { it > 0 }?.let { HealthRules.time(it) } ?: NONE, if ((h?.sleepMin ?: 0) == 0) "Esa noche no llegó desde tu reloj" else if (p.sleep) "Anotado en tu chequeo del día" else "No se usa en tu chequeo", "Dormiste",
             listOf("Te dormiste" to (h?.sleepStart?.takeIf { it > 0 }?.let { at(it) } ?: "—"), "Despertaste" to (h?.sleepEnd?.takeIf { it > 0 }?.let { at(it) } ?: "—"), "En tu chequeo" to (entry?.sleepHours?.takeIf { it > 0 }?.let { HealthRules.time(Math.round(it * 60)) } ?: "Sin anotar")),
             "Llenar el sueño de mi chequeo", p.sleep) { x, v -> x.copy(sleep = v) },
-        Axis("Rutina", Icons.Rounded.FitnessCenter, Fx.Ember, sessions.joinToString(" y ") { it.title }.ifBlank { if (today) s.todayRoutine?.title ?: "Nada anotado" else "Nada anotado" },
-            if (less) "Una serie menos, por tu sueño" else if (wait > 0) "$wait por confirmar, más abajo" else if (sessions.isNotEmpty()) "Hecho" else if (today && s.todayRoutine != null) "Sesión completa" else "Día sin entreno", if (today && sessions.isEmpty()) "Hoy toca" else "Entrenaste",
+        Axis("Rutina", Icons.Rounded.FitnessCenter, Fx.Ember, (if (open) "" else sessions.joinToString(" y ") { it.title }).ifBlank { if (today) s.todayRoutine?.title ?: "Nada anotado" else "Nada anotado" },
+            if (less) "Una serie menos, por tu sueño" else if (wait > 0) "$wait por confirmar, más abajo" else if (open) "También sumaste ${sessions.joinToString(" y ") { it.title.lowercase() }}" else if (sessions.isNotEmpty()) "Hecho" else if (today && s.todayRoutine != null) "Sesión completa" else "Día sin entreno", if (today && (open || sessions.isEmpty())) "Hoy toca" else "Entrenaste",
+            (if (today && (open || sessions.isEmpty()) && s.todayRoutine != null) listOf("Tu sesión" to if (less) "Una serie menos" else "Completa") else emptyList()) +
             listOf("Duración" to (sessions.sumOf { it.minutes }.takeIf { it > 0 }?.let { "$it min" } ?: "Al terminar"),
                 "Pulso medio" to (done.filter { it.avgHr > 0 }.let { l -> if (l.isEmpty()) NONE else "${l.sumOf { it.avgHr * it.minutes } / l.sumOf { it.minutes }.coerceAtLeast(1)}" }), "Pulso máximo" to (done.maxOfOrNull { it.maxHr }?.takeIf { it > 0 }?.toString() ?: NONE)),
             "Ajustar mi rutina con mi descanso", p.routine) { x, v -> x.copy(routine = v) },
         Axis("Comida", Icons.Rounded.Restaurant, Fx.Lime, if (showKcal) "${MealRules.kcal(eaten)} kcal" else "${meals.size} ${if (meals.size == 1) "comida" else "comidas"}",
-            if (!showKcal) "Tienes las calorías apagadas" else if (food.kcalGoal > 0) "Usas tu propia meta" else if (moved > 0 && goal != null) "Tu referencia cuenta $moved kcal de movimiento" else "Tu referencia de siempre", if (today) "Llevas" else "Comiste",
-            if (!showKcal || goal == null) listOf("Comidas anotadas" to "${meals.size}") else if (moved > 0) listOf("Tu referencia base" to kc(goal - moved), "Movimiento del día" to "+ ${kc(moved)}", "Referencia del día" to kc(goal)) else listOf("Movimiento del día" to if (kcal > 0) kc(kcal) else NONE, "Referencia del día" to kc(goal)),
+            if (!showKcal) "Tienes las calorías apagadas" else if (goal == null) "Lo que anotaste ese día" else if (food.kcalGoal > 0) "Usas tu propia meta" else if (moved > 0 && goal != null) "Tu referencia cuenta $moved kcal de movimiento" else "Tu referencia de siempre", if (today) "Llevas" else "Comiste",
+            if (!showKcal || goal == null) listOf("Comidas anotadas" to "${meals.size}") + (if (showKcal) listOf("Movimiento del día" to if (kcal > 0) kc(kcal) else NONE) else emptyList()) else if (moved > 0) listOf("Tu referencia base" to kc(goal - moved), "Movimiento del día" to "+ ${kc(moved)}", "Referencia del día" to kc(goal)) else listOf("Movimiento del día" to if (kcal > 0) kc(kcal) else NONE, "Referencia del día" to kc(goal)),
             "Contar mi movimiento en Comida", p.food) { x, v -> x.copy(food = v) },
         Axis("Agua", Icons.Rounded.WaterDrop, Fx.Sky, water.amount(base + extra), if (extra > 0) "Subió por lo que te moviste" else if (water.goalMl > 0) "Usas tu propia meta" else "Tu meta de siempre", "Meta del día",
             listOf("Tomaste" to water.amount(entry?.waterMl ?: 0), "Tu meta base" to water.amount(base), "Por tu movimiento" to "+ $extra ml"), "Ajustar mi meta de agua", p.water) { x, v -> x.copy(water = v) },
@@ -434,7 +437,7 @@ internal fun HealthHome(s: Snapshot, hasRoutine: Boolean, version: Adaptation, n
             ).forEach { (ic, v, n) ->
                 val c = if (v == null) Fx.Sub else n.second
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }.clip(Rx.Control).background(if (v == null) Fx.Surface2 else c.copy(alpha = 0.15f)).padding(vertical = 13.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(ic, null, tint = c, modifier = Modifier.size(24.dp)); Text(v ?: "—", style = MaterialTheme.typography.titleMedium, color = c, maxLines = 1); Text(if (v == null) "${n.first}: sin dato" else n.first, style = MaterialTheme.typography.bodySmall, color = c, maxLines = 1)
+                    Icon(ic, null, tint = c, modifier = Modifier.size(24.dp)); Text(v ?: "—", style = MaterialTheme.typography.titleMedium, color = c, maxLines = 1); Text(n.first, style = MaterialTheme.typography.bodySmall, color = c, maxLines = 1)
                 }
             }
         }

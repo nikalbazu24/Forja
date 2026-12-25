@@ -18,6 +18,12 @@ data class Snapshot(
     val health: List<com.forja.app.data.HealthDay> = emptyList(), val healthPrefs: HealthPrefs = HealthPrefs(),
 ) {
     val watch: com.forja.app.data.HealthDay? get() = health.lastOrNull { it.epochDay == today.toEpochDay() }
+    /** Hoy solo hay caminatas que sumó el reloj: la rutina sigue pendiente. */
+    val onlyWatch: Boolean get() {
+        val walks = HealthRules.workouts(watch).filter { it.choice == 1 && it.kind == HealthKind.WALK }.map { it.sessionId }.toSet()
+        val now = sessions.filter { it.epochDay == today.toEpochDay() }
+        return walks.isNotEmpty() && now.isNotEmpty() && now.all { it.id in walks }
+    }
     val lastSession: Long? get() = sessions.filter { it.epochDay < today.toEpochDay() }.maxOfOrNull { it.epochDay }
     val daysSinceLast: Int? get() = lastSession?.let { (today.toEpochDay() - it).toInt() }
     /** Una semana o más sin registrar: es una vuelta, no una falta. */
