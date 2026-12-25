@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.SwapHoriz
