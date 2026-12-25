@@ -63,7 +63,7 @@ fun InjuryScreen(onBack: () -> Unit) {
                 Text(InjuryRules.levelTitle(i.level), style = MaterialTheme.typography.labelMedium, color = levelColors[i.level])
                 Text("Dolor ${i.pain} de 10 · desde el ${LocalDate.ofEpochDay(i.day).format(shortDate)}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
-            if (today >= i.nextCheck) FollowUpCard(i)
+            if (InjuryRules.due(i, today)) FollowUpCard(i)
         }
         val healed = all.filter { !it.active }
         if (healed.isNotEmpty()) {
@@ -143,7 +143,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
         val lv = InjuryRules.level(pain, fl)
         Injury(
             day = today, zones = sel, names = zones.map { it.name }.distinct(), groups = (zones.map { it.group } + noteGroups).distinct(),
-            how = how, since = since, pain = pain, worse = worse.toList(), flags = fl, note = note, level = lv, nextCheck = today + if (lv == 2) 2 else 5,
+            how = how, since = since, pain = pain, worse = worse.toList(), flags = fl, note = note, level = lv, nextCheck = today + 1,
         )
     }
     key(step) {
@@ -230,13 +230,13 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
     }
     if (i.history.isNotEmpty()) ForjaCard {
         Text("Seguimiento", style = MaterialTheme.typography.titleMedium)
-        i.history.forEach { h ->
+        i.history.asReversed().forEach { h ->
             val p = h.split("|")
             Text("${LocalDate.ofEpochDay(p[0].toLong()).format(shortDate)}: ${p.getOrElse(2) { "" }.lowercase()}, dolor ${p.getOrElse(1) { "-" }} de 10", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         }
     }
     if (!saved) {
-        Text("En ${if (i.level == 2) "2" else "5"} días te pregunto cómo sigue. Si mejora, vuelvo a sumar de a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+        Text("Cada día te pregunto cómo sigue y lo dejo anotado. Si mejora, vuelvo a sumar de a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         PrimaryButton("Guardar y ajustar mi rutina", Modifier.fillMaxWidth(), onClick = onDone)
     } else if (i.active) FollowUpCard(i)
     SecondaryButton("Compartir informe", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {

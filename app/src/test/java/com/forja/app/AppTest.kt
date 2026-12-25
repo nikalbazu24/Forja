@@ -267,7 +267,7 @@ class AppTest {
         rule.onNodeWithContentDescription("Agregar once").performClick(); snap("comida_agregar")
         rule.onNodeWithText("Elegir de la lista").performClick(); snap("comida_lista")
         rule.onNodeWithContentDescription("Buscar alimento").performTextInput("platano"); snap("x"); rule.onNodeWithText("Plátano").performClick(); snap("x")
-        rule.onNodeWithContentDescription("Más Plátano").performClick(); snap("x"); rule.onNodeWithText("Chatarra").performScrollTo().performClick(); snap("comida_editar")
+        rule.onNodeWithContentDescription("Más Plátano").performClick(); snap("x"); rule.onNodeWithText("Según lo que hay en el plato. Puedes cambiarla.").assertExists(); rule.onNodeWithText("Chatarra").performScrollTo().performClick(); snap("comida_editar")
         rule.onNodeWithText("Guardar once").performScrollTo().performClick(); snap("x")
         val m = runBlocking { repo.meals(today, today).first() }.single { it.slot == 2 }
         assertEquals("Plátano", m.name); assertEquals(1.5f, MealRules.items(m).single().count)
@@ -281,17 +281,34 @@ class AppTest {
         try { show("comida_ia", act = {
             rule.onNodeWithContentDescription("Agregar once").performClick(); snap("x"); rule.onNodeWithText("Escribir qué comí").performClick(); snap("comida_escribir")
             rule.onNodeWithContentDescription("Qué comiste").performTextInput("dos marraquetas"); rule.onNodeWithText("Identificar").performClick(); snap("comida_resultado")
-            rule.onNodeWithText("2 panes, 200 g").assertExists(); rule.onNodeWithText("Unas 540 kcal").assertExists(); assertTrue("dos marraquetas" in sent && "who" in sent)
+            rule.onNodeWithText("2 panes, 200 g").assertExists(); rule.onNodeWithText("Unas 540 kcal").assertExists(); rule.onNodeWithText("Guardar once").assertExists(); assertTrue("dos marraquetas" in sent && "who" in sent)
         }) { FoodScreen(rememberNavController()) }
             val e = runCatching { runBlocking { FoodAi.text("x", "falla") } }.exceptionOrNull(); assertTrue(e is FoodException && "máximo de fotos" in e.message!!)
         } finally { FoodAi.transport = real }
     }
+    @Test fun painDaily() { seed(); runBlocking { repo.saveInjury(Injury(day = today.toEpochDay() - 2, names = listOf("Rodilla derecha"), groups = listOf("rodilla"), pain = 5, nextCheck = today.toEpochDay() + 3)) }; show("dolor_hoy", act = {
+        rule.onNodeWithText("Mejor").performClick(); snap("x"); rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("dolor_respondido")
+        val i = runBlocking { repo.activeInjuries.first() }.single(); assertEquals(1, i.history.size)
+        val d = today.toEpochDay(); assertFalse(InjuryRules.due(i, d)); assertTrue(InjuryRules.due(i, d + 1)); assertFalse(InjuryRules.due(i.copy(active = false), d + 1))
+        assertEquals("la última respuesta del día es la que vale", 1, InjuryRules.followUp(i, "Igual", 4, d).history.size)
+        val bad = InjuryRules.followUp(i, "Peor", 3, d + 1); assertEquals(1, bad.level); assertEquals(2, InjuryRules.followUp(bad, "Peor", 3, d + 2).level); assertEquals(2, InjuryRules.followUp(i, "Peor", 6, d + 1).level)
+    }) { InjuryScreen {} } }
     @Test fun foodRules() {
         assertEquals("½", MealRules.count(0.5f)); assertEquals("1 ½", MealRules.count(1.5f)); assertEquals("2", MealRules.count(2f))
         assertEquals("½ taza, 40 g", FoodTable.search("avena").first().amount); assertTrue(FoodTable.all.none { "½" in it.unit })
-        assertEquals(1, FoodTable.search("PLATANO").size); assertEquals(FoodTable.all.size, FoodTable.all.map { it.name }.distinct().size)
+        assertEquals("Plátano", FoodTable.search("PLATANO").first().name); assertEquals(FoodTable.all.size, FoodTable.all.map { it.name }.distinct().size)
         // Los valores de la lista son coherentes: las calorías salen de sus macronutrientes (salvo el alcohol).
         FoodTable.all.filter { it.name !in listOf("Cerveza", "Vino") }.forEach { x -> val c = x.protein * 4 + x.carbs * 4 + x.fat * 9; assertTrue("${x.name} ${x.kcal} $c", kotlin.math.abs(c - x.kcal) <= maxOf(15f, x.kcal * 0.2f)) }
+        assertTrue(FoodTable.all.size > 500); assertTrue(FoodTable.all.all { it.level in 1..3 && it.count > 0f && it.unit.isNotBlank() })
+        fun f(n: String, c: Float? = null) = FoodTable.find(n)!!.let { if (c == null) it else it.copy(count = c) }
+        listOf("papas duquesa", "salsa cheddar", "salsa champiñones", "Salsa Barbecue", "pebre").forEach { assertNotNull(it, FoodTable.find(it)) }
+        assertEquals("Salsa queso cheddar", FoodTable.search("cheddar salsa").first().name)
+        assertEquals(1, MealRules.autoLevel(listOf(f("pollo a la plancha"), f("arroz cocido"), f("ensalada mixta"))))
+        assertEquals("un poco de cheddar no lo vuelve chatarra", 2, MealRules.autoLevel(listOf(f("pollo a la plancha"), f("arroz cocido"), f("salsa cheddar", 2f))))
+        assertEquals(2, MealRules.autoLevel(listOf(f("pollo a la plancha"), f("papas duquesa", 4f), f("salsa champiñones", 2f))))
+        assertEquals(3, MealRules.autoLevel(listOf(f("completo italiano"), f("coca-cola")))); assertEquals(3, MealRules.autoLevel(listOf(f("papas fritas"))))
+        assertEquals("un té con azúcar", 2, MealRules.autoLevel(listOf(f("té"), f("azúcar", 2f)))); assertEquals(1, MealRules.autoLevel(listOf(f("agua")))); assertEquals(0, MealRules.autoLevel(listOf(FoodItem("Algo raro", kcal = 300f))))
+        assertEquals("lo guardado antes también se marca", 3, MealRules.autoLevel(listOf(FoodItem("Papas fritas", kcal = 370f))))
         val p = profile.copy(weightKg = 82f, heightCm = 175, age = 30, birthDate = null)
         assertTrue(MealRules.kcalGoal(p)!! in 2200..3200); assertEquals(130, MealRules.proteinGoal(p))
         assertNull(MealRules.kcalGoal(p.copy(age = 15))); assertNull(MealRules.kcalGoal(p.copy(conditions = setOf(Condition.PREGNANCY)))); assertFalse(FoodPrefs().showKcal(p.copy(age = 15)))

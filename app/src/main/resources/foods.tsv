@@ -1,0 +1,565 @@
+Marraqueta	base	1	pan	panes	100	270	9	56	1	0	1	
+Hallulla	base	1	pan	panes	90	280	8	50	5	0	1	pan
+Pan de molde integral	base	1	rebanada	rebanadas	30	75	3.5	13	1	0	1	
+Pan pita	base	1	pan	panes	60	165	5.5	33	0.7	0	1	
+Avena	base	1	taza	tazas	80	300	10	54	6	0	0.5	
+Cereal	base	2	taza	tazas	30	115	2	25	0.8	0	1	
+Granola	base	2	taza	tazas	100	460	10	64	18	0	0.5	
+Arroz cocido	base	1	taza	tazas	160	205	4	45	0.4	0	1	arroz, arroz blanco
+Fideos cocidos	base	1	taza	tazas	140	220	8	43	1.3	0	1	fideos, tallarines, pasta, espagueti cocido
+Quinoa cocida	base	1	taza	tazas	185	220	8	39	3.6	0	1	
+Papas cocidas	base	1	unidad	unidades	150	130	3	30	0.2	0	1	papa cocida, papas
+Puré de papas	base	1	taza	tazas	210	220	4	35	8	0	1	puré
+Papas fritas	base	3	porción	porciones	120	370	4	48	18	0	1	papas fritas de local
+Porotos	base	1	taza	tazas	180	225	15	40	1	0	1	
+Lentejas	base	1	taza	tazas	200	230	18	40	0.8	0	1	
+Garbanzos	base	1	taza	tazas	165	270	14.5	45	4.2	0	1	
+Choclo	base	1	taza	tazas	165	160	5	34	2	2	1	maíz
+Pollo a la plancha	base	1	pechuga	pechugas	150	250	46	0	5.5	0	1	pollo, pechuga de pollo a la plancha
+Pollo asado con piel	base	1	trutro	trutros	130	290	31	0	18	0	1	trutro de pollo
+Carne de vacuno	base	1	bistec	bistecs	130	270	35	0	14	0	1	carne, bistec, bistec a la plancha
+Carne molida	base	1	porción	porciones	100	250	26	0	15	0	1	
+Cerdo	base	1	chuleta	chuletas	130	300	34	0	18	0	1	chuleta, chuleta de cerdo
+Pescado a la plancha	base	1	filete	filetes	150	190	36	0	4	0	1	pescado
+Salmón	base	1	filete	filetes	150	310	33	0	19	0	1	
+Atún en lata	base	1	lata	latas	110	125	28	0	1	0	1	
+Huevo	base	1	unidad	unidades	50	72	6.3	0.4	5	0	1	huevos
+Jamón de pavo	base	2	lámina	láminas	20	22	3.5	0.6	0.6	0	1	
+Vienesa	base	3	unidad	unidades	45	130	5	2	11	0	1	salchicha
+Longaniza	base	3	unidad	unidades	80	260	12	2	23	0	1	
+Leche descremada	base	1	vaso	vasos	200	70	7	10	0.3	0	1	
+Leche entera	base	1	vaso	vasos	200	125	6.5	9.6	6.6	0	1	leche
+Yogur	base	1	unidad	unidades	125	100	5	16	1.8	0	1	
+Yogur griego	base	1	unidad	unidades	115	85	10	5	2.5	0	1	
+Queso	base	2	lámina	láminas	25	90	6	0.5	7	0	1	
+Quesillo	base	1	rebanada	rebanadas	40	40	5	1.5	1.6	0	1	
+Proteína en polvo	base	1	medida	medidas	30	120	24	3	1.5	0	1	
+Palta	base	1	palta	paltas	150	240	3	13	22	1.8	0.5	aguacate, palta molida
+Tomate	base	1	unidad	unidades	120	22	1	4.7	0.2	1.5	1	tomates
+Lechuga	base	1	taza	tazas	50	8	0.6	1.5	0.1	0.6	1	
+Ensalada mixta	base	1	plato	platos	150	40	2	8	0.4	1.9	1	ensalada, ensalada surtida
+Zanahoria	base	1	unidad	unidades	80	33	0.7	7.7	0.2	1	1	zanahoria rallada
+Brócoli	base	1	taza	tazas	150	52	3.5	10	0.6	1.9	1	
+Verduras salteadas	base	1	taza	tazas	150	90	3	12	4	1.9	1	
+Zapallo	base	1	taza	tazas	200	60	2	14	0.3	2	1	
+Plátano	base	1	unidad	unidades	120	105	1.3	27	0.4	1.5	1	
+Manzana	base	1	unidad	unidades	170	90	0.4	24	0.3	2	1	
+Naranja	base	1	unidad	unidades	150	70	1.4	17	0.2	1.9	1	
+Uvas	base	1	taza	tazas	150	104	1.1	27	0.2	1.9	1	
+Frutillas	base	1	taza	tazas	150	48	1	12	0.5	1.9	1	
+Sandía	base	1	tajada	tajadas	280	85	1.7	21	0.4	3	1	
+Aceite	base	1	cucharada	cucharadas	13	118	0	0	13.5	0	1	aceite vegetal
+Mayonesa	base	3	cucharada	cucharadas	14	95	0.1	0.4	10.3	0	1	
+Mantequilla	base	2	cucharadita	cucharaditas	5	36	0	0	4.1	0	1	
+Azúcar	base	3	cucharadita	cucharaditas	4	16	0	4	0	0	1	
+Mermelada	base	2	cucharada	cucharadas	20	50	0.1	13	0	0	1	
+Manjar	base	3	cucharada	cucharadas	20	63	1.4	11	1.5	0	1	
+Mantequilla de maní	base	1	cucharada	cucharadas	16	95	4	3	8	0	1	
+Maní	base	1	puñado	puñados	30	170	7.7	4.8	14.8	0	1	
+Almendras	base	1	puñado	puñados	30	174	6.3	6.5	15	0	1	
+Chocolate	base	3	cuadrado	cuadrados	10	54	0.7	6	3.1	0	1	
+Galletas dulces	base	3	unidad	unidades	12	58	0.7	8.4	2.4	0	1	
+Queque	base	3	trozo	trozos	70	260	4	36	11	0	1	bizcocho
+Helado	base	3	bola	bolas	65	135	2.3	16	7	0	1	
+Empanada de pino	base	2	unidad	unidades	230	560	20	62	26	0	1	
+Completo	base	3	unidad	unidades	230	560	15	45	36	0	1	
+Hamburguesa	base	3	unidad	unidades	220	540	27	41	29	0	1	
+Pizza	base	3	trozo	trozos	110	295	12	34	12	0	1	pizza de queso
+Sushi	base	2	pieza	piezas	30	48	1.6	7.5	1.2	0	1	
+Sopaipilla	base	3	unidad	unidades	55	190	3	25	9	0	1	
+Cazuela	base	1	plato	platos	450	370	28	42	10	1	1	
+Charquicán	base	1	plato	platos	350	380	20	45	13	1.5	1	
+Café solo	base	1	taza	tazas	200	3	0.2	0	0	0	1	café
+Café con leche	base	1	taza	tazas	250	85	5	8	3.5	0	1	
+Té	base	1	taza	tazas	200	2	0	0.5	0	0	1	
+Bebida	base	3	vaso	vasos	200	84	0	21	0	0	1	gaseosa, refresco
+Bebida sin azúcar	base	2	vaso	vasos	200	1	0	0	0	0	1	bebida zero, coca zero, coca-cola zero
+Jugo natural	base	1	vaso	vasos	200	90	1	21	0.3	0	1	
+Cerveza	base	2	lata	latas	350	150	1.5	13	0	0	1	
+Vino	base	2	copa	copas	150	125	0.1	4	0	0	1	
+Papa asada	papas	1	unidad	unidades	170	163	4.2	35.7	0.3	0	1	
+Papas mayo	papas	2	taza	tazas	180	270	4	27	16.2	0	1	ensalada de papas
+Papas doradas	papas	1	taza	tazas	150	202	3.6	30	7.5	0	1	papas salteadas
+Papas rústicas al horno	papas	1	taza	tazas	150	214	3.8	33	7.5	0	1	papas gajo, papas cuña
+Puré picante	papas	1	taza	tazas	200	225	4	32	9	0	1	
+Camote al horno	papas	1	taza	tazas	150	139	3	30	0.8	0	1	
+Puré de zapallo	papas	1	taza	tazas	200	118	2.6	18	4	2.5	1	
+Yuca cocida	papas	1	taza	tazas	150	209	1.8	49.5	0.5	0	1	mandioca
+Pastel de papas	papas	1	plato	platos	320	416	22.4	38.4	19.2	0	1	
+Ñoquis	papas	1	taza	tazas	180	276	7.2	55.8	2.7	0	1	gnocchi
+Papas duquesa	papas fritas y masas fritas	3	unidad	unidades	22	48	0.7	5.9	2.4	0	1	papa duquesa
+Papas fritas caseras	papas fritas y masas fritas	3	porción	porciones	130	347	4.4	44.2	16.9	0	1	papa frita casera
+Papas gajo fritas	papas fritas y masas fritas	3	porción	porciones	130	301	4.2	39	14.3	0	1	
+Papas hilo	papas fritas y masas fritas	3	puñado	puñados	25	132	1.2	12.5	8.5	0	1	
+Papas fritas con queso	papas fritas y masas fritas	3	porción	porciones	200	534	12	54	30	0	1	papas con cheddar
+Salchipapas	papas fritas y masas fritas	3	porción	porciones	300	744	18	60	48	0	1	salchipapa
+Chorrillana	papas fritas y masas fritas	3	porción	porciones	350	774	35	56	45.5	0	1	
+Aros de cebolla	papas fritas y masas fritas	3	unidad	unidades	15	44	0.7	4.8	2.4	0	1	onion rings
+Croquetas de papa	papas fritas y masas fritas	3	unidad	unidades	30	64	1.1	7.5	3.3	0	1	croqueta
+Croquetas de jamón	papas fritas y masas fritas	3	unidad	unidades	30	70	2.1	6.6	3.9	0	1	
+Yuca frita	papas fritas y masas fritas	3	porción	porciones	120	329	1.8	48	14.4	0	1	
+Plátano frito	papas fritas y masas fritas	3	porción	porciones	100	247	1.3	38	10	0	1	tajadas, maduro frito
+Tostones	papas fritas y masas fritas	3	unidad	unidades	25	63	0.3	8.8	3	0	1	patacones, patacón
+Nuggets de pollo	papas fritas y masas fritas	3	unidad	unidades	18	51	2.7	2.7	3.2	0	1	nugget
+Pollo frito	papas fritas y masas fritas	3	presa	presas	130	343	27.3	11.7	20.8	0	1	pollo broaster
+Alitas de pollo fritas	papas fritas y masas fritas	3	unidad	unidades	35	99	7	2.8	6.7	0	1	alitas
+Tiras de pollo apanadas	papas fritas y masas fritas	3	unidad	unidades	45	116	8.1	7.7	5.8	0	1	chicken strips, tenders
+Pescado frito	papas fritas y masas fritas	3	filete	filetes	150	336	25.5	18	18	0	1	merluza frita
+Calamares fritos	papas fritas y masas fritas	3	porción	porciones	120	258	18	16.8	13.2	0	1	rabas
+Empanada de queso frita	papas fritas y masas fritas	3	unidad	unidades	100	352	10	33	20	0	1	
+Empanada de mariscos frita	papas fritas y masas fritas	3	unidad	unidades	120	349	10.8	36	18	0	1	empanada de camarón queso
+Sopaipilla pasada	papas fritas y masas fritas	3	unidad	unidades	90	239	3.1	40.5	7.2	0	1	
+Calzones rotos	papas fritas y masas fritas	3	unidad	unidades	35	135	2.1	18.2	6	0	1	
+Churros	papas fritas y masas fritas	3	unidad	unidades	40	152	2	18	8	0	1	churro
+Arrollado primavera	papas fritas y masas fritas	3	unidad	unidades	60	142	3	15	7.8	0	1	rollito primavera
+Wantán frito	papas fritas y masas fritas	3	unidad	unidades	12	48	1	4.6	2.9	0	1	wantan
+Tequeños	papas fritas y masas fritas	3	unidad	unidades	30	104	3	9.6	6	0	1	tequeño
+Falafel	papas fritas y masas fritas	2	unidad	unidades	20	58	2.2	5.6	3	0	1	
+Arroz integral	arroces, pastas y cereales	1	taza	tazas	180	208	4.7	43.2	1.8	0	1	
+Arroz primavera	arroces, pastas y cereales	1	taza	tazas	170	229	5.1	42.5	4.2	0	1	arroz con verduras
+Arroz a la valenciana	arroces, pastas y cereales	1	plato	platos	350	550	28	70	17.5	0	1	
+Paella	arroces, pastas y cereales	1	plato	platos	350	536	28	66.5	17.5	0	1	arroz con mariscos
+Risotto	arroces, pastas y cereales	2	plato	platos	300	474	12	66	18	0	1	risotto de champiñones
+Arroz chaufa	arroces, pastas y cereales	2	plato	platos	350	609	24.5	80.5	21	0	1	arroz chino
+Arroz con leche	arroces, pastas y cereales	2	pocillo	pocillos	160	206	5.6	36.8	4	0	1	
+Fideos integrales	arroces, pastas y cereales	1	taza	tazas	140	192	7.7	37.8	1.1	0	1	pasta integral
+Tallarines con salsa de tomate	arroces, pastas y cereales	1	plato	platos	320	411	14.4	70.4	8	0	1	fideos con salsa, espagueti
+Tallarines con salsa boloñesa	arroces, pastas y cereales	1	plato	platos	350	514	26.2	63	17.5	0	1	fideos con carne, espagueti a la boloñesa
+Tallarines con pesto	arroces, pastas y cereales	2	plato	platos	300	669	18	75	33	0	1	
+Tallarines a la carbonara	arroces, pastas y cereales	2	plato	platos	320	714	25.6	73.6	35.2	0	1	fettuccine carbonara
+Fettuccine Alfredo	arroces, pastas y cereales	2	plato	platos	320	710	20.8	70.4	38.4	0	1	pasta alfredo, fideos con crema
+Lasaña de carne	arroces, pastas y cereales	2	trozo	trozos	300	462	25.5	36	24	0	1	lasagna
+Lasaña de verduras	arroces, pastas y cereales	1	trozo	trozos	300	390	18	39	18	0	1	
+Ravioles	arroces, pastas y cereales	1	taza	tazas	200	372	16	50	12	0	1	ravioli
+Canelones	arroces, pastas y cereales	2	unidad	unidades	120	172	9.6	14.4	8.4	0	1	canelón
+Macarrones con queso	arroces, pastas y cereales	2	taza	tazas	200	414	15	48	18	0	1	mac and cheese
+Fideos instantáneos	arroces, pastas y cereales	3	envase	envases	300	414	9	54	18	0	1	ramen instantáneo
+Ramen	arroces, pastas y cereales	2	plato	platos	550	500	27.5	60.5	16.5	0	1	
+Yakisoba	arroces, pastas y cereales	2	plato	platos	350	494	21	63	17.5	0	1	tallarín saltado, chow mein
+Cuscús	arroces, pastas y cereales	1	taza	tazas	160	174	6.1	36.8	0.3	0	1	couscous
+Mote	arroces, pastas y cereales	1	taza	tazas	160	186	4.8	40	0.8	0	1	mote de trigo
+Polenta	arroces, pastas y cereales	1	taza	tazas	200	163	4	30	3	0	1	
+Tortilla de maíz	arroces, pastas y cereales	1	unidad	unidades	28	64	1.6	12.6	0.8	0	1	
+Tortilla de trigo	arroces, pastas y cereales	1	unidad	unidades	45	133	3.6	22.5	3.1	0	1	tortilla mexicana, fajita
+Granola sin azúcar	arroces, pastas y cereales	1	taza	tazas	100	424	12	58	16	0	1	
+Cereal azucarado	arroces, pastas y cereales	3	taza	tazas	35	132	1.8	29.8	0.7	0	1	
+Barra de cereal	arroces, pastas y cereales	2	unidad	unidades	22	91	1.3	15.4	2.6	0	1	
+Galletas de arroz	arroces, pastas y cereales	1	unidad	unidades	9	34	0.7	7.3	0.3	0	1	
+Galletas de agua	arroces, pastas y cereales	1	unidad	unidades	7	29	0.7	5	0.6	0	1	galleta soda
+Pan amasado	panes y sándwiches	1	pan	panes	100	299	8	51	7	0	1	
+Pan integral	panes y sándwiches	1	pan	panes	80	191	8	34.4	2.4	0	1	
+Pan de molde blanco	panes y sándwiches	1	rebanada	rebanadas	28	73	2.2	13.7	1	0	1	
+Dobladita	panes y sándwiches	2	unidad	unidades	70	251	5.6	35	9.8	0	1	doblada
+Pan frica	panes y sándwiches	1	pan	panes	85	237	7.2	42.5	4.2	0	1	
+Pan de completo	panes y sándwiches	1	pan	panes	70	195	6	35	3.5	0	1	
+Baguette	panes y sándwiches	1	trozo	trozos	60	162	5.4	33	0.9	0	1	
+Croissant	panes y sándwiches	3	unidad	unidades	55	221	4.4	24.8	11.6	0	1	medialuna, cachito
+Tostada	panes y sándwiches	1	unidad	unidades	25	79	2.5	15	1	0	1	pan tostado
+Arepa	panes y sándwiches	1	unidad	unidades	110	210	5.5	39.6	3.3	0	1	
+Arepa con queso	panes y sándwiches	2	unidad	unidades	160	387	16	44.8	16	0	1	
+Marraqueta con palta	panes y sándwiches	1	unidad	unidades	160	414	10.4	60.8	14.4	0	1	
+Marraqueta con queso	panes y sándwiches	2	unidad	unidades	125	364	15	56.2	8.8	0	1	
+Pan con huevo	panes y sándwiches	1	unidad	unidades	160	410	17.6	56	12.8	0	1	pan con huevo revuelto
+Pan con jamón y queso	panes y sándwiches	2	unidad	unidades	145	406	18.9	56.5	11.6	0	1	sándwich de jamón y queso
+Barros Jarpa	panes y sándwiches	2	unidad	unidades	180	509	25.2	57.6	19.8	0	1	
+Barros Luco	panes y sándwiches	2	unidad	unidades	250	628	40	55	27.5	0	1	barro luco
+Churrasco italiano	panes y sándwiches	2	unidad	unidades	320	774	38.4	54.4	44.8	0	1	
+Churrasco palta	panes y sándwiches	2	unidad	unidades	280	647	39.2	53.2	30.8	0	1	
+Chacarero	panes y sándwiches	2	unidad	unidades	300	561	39	54	21	0	1	
+Lomito italiano	panes y sándwiches	2	unidad	unidades	340	823	44.2	54.4	47.6	0	1	
+Ave palta	panes y sándwiches	2	unidad	unidades	230	511	27.6	48.3	23	0	1	sándwich de pollo palta
+Ave mayo	panes y sándwiches	2	unidad	unidades	210	540	25.2	48.3	27.3	0	1	ave pimentón
+Sándwich de pollo	panes y sándwiches	1	unidad	unidades	230	455	32.2	50.6	13.8	0	1	
+Sándwich de atún	panes y sándwiches	1	unidad	unidades	200	396	26	46	12	0	1	
+Sándwich vegetariano	panes y sándwiches	1	unidad	unidades	220	420	17.6	52.8	15.4	0	1	
+Wrap de pollo	panes y sándwiches	1	unidad	unidades	250	478	30	50	17.5	0	1	wrap
+Burrito	panes y sándwiches	2	unidad	unidades	300	600	27	69	24	0	1	
+Quesadilla	panes y sándwiches	2	unidad	unidades	140	384	16.8	35	19.6	0	1	
+Taco de carne	panes y sándwiches	2	unidad	unidades	100	189	10	17	9	0	1	taco
+Shawarma	panes y sándwiches	2	unidad	unidades	350	676	35	63	31.5	0	1	kebab, döner
+Panini	panes y sándwiches	2	unidad	unidades	220	579	28.6	61.6	24.2	0	1	
+Tostadas francesas	panes y sándwiches	2	unidad	unidades	75	172	5.2	22.5	6.8	0	1	
+Panqueque	panes y sándwiches	2	unidad	unidades	50	106	3.5	14	4	0	1	crepe
+Panqueque con manjar	panes y sándwiches	3	unidad	unidades	90	248	5.8	37.8	8.1	0	1	celestino
+Hotcake	panes y sándwiches	2	unidad	unidades	45	108	2.7	16.2	3.6	0	1	pancake
+Waffle	panes y sándwiches	2	unidad	unidades	75	223	5.2	28.5	9.8	0	1	gofre
+Completo italiano	comida rápida	3	unidad	unidades	260	653	16.9	46.8	44.2	0	1	
+As	comida rápida	2	unidad	unidades	240	569	24	48	31.2	0	1	ass italiano
+Hamburguesa con queso	comida rápida	3	unidad	unidades	240	600	31.2	43.2	33.6	0	1	cheeseburger
+Hamburguesa doble	comida rápida	3	unidad	unidades	320	874	51.2	44.8	54.4	0	1	
+Hamburguesa casera	comida rápida	2	unidad	unidades	230	481	29.9	43.7	20.7	0	1	
+Hamburguesa de pollo	comida rápida	3	unidad	unidades	210	521	25.2	48.3	25.2	0	1	
+Hamburguesa vegetariana	comida rápida	2	unidad	unidades	220	449	17.6	55	17.6	0	1	hamburguesa de legumbres
+Pizza de pepperoni	comida rápida	3	trozo	trozos	115	332	13.8	35.6	14.9	0	1	pizza peperoni
+Pizza casera	comida rápida	2	trozo	trozos	120	288	13.2	37.2	9.6	0	1	
+Pizza napolitana	comida rápida	3	trozo	trozos	115	284	12.1	35.6	10.3	0	1	
+Calzone	comida rápida	3	unidad	unidades	300	789	33	90	33	0	1	
+Nachos con queso	comida rápida	3	porción	porciones	150	540	10.5	57	30	0	1	nachos
+Corn dog	comida rápida	3	unidad	unidades	110	297	8.8	30.8	15.4	0	1	
+Pan de ajo	comida rápida	2	trozo	trozos	45	159	3.6	18.9	7.7	0	1	
+Empanada de queso al horno	comida rápida	2	unidad	unidades	130	381	14.3	42.9	16.9	0	1	
+Empanada de verduras	comida rápida	2	unidad	unidades	150	363	9	48	15	0	1	empanada napolitana
+Empanadilla china	comida rápida	2	unidad	unidades	25	48	2	6	1.8	0	1	gyoza, dumpling
+Dim sum	comida rápida	2	unidad	unidades	30	52	2.4	6.6	1.8	0	1	
+Sushi frito	sushi y pescados crudos	2	pieza	piezas	32	74	2.2	8.3	3.5	0	1	hot roll, roll frito, panko
+Sushi con queso crema	sushi y pescados crudos	2	pieza	piezas	30	55	1.8	7.2	2.1	0	1	california roll, roll con palta
+Sashimi	sushi y pescados crudos	1	pieza	piezas	20	32	4.4	0	1.6	0	1	
+Nigiri	sushi y pescados crudos	1	pieza	piezas	32	45	2.9	7	0.6	0	1	
+Handroll	sushi y pescados crudos	2	unidad	unidades	110	210	8.8	26.4	7.7	0	1	
+Poke bowl	sushi y pescados crudos	1	plato	platos	400	596	36	68	20	0	1	poke
+Ceviche	sushi y pescados crudos	1	porción	porciones	180	154	23.4	9	2.7	0	1	cebiche
+Lomo liso a la parrilla	carnes	1	trozo	trozos	180	340	48.6	0	16.2	0	1	bife, churrasco, entrecot
+Lomo vetado	carnes	2	trozo	trozos	200	542	50	0	38	0	1	
+Filete de vacuno	carnes	1	trozo	trozos	160	280	44.8	0	11.2	0	1	medallón de filete
+Asado de tira	carnes	2	trozo	trozos	150	456	33	0	36	0	1	costillar de vacuno
+Plateada	carnes	1	trozo	trozos	150	351	40.5	0	21	0	1	
+Carne mechada	carnes	1	porción	porciones	130	261	36.4	2.6	11.7	0	1	
+Estofado de carne	carnes	1	porción	porciones	250	325	30	17.5	15	0	1	
+Albóndigas	carnes	1	unidad	unidades	35	75	5.6	2.8	4.5	0	1	albóndiga
+Hamburguesa sola de vacuno	carnes	1	unidad	unidades	100	244	24	1	16	0	1	carne de hamburguesa
+Milanesa de vacuno	carnes	2	unidad	unidades	150	393	30	21	21	0	1	escalopa, escalopa kaiser
+Milanesa de pollo	carnes	2	unidad	unidades	150	358	31.5	21	16.5	0	1	pollo apanado, suprema
+Bistec a lo pobre	carnes	3	plato	platos	500	1105	65	65	65	0	1	lomo a lo pobre, churrasco a lo pobre
+Lomo saltado	carnes	2	plato	platos	400	656	40	52	32	0	1	
+Pechuga de pollo cocida	carnes	1	pechuga	pechugas	140	219	43.4	0	5	0	1	pollo cocido, pollo desmenuzado
+Trutro de pollo sin piel	carnes	1	trutro	trutros	110	199	27.5	0	9.9	0	1	trutro cocido
+Pollo al horno	carnes	1	presa	presas	140	290	36.4	1.4	15.4	0	1	pollo asado
+Pollo a la mostaza	carnes	1	porción	porciones	180	310	37.8	7.2	14.4	0	1	
+Pollo al curry	carnes	1	porción	porciones	220	363	33	13.2	19.8	0	1	curry de pollo
+Pollo con champiñones	carnes	2	porción	porciones	220	343	37.4	8.8	17.6	0	1	pollo a la crema
+Pollo mongoliano	carnes	2	porción	porciones	250	388	35	22.5	17.5	0	1	carne mongoliana
+Pollo agridulce	carnes	2	porción	porciones	230	460	32.2	41.4	18.4	0	1	
+Brocheta de pollo	carnes	1	unidad	unidades	110	160	24.2	3.3	5.5	0	1	anticucho de pollo
+Anticucho	carnes	2	unidad	unidades	140	287	26.6	4.2	18.2	0	1	brocheta de carne
+Pavo a la plancha	carnes	1	porción	porciones	130	186	37.7	0	3.9	0	1	pechuga de pavo
+Pavo al horno	carnes	1	porción	porciones	140	232	39.2	0	8.4	0	1	
+Costillar de cerdo	carnes	2	trozo	trozos	180	569	43.2	1.8	43.2	0	1	costillitas, ribs
+Lomo de cerdo	carnes	1	trozo	trozos	140	270	39.2	0	12.6	0	1	
+Pernil de cerdo	carnes	2	porción	porciones	200	516	48	0	36	0	1	
+Pulled pork	carnes	2	porción	porciones	130	291	26	11.7	15.6	0	1	cerdo desmechado
+Arrollado huaso	carnes	2	tajada	tajadas	80	211	16	0.8	16	0	1	arrollado de cerdo
+Cordero asado	carnes	2	trozo	trozos	150	406	37.5	0	28.5	0	1	
+Hígado de vacuno	carnes	1	bistec	bistecs	120	208	32.4	6	6	0	1	
+Guatitas a la jardinera	carnes	1	plato	platos	300	339	30	21	15	0	1	guatitas
+Lengua	carnes	2	tajada	tajadas	60	164	11.4	0	13.2	0	1	lengua nogada
+Jamón de cerdo	embutidos	2	lámina	láminas	22	28	3.7	0.7	1.1	0	1	jamón, jamón pierna
+Jamón acaramelado	embutidos	2	lámina	láminas	22	28	4	1.1	0.9	0	1	
+Jamón serrano	embutidos	2	lámina	láminas	15	36	4.5	0	1.9	0	1	
+Salame	embutidos	3	lámina	láminas	8	33	1.8	0.2	2.8	0	1	salami
+Mortadela	embutidos	3	lámina	láminas	20	55	2.8	1	4.4	0	1	
+Tocino	embutidos	3	lámina	láminas	10	52	3.4	0.1	4.2	0	1	bacon, panceta
+Choricillo	embutidos	3	unidad	unidades	40	132	6	0.8	11.6	0	1	chorizo
+Prieta	embutidos	3	unidad	unidades	90	274	12.6	5.4	22.5	0	1	morcilla
+Pepperoni	embutidos	3	lámina	láminas	5	24	1.1	0.1	2.2	0	1	
+Paté	embutidos	3	cucharada	cucharadas	15	44	1.8	0.8	3.8	0	1	
+Vienesa de pavo	embutidos	2	unidad	unidades	45	81	5.8	2.2	5.4	0	1	salchicha de pavo
+Reineta a la plancha	pescados y mariscos	1	filete	filetes	150	192	34.5	0	6	0	1	
+Merluza al horno	pescados y mariscos	1	filete	filetes	150	154	28.5	0	4.5	0	1	merluza
+Congrio	pescados y mariscos	1	filete	filetes	170	160	32.3	0	3.4	0	1	
+Tilapia	pescados y mariscos	1	filete	filetes	130	170	33.8	0	3.9	0	1	
+Atún fresco	pescados y mariscos	1	filete	filetes	140	188	40.6	0	2.8	0	1	
+Jurel en lata	pescados y mariscos	1	lata	latas	280	462	58.8	0	25.2	0	1	
+Sardinas en lata	pescados y mariscos	1	lata	latas	85	166	20.4	0	9.3	0	1	
+Salmón ahumado	pescados y mariscos	1	lámina	láminas	20	30	4	0	1.6	0	1	
+Camarones	pescados y mariscos	1	unidad	unidades	10	10	2.2	0.1	0.1	0	1	camarón
+Camarones al ajillo	pescados y mariscos	1	porción	porciones	150	255	27	3	15	0	1	pil pil
+Choritos	pescados y mariscos	1	unidad	unidades	8	11	1.6	0.5	0.3	0	1	mejillones
+Machas a la parmesana	pescados y mariscos	2	unidad	unidades	20	36	2.8	0.8	2.4	0	1	
+Pulpo	pescados y mariscos	1	porción	porciones	120	161	30	4.8	2.4	0	1	
+Jaiba	pescados y mariscos	1	porción	porciones	100	86	18	0	1.5	0	1	cangrejo
+Pastel de jaiba	pescados y mariscos	2	pocillo	pocillos	220	345	22	19.8	19.8	0	1	chupe de jaiba
+Paila marina	pescados y mariscos	1	plato	platos	400	280	36	16	8	0	1	mariscal caliente
+Kanikama	pescados y mariscos	2	barra	barras	17	17	1.4	2.5	0.1	0	1	
+Huevo cocido	huevos	1	unidad	unidades	50	75	6.3	0.6	5.3	0	1	huevo duro
+Huevo frito	huevos	1	unidad	unidades	50	95	6.5	0.4	7.5	0	1	
+Huevos revueltos	huevos	1	porción	porciones	100	171	12	1.5	13	0	1	huevo revuelto, paila de huevos
+Omelette	huevos	1	unidad	unidades	130	211	15.6	1.9	15.6	0	1	omelet
+Omelette con jamón y queso	huevos	2	unidad	unidades	170	323	23.8	3.4	23.8	0	1	
+Tortilla de verduras	huevos	1	trozo	trozos	150	182	9.8	12	10.5	0	1	tortilla de acelga, tortilla de zanahoria
+Tortilla española	huevos	1	trozo	trozos	150	238	8.2	21	13.5	0	1	tortilla de papas
+Clara de huevo	huevos	1	unidad	unidades	33	16	3.6	0.2	0.1	0	1	
+Quiche	huevos	2	trozo	trozos	140	360	12.6	23.8	23.8	0	1	
+Budín de verduras	huevos	1	trozo	trozos	150	184	9	13.5	10.5	0	1	budín de zapallitos, budín de acelga
+Porotos con riendas	platos caseros	1	plato	platos	400	460	24	64	12	0	1	
+Porotos granados	platos caseros	1	plato	platos	400	442	20	68	10	0	1	
+Lentejas guisadas	platos caseros	1	plato	platos	380	428	24.7	60.8	9.5	0	1	lentejas con arroz
+Garbanzos guisados	platos caseros	1	plato	platos	380	509	24.7	68.4	15.2	0	1	
+Pastel de choclo	platos caseros	2	pocillo	pocillos	400	660	30	72	28	0	1	
+Humita	platos caseros	1	unidad	unidades	200	332	8	48	12	0	1	humitas
+Carbonada	platos caseros	1	plato	platos	450	335	22.5	36	11.2	0	1	
+Ajiaco	platos caseros	1	plato	platos	400	348	24	36	12	0	1	
+Valdiviano	platos caseros	1	plato	platos	400	316	20	32	12	0	1	
+Cazuela de pollo	platos caseros	1	plato	platos	450	374	27	36	13.5	0	1	cazuela de ave
+Cazuela de vacuno	platos caseros	1	plato	platos	450	403	29.2	36	15.8	0	1	
+Guiso de verduras	platos caseros	1	plato	platos	300	225	9	27	9	3.8	1	guiso de zapallo italiano
+Guiso de acelga	platos caseros	1	plato	platos	280	218	9.8	19.6	11.2	3.5	1	
+Zapallitos rellenos	platos caseros	1	unidad	unidades	200	186	12	12	10	0	1	zapallo italiano relleno
+Pimentón relleno	platos caseros	1	unidad	unidades	200	210	12	18	10	0	1	
+Tomate relleno	platos caseros	1	unidad	unidades	220	264	13.2	13.2	17.6	0	1	tomate relleno con atún
+Palta reina	platos caseros	1	unidad	unidades	180	351	14.4	12.6	27	0	1	palta rellena
+Tomaticán	platos caseros	1	plato	platos	300	264	12	27	12	0	1	
+Curanto	platos caseros	2	plato	platos	550	880	71.5	49.5	44	0	1	pulmay
+Chapalele	platos caseros	2	unidad	unidades	90	173	2.7	32.4	3.6	0	1	
+Milcao	platos caseros	2	unidad	unidades	100	252	4	32	12	0	1	
+Ají de gallina	platos caseros	2	plato	platos	350	588	31.5	52.5	28	0	1	
+Causa	platos caseros	1	porción	porciones	200	294	10	32	14	0	1	causa limeña
+Feijoada	platos caseros	2	plato	platos	400	592	36	40	32	0	1	
+Fajitas de pollo	platos caseros	1	porción	porciones	250	405	27.5	40	15	0	1	
+Chili con carne	platos caseros	1	taza	tazas	250	282	20	22.5	12.5	0	1	
+Tofu	platos caseros	1	porción	porciones	100	119	12	2	7	0	1	
+Seitán	platos caseros	1	porción	porciones	100	138	24	6	2	0	1	
+Carne de soya	platos caseros	1	taza	tazas	100	109	15	10	1	0	1	proteína de soya
+Sopa de verduras	sopas y cremas	1	plato	platos	350	136	5.2	21	3.5	4.4	1	
+Sopa de pollo	sopas y cremas	1	plato	platos	350	173	14	17.5	5.2	0	1	
+Consomé	sopas y cremas	1	taza	tazas	250	41	5	2.5	1.2	0	1	caldo
+Crema de zapallo	sopas y cremas	1	plato	platos	350	228	5.2	28	10.5	4.4	1	sopa de zapallo
+Crema de espárragos	sopas y cremas	1	plato	platos	350	222	7	21	12.2	0	1	
+Crema de champiñones	sopas y cremas	2	plato	platos	350	270	7	21	17.5	0	1	sopa crema de champiñones
+Crema de verduras	sopas y cremas	1	plato	platos	350	199	5.6	24.5	8.8	4.4	1	
+Sopa de sobre	sopas y cremas	3	plato	platos	300	100	3	18	1.8	0	1	sopa instantánea
+Gazpacho	sopas y cremas	1	plato	platos	300	140	3	15	7.5	3.8	1	
+Ensalada chilena	verduras	1	plato	platos	170	87	1.7	8.5	5.1	2.1	1	tomate con cebolla
+Ensalada césar	verduras	2	plato	platos	250	378	17.5	15	27.5	0	1	ensalada césar con pollo
+Ensalada griega	verduras	1	plato	platos	220	238	8.8	11	17.6	2.8	1	
+Ensalada rusa	verduras	2	taza	tazas	180	243	4.5	19.8	16.2	0	1	
+Ensalada de repollo	verduras	1	taza	tazas	90	42	1.1	5.4	1.8	1.1	1	repollo
+Coleslaw	verduras	2	taza	tazas	120	177	1.4	13.2	13.2	0	1	ensalada americana
+Ensalada de betarraga	verduras	1	taza	tazas	140	69	2.4	14	0.4	1.8	1	betarraga, remolacha
+Ensalada de porotos verdes	verduras	1	taza	tazas	125	49	2.4	8.8	0.5	1.6	1	porotos verdes, judías verdes
+Ensalada de apio	verduras	1	taza	tazas	100	17	0.8	3	0.2	1.2	1	apio, apio palta
+Ensalada de quinoa	verduras	1	plato	platos	250	322	10	42.5	12.5	0	1	
+Ensalada de fideos	verduras	2	taza	tazas	180	281	8.1	37.8	10.8	0	1	
+Tabulé	verduras	1	taza	tazas	160	195	4.8	22.4	9.6	0	1	
+Rúcula	verduras	1	taza	tazas	20	6	0.5	0.7	0.1	0.2	1	
+Espinaca	verduras	1	taza	tazas	30	9	0.9	1.1	0.1	0.4	1	
+Espinaca cocida	verduras	1	taza	tazas	180	54	5.4	6.8	0.5	2.2	1	
+Acelga cocida	verduras	1	taza	tazas	175	44	3.3	7.2	0.2	2.2	1	acelga
+Kale	verduras	1	taza	tazas	60	26	1.8	3.6	0.5	0.8	1	
+Pepino	verduras	1	taza	tazas	105	19	0.7	3.8	0.1	1.3	1	ensalada de pepino
+Cebolla	verduras	1	unidad	unidades	110	47	1.2	10.2	0.1	1.4	1	
+Cebolla caramelizada	verduras	1	cucharada	cucharadas	20	24	0.2	3.6	1	0	1	
+Cebolla frita crujiente	verduras	3	cucharada	cucharadas	7	41	0.4	2.8	3.1	0	1	
+Pimentón	verduras	1	unidad	unidades	120	37	1.2	7.2	0.4	1.5	1	morrón, pimiento
+Champiñones	verduras	1	taza	tazas	100	29	3	3.3	0.4	1.2	1	champiñón, setas
+Champiñones salteados	verduras	1	taza	tazas	110	82	3.9	4.4	5.5	1.4	1	
+Zapallo italiano	verduras	1	taza	tazas	150	31	1.8	4.5	0.6	1.9	1	zucchini, calabacín
+Berenjena	verduras	1	taza	tazas	100	30	1	6	0.2	1.2	1	berenjena asada
+Coliflor	verduras	1	taza	tazas	125	38	2.4	6.2	0.4	1.6	1	
+Coliflor gratinada	verduras	2	taza	tazas	180	223	10.8	12.6	14.4	0	1	
+Espárragos	verduras	1	unidad	unidades	16	4	0.4	0.6	0	0.2	1	espárrago
+Arvejas	verduras	1	taza	tazas	160	130	8.6	22.4	0.6	2	1	
+Habas	verduras	1	taza	tazas	170	194	12.9	34	0.7	2.1	1	
+Alcachofa	verduras	1	unidad	unidades	120	72	4	13.2	0.4	1.5	1	
+Palmitos	verduras	1	unidad	unidades	35	12	0.9	1.6	0.2	0.4	1	palmito
+Rabanito	verduras	1	taza	tazas	115	20	0.8	3.9	0.1	1.4	1	rábano
+Repollitos de Bruselas	verduras	1	taza	tazas	155	66	4	10.8	0.8	1.9	1	
+Tomate cherry	verduras	1	unidad	unidades	15	3	0.1	0.6	0	0.2	1	
+Tomate asado	verduras	1	unidad	unidades	110	46	1.1	5.5	2.2	1.4	1	
+Verduras al vapor	verduras	1	taza	tazas	150	58	3	10.5	0.5	1.9	1	
+Verduras asadas	verduras	1	taza	tazas	150	120	3	13.5	6	1.9	1	verduras grilladas
+Primavera de verduras	verduras	1	taza	tazas	150	97	4.5	18	0.8	1.9	1	mix de verduras, jardinera
+Aceitunas	verduras	1	unidad	unidades	5	7	0	0.2	0.7	0	1	aceituna
+Pickles	verduras	1	cucharada	cucharadas	20	3	0.1	0.6	0	0	1	pepinillos, encurtidos
+Chucrut	verduras	1	cucharada	cucharadas	25	5	0.2	1	0	0	1	
+Algas nori	verduras	1	lámina	láminas	3	10	1.2	1.1	0.1	0	1	
+Pera	frutas	1	unidad	unidades	170	106	0.7	25.5	0.2	2.1	1	
+Durazno	frutas	1	unidad	unidades	150	66	1.4	14.2	0.5	1.9	1	melocotón
+Nectarín	frutas	1	unidad	unidades	140	69	1.5	14.7	0.4	1.8	1	nectarina
+Damasco	frutas	1	unidad	unidades	35	19	0.5	3.9	0.1	0.4	1	
+Ciruela	frutas	1	unidad	unidades	65	33	0.5	7.4	0.2	0.8	1	
+Kiwi	frutas	1	unidad	unidades	75	50	0.8	10.9	0.4	0.9	1	
+Mandarina	frutas	1	unidad	unidades	90	53	0.7	12	0.3	1.1	1	clementina
+Pomelo	frutas	1	unidad	unidades	230	106	1.8	24.1	0.2	2.9	1	
+Limón	frutas	1	unidad	unidades	60	26	0.7	5.4	0.2	0	1	
+Piña	frutas	1	rodaja	rodajas	85	47	0.4	11.1	0.1	1.1	1	
+Mango	frutas	1	taza	tazas	165	110	1.3	24.8	0.7	2.1	1	
+Papaya	frutas	1	taza	tazas	145	71	0.7	15.9	0.4	1.8	1	
+Melón	frutas	1	tajada	tajadas	160	59	1.3	12.8	0.3	2	1	melón tuna
+Tuna	frutas	1	unidad	unidades	100	46	0.7	9.6	0.5	1.2	1	
+Chirimoya	frutas	1	unidad	unidades	250	209	4	44.2	1.8	3.1	1	
+Cerezas	frutas	1	taza	tazas	140	98	1.5	22.4	0.3	1.8	1	cereza, guindas
+Arándanos	frutas	1	taza	tazas	145	92	1	21	0.4	1.8	1	arándano
+Frambuesas	frutas	1	taza	tazas	125	74	1.5	15	0.9	1.6	1	frambuesa
+Moras	frutas	1	taza	tazas	145	70	2	13.9	0.7	1.8	1	mora
+Granada	frutas	1	unidad	unidades	150	140	2.5	28.5	1.8	1.9	1	
+Higo	frutas	1	unidad	unidades	50	41	0.4	9.5	0.1	0.6	1	breva
+Caqui	frutas	1	unidad	unidades	165	130	1	30.7	0.3	2.1	1	
+Membrillo	frutas	1	unidad	unidades	120	75	0.5	18	0.1	1.5	1	
+Coco	frutas	1	trozo	trozos	45	167	1.5	6.8	14.8	0	1	
+Ensalada de frutas	frutas	1	taza	tazas	170	96	1.2	22.1	0.3	2.1	1	macedonia, tutti frutti
+Manzana cocida	frutas	1	unidad	unidades	160	107	0.5	25.6	0.3	2	1	compota
+Pasas	frutas	1	puñado	puñados	30	100	0.9	23.7	0.1	0	1	
+Huesillos	frutas	1	unidad	unidades	25	66	0.9	15.2	0.2	0	1	
+Mote con huesillo	frutas	2	vaso	vasos	400	410	4.8	96	0.8	0	1	
+Dátil	frutas	1	unidad	unidades	15	47	0.3	11.2	0	0	1	dátiles
+Duraznos en conserva	frutas	2	mitad	mitades	50	37	0.2	9	0.1	0	1	fruta en conserva
+Leche semidescremada	lácteos	1	vaso	vasos	200	95	6.8	9.8	3.2	0	1	
+Leche sin lactosa	lácteos	1	vaso	vasos	200	92	6.6	9.6	3	0	1	
+Leche con chocolate	lácteos	2	vaso	vasos	200	146	6.4	22	3.6	0	1	milo, leche chocolatada
+Leche de almendras	lácteos	1	vaso	vasos	200	34	1	2	2.4	0	1	bebida vegetal
+Leche de avena	lácteos	1	vaso	vasos	200	91	2	14	3	0	1	
+Leche de soya	lácteos	1	vaso	vasos	200	82	6.4	6	3.6	0	1	
+Yogur natural	lácteos	1	unidad	unidades	150	87	6	9	3	0	1	
+Yogur con cereal	lácteos	2	unidad	unidades	140	169	6.3	28	3.5	0	1	
+Kéfir	lácteos	1	vaso	vasos	200	100	7	9	4	0	1	
+Queso gauda	lácteos	2	lámina	láminas	25	88	6.2	0.5	6.8	0	1	queso laminado
+Queso mantecoso	lácteos	2	lámina	láminas	25	87	5.5	0.5	7	0	1	
+Queso mozzarella	lácteos	2	porción	porciones	30	83	6.6	0.6	6	0	1	mozzarella
+Queso cheddar	lácteos	2	lámina	láminas	20	77	4.6	0.6	6.2	0	1	
+Queso parmesano	lácteos	2	cucharada	cucharadas	7	29	2.5	0.3	2	0	1	queso rallado
+Queso crema	lácteos	2	cucharada	cucharadas	15	48	0.9	0.8	4.7	0	1	philadelphia
+Queso azul	lácteos	2	porción	porciones	30	106	6.3	0.6	8.7	0	1	roquefort
+Queso de cabra	lácteos	2	porción	porciones	30	89	5.7	0.3	7.2	0	1	
+Queso fresco	lácteos	1	trozo	trozos	40	97	6.8	1.2	7.2	0	1	
+Ricota	lácteos	1	cucharada	cucharadas	25	35	2.8	1	2.2	0	1	ricotta
+Queso cottage	lácteos	1	taza	tazas	210	197	23.1	7.1	8.4	0	1	
+Aceite de oliva	aderezos caseros y grasas buenas	1	cucharada	cucharadas	13	117	0	0	13	0	1	
+Vinagreta	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	50	0	0.6	5.2	0	1	aliño
+Limón y sal	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	4	0	1.1	0	0	1	jugo de limón
+Pebre	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	12	0.2	1	0.8	0	1	pebre chileno
+Chancho en piedra	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	10	0.2	1	0.6	0	1	
+Chimichurri	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	50	0.1	0.6	5.2	0	1	
+Guacamole	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	33	0.4	1.6	2.8	0	1	
+Hummus	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	36	1.5	3	2	0	1	
+Salsa de tomate	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	8	0.3	1.2	0.2	0	1	salsa pomodoro, salsa marinara
+Salsa boloñesa	aderezos caseros y grasas buenas	1	cucharón	cucharones	80	88	6.4	4.8	4.8	0	1	
+Salsa de yogur	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	8	0.6	0.8	0.3	0	1	salsa tzatziki, tzatziki
+Salsa mexicana	aderezos caseros y grasas buenas	1	cucharada	cucharadas	20	5	0.2	1	0.1	0	1	pico de gallo, salsa picada
+Salsa verde	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	16	0.1	0.6	1.5	0	1	
+Salsa de soya	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	8	1.2	0.8	0	0	1	soya, salsa soja
+Mostaza	aderezos caseros y grasas buenas	1	cucharadita	cucharaditas	5	4	0.2	0.3	0.2	0	1	
+Ají	aderezos caseros y grasas buenas	1	cucharadita	cucharaditas	5	2	0.1	0.3	0.1	0	1	salsa picante, tabasco
+Salsa pesto	aderezos caseros y grasas buenas	1	cucharada	cucharadas	15	67	0.8	0.8	6.8	0	1	pesto
+Semillas de chía	aderezos caseros y grasas buenas	1	cucharada	cucharadas	12	62	2	5	3.7	0	1	chía
+Linaza	aderezos caseros y grasas buenas	1	cucharada	cucharadas	10	57	1.8	2.9	4.2	0	1	
+Semillas de zapallo	aderezos caseros y grasas buenas	1	puñado	puñados	25	151	7.5	2.8	12.2	0	1	
+Semillas de maravilla	aderezos caseros y grasas buenas	1	puñado	puñados	25	156	5.2	5	12.8	0	1	maravilla
+Nueces	aderezos caseros y grasas buenas	1	puñado	puñados	30	210	4.5	4.2	19.5	0	1	nuez
+Pistachos	aderezos caseros y grasas buenas	1	puñado	puñados	30	179	6	8.4	13.5	0	1	
+Castañas de cajú	aderezos caseros y grasas buenas	1	puñado	puñados	30	176	5.4	9	13.2	0	1	cajú
+Avellanas	aderezos caseros y grasas buenas	1	puñado	puñados	30	203	4.5	5.1	18.3	0	1	
+Mix de frutos secos	aderezos caseros y grasas buenas	1	puñado	puñados	30	163	4.5	10.5	11.4	0	1	mix salado
+Salsa de champiñones	salsas	2	cucharada	cucharadas	20	22	0.4	1	1.8	0	1	salsa champiñones, salsa champiñón
+Salsa blanca	salsas	2	cucharada	cucharadas	20	26	0.7	1.8	1.8	0	1	bechamel, salsa bechamel
+Salsa de crema	salsas	2	cucharada	cucharadas	20	38	0.4	1	3.6	0	1	salsa a la crema
+Salsa a la pimienta	salsas	2	cucharada	cucharadas	20	28	0.4	1.2	2.4	0	1	salsa pimienta
+Salsa de cebolla	salsas	2	cucharada	cucharadas	20	20	0.3	1.6	1.4	0	1	
+Salsa de vino	salsas	2	cucharada	cucharadas	20	13	0.2	1.2	0.8	0	1	salsa al vino tinto
+Salsa de carne	salsas	2	cucharada	cucharadas	20	14	0.4	1	1	0	1	gravy, jugo de carne
+Salsa alcaparra	salsas	2	cucharada	cucharadas	15	23	0.1	0.8	2.1	0	1	
+Salsa holandesa	salsas	2	cucharada	cucharadas	15	64	0.5	0.3	6.8	0	1	
+Salsa mostaza miel	salsas	2	cucharada	cucharadas	15	43	0.2	3.8	3	0	1	honey mustard
+Salsa barbecue	salsas	2	cucharada	cucharadas	17	29	0.1	7	0.1	0	1	bbq, barbacoa
+Salsa teriyaki	salsas	2	cucharada	cucharadas	18	16	1.1	2.9	0	0	1	
+Salsa agridulce	salsas	2	cucharada	cucharadas	17	24	0.1	6	0	0	1	
+Salsa unagi	salsas	2	cucharada	cucharadas	17	33	0.5	7.7	0	0	1	salsa acevichada dulce
+Salsa acevichada	salsas	2	cucharada	cucharadas	15	51	0.3	0.8	5.2	0	1	
+Salsa huancaína	salsas	2	cucharada	cucharadas	20	42	1.2	1.6	3.4	0	1	huancaina
+Salsa de queso azul	salsas	2	cucharada	cucharadas	15	59	0.5	0.8	6	0	1	salsa roquefort
+Salsa curry	salsas	2	cucharada	cucharadas	20	23	0.3	1.4	1.8	0	1	
+Salsa de maní	salsas	2	cucharada	cucharadas	16	67	1.9	3.2	5.1	0	1	
+Salsa rosada de tomate	salsas	2	cucharón	cucharones	80	87	1.8	5.6	6.4	0	1	
+Mantequilla de ajo	salsas	2	cucharadita	cucharaditas	5	34	0.1	0.1	3.8	0	1	
+Margarina	salsas	2	cucharadita	cucharaditas	5	32	0	0	3.5	0	1	
+Crema de leche	salsas	2	cucharada	cucharadas	15	44	0.3	0.5	4.5	0	1	crema
+Crema ácida	salsas	2	cucharada	cucharadas	15	30	0.4	0.7	2.9	0	1	sour cream
+Mayonesa light	salsas	2	cucharada	cucharadas	15	39	0.1	1.4	3.8	0	1	
+Ketchup	salsas	2	cucharada	cucharadas	17	19	0.2	4.6	0	0	1	
+Miel	salsas	2	cucharadita	cucharaditas	7	23	0	5.7	0	0	1	
+Hoisin	salsas	2	cucharada	cucharadas	16	34	0.5	7	0.5	0	1	
+Salsa queso cheddar	salsas cargadas	3	cucharada	cucharadas	20	45	1.2	1.6	3.8	0	1	salsa cheddar, cheddar fundido, salsa de queso
+Salsa cuatro quesos	salsas cargadas	3	cucharada	cucharadas	20	46	1.4	1.2	4	0	1	
+Salsa tártara	salsas cargadas	3	cucharada	cucharadas	15	66	0.1	1.2	6.8	0	1	
+Salsa golf	salsas cargadas	3	cucharada	cucharadas	15	68	0.1	1.8	6.8	0	1	salsa rosada, mil islas
+Alioli	salsas cargadas	3	cucharada	cucharadas	15	99	0.1	0.5	10.8	0	1	mayonesa de ajo, salsa de ajo
+Mayo de palta	salsas cargadas	3	cucharada	cucharadas	15	64	0.1	0.6	6.8	0	1	
+Salsa césar	salsas cargadas	3	cucharada	cucharadas	15	71	0.3	0.6	7.5	0	1	aderezo césar
+Salsa ranch	salsas cargadas	3	cucharada	cucharadas	15	69	0.1	0.9	7.2	0	1	aderezo ranch
+Salsa big burger	salsas cargadas	3	cucharada	cucharadas	15	63	0.1	2.1	6	0	1	salsa de la casa
+Kuchen	dulces	3	trozo	trozos	130	372	5.8	52	15.6	0	1	kuchen de manzana, kuchen de nuez
+Pie de limón	dulces	3	trozo	trozos	120	358	5.4	51.6	14.4	0	1	
+Torta	dulces	3	trozo	trozos	120	410	5.4	54	19.2	0	1	torta de chocolate, pastel
+Torta tres leches	dulces	3	trozo	trozos	150	372	8.2	51	15	0	1	
+Torta mil hojas	dulces	3	trozo	trozos	110	440	5.5	55	22	0	1	
+Cheesecake	dulces	3	trozo	trozos	120	407	7.2	32.4	27.6	0	1	
+Tiramisú	dulces	3	porción	porciones	130	370	6.5	36.4	22.1	0	1	
+Brownie	dulces	3	trozo	trozos	60	251	3	30	13.2	0	1	
+Muffin	dulces	3	unidad	unidades	90	338	5	45	15.3	0	1	magdalena
+Cupcake	dulces	3	unidad	unidades	70	279	2.8	38.5	12.6	0	1	
+Dona	dulces	3	unidad	unidades	60	251	3	28.8	13.8	0	1	donut, rosquilla
+Berlín	dulces	3	unidad	unidades	90	301	5.4	41.4	12.6	0	1	berlín con crema
+Alfajor	dulces	3	unidad	unidades	45	194	2.2	27.9	8.1	0	1	
+Chilenito	dulces	3	unidad	unidades	40	152	1.8	27.2	4	0	1	
+Cuchuflí	dulces	3	unidad	unidades	20	85	1	14	2.8	0	1	
+Empolvado	dulces	3	unidad	unidades	50	175	2.5	30	5	0	1	
+Galletas con chispas de chocolate	dulces	3	unidad	unidades	15	74	0.8	9.6	3.6	0	1	cookie, cookies
+Galletas rellenas	dulces	3	unidad	unidades	12	59	0.6	8.4	2.5	0	1	oreo, galletón
+Galletas de avena	dulces	2	unidad	unidades	18	80	1.3	11.9	3.1	0	1	
+Oblea	dulces	3	unidad	unidades	20	101	1	12.6	5.2	0	1	
+Leche asada	dulces	2	pocillo	pocillos	140	196	7	29.4	5.6	0	1	
+Flan	dulces	2	pocillo	pocillos	120	163	4.8	26.4	4.2	0	1	
+Sémola con leche	dulces	2	pocillo	pocillos	150	181	5.4	31.5	3.8	0	1	
+Jalea	dulces	2	pocillo	pocillos	120	79	1.7	18	0	0	1	gelatina
+Jalea sin azúcar	dulces	3	pocillo	pocillos	120	11	1.8	0.8	0	0	1	
+Postre de leche	dulces	2	unidad	unidades	120	143	3.6	24	3.6	0	1	compota de leche, chandelle
+Mousse de chocolate	dulces	3	pocillo	pocillos	90	245	4.5	24.3	14.4	0	1	
+Helado de agua	dulces	2	unidad	unidades	70	64	0	16.1	0	0	1	
+Helado de paleta con chocolate	dulces	3	unidad	unidades	75	235	3	20.2	15.8	0	1	
+Paleta helada de crema	dulces	3	unidad	unidades	65	146	1.9	16.9	7.8	0	1	
+Sundae	dulces	3	vaso	vasos	170	352	6.5	51	13.6	0	1	
+Chocolate bitter	dulces	2	cuadrado	cuadrados	10	58	0.8	4	4.3	0	1	chocolate negro
+Bombón	dulces	3	unidad	unidades	12	62	0.7	7	3.5	0	1	trufa
+Barra de chocolate	dulces	3	unidad	unidades	45	220	2.7	27	11.2	0	1	
+Super 8	dulces	3	unidad	unidades	29	152	1.7	18	8.1	0	1	
+Caramelo	dulces	3	unidad	unidades	6	23	0	5.8	0	0	1	dulce
+Gomitas	dulces	3	puñado	puñados	30	101	1.8	23.4	0	0	1	gomas
+Marshmallow	dulces	3	unidad	unidades	7	23	0.1	5.7	0	0	1	malvavisco
+Algodón de azúcar	dulces	3	unidad	unidades	30	118	0	29.4	0	0	1	
+Crema chantilly	dulces	3	cucharada	cucharadas	10	33	0.2	1.3	3	0	1	
+Crema de avellanas	dulces	3	cucharada	cucharadas	18	96	1.1	10.3	5.6	0	1	nutella
+Salsa de chocolate	dulces	3	cucharada	cucharadas	18	50	0.4	10.8	0.5	0	1	
+Salsa de caramelo	dulces	3	cucharada	cucharadas	18	57	0.2	11.7	1.1	0	1	
+Leche condensada	dulces	3	cucharada	cucharadas	20	65	1.6	11	1.6	0	1	
+Dulce de membrillo	dulces	2	tajada	tajadas	30	79	0.1	19.5	0	0	1	
+Pan de pascua	dulces	3	trozo	trozos	80	298	4.8	46.4	10.4	0	1	
+Rosca de reyes	dulces	3	trozo	trozos	80	268	5.6	41.6	8.8	0	1	
+Roll de canela	dulces	3	unidad	unidades	100	350	6	50	14	0	1	cinnamon roll
+Papas chips	snacks salados	3	puñado	puñados	25	135	1.6	13	8.5	0	1	papas fritas de bolsa, lays
+Ramitas	snacks salados	3	puñado	puñados	25	115	2	15.5	5	0	1	
+Suflés	snacks salados	3	puñado	puñados	20	109	1.2	11.6	6.4	0	1	cheezels, cheetos
+Doritos	snacks salados	3	puñado	puñados	25	123	1.8	15	6.2	0	1	tortilla chips
+Cabritas saladas	snacks salados	2	taza	tazas	10	51	0.9	5.8	2.7	0	1	cabritas, popcorn, palomitas
+Cabritas dulces	snacks salados	3	taza	tazas	20	89	0.8	16	2.4	0	1	
+Cabritas sin aceite	snacks salados	1	taza	tazas	8	31	1	5.9	0.4	0	1	
+Maní salado	snacks salados	2	puñado	puñados	30	183	7.8	4.8	14.7	0	1	
+Maní confitado	snacks salados	3	puñado	puñados	30	149	3.6	17.4	7.2	0	1	
+Galletas saladas	snacks salados	2	unidad	unidades	5	23	0.4	3.1	1	0	1	crackers
+Charqui	snacks salados	2	puñado	puñados	25	68	12.5	1.2	1.5	0	1	
+Barra de proteína	snacks salados	2	unidad	unidades	50	200	17.5	19	6	0	1	
+Agua	bebidas sin azúcar	1	vaso	vasos	200	0	0	0	0	0	1	
+Agua con gas	bebidas sin azúcar	1	vaso	vasos	200	0	0	0	0	0	1	
+Agua con limón	bebidas sin azúcar	1	vaso	vasos	200	6	0	1.6	0	0	1	
+Té verde	bebidas sin azúcar	1	taza	tazas	200	2	0	0.4	0	0	1	
+Agua de hierbas	bebidas sin azúcar	1	taza	tazas	200	2	0	0.4	0	0	1	infusión, manzanilla
+Mate	bebidas sin azúcar	1	taza	tazas	200	6	0.6	1	0	0	1	
+Espresso	bebidas sin azúcar	1	taza	tazas	40	1	0	0.1	0	0	1	café expreso
+Cortado	bebidas sin azúcar	1	taza	tazas	120	37	2.4	3.6	1.4	0	1	
+Capuchino	bebidas sin azúcar	1	taza	tazas	220	121	6.6	9.9	6.2	0	1	cappuccino
+Latte	bebidas sin azúcar	1	vaso	vasos	300	166	9	13.5	8.4	0	1	
+Batido de proteína	bebidas sin azúcar	1	vaso	vasos	300	190	25.5	12	4.5	0	1	
+Batido de frutas	bebidas sin azúcar	1	vaso	vasos	300	190	4.5	39	1.8	0	1	smoothie
+Leche con plátano	bebidas sin azúcar	1	vaso	vasos	300	218	8.4	36	4.5	0	1	plátano con leche
+Jugo de naranja natural	bebidas sin azúcar	1	vaso	vasos	200	89	1.4	20	0.4	0	1	jugo de naranja
+Jugo verde	bebidas sin azúcar	1	vaso	vasos	250	94	2.5	20	0.5	0	1	
+Coca-Cola	bebidas azucaradas	3	vaso	vasos	200	85	0	21.2	0	0	1	cola, bebida cola
+Bebida en lata	bebidas azucaradas	3	lata	latas	350	148	0	37.1	0	0	1	lata de bebida
+Néctar	bebidas azucaradas	3	vaso	vasos	200	86	0.4	21	0	0	1	jugo en caja
+Jugo en polvo	bebidas azucaradas	2	vaso	vasos	200	16	0	4	0	0	1	zuko, jugo de sobre
+Té helado	bebidas azucaradas	3	vaso	vasos	200	60	0	15	0	0	1	ice tea
+Bebida energética	bebidas azucaradas	3	lata	latas	250	114	1	27.5	0	0	1	red bull, monster
+Bebida isotónica	bebidas azucaradas	2	botella	botellas	500	120	0	30	0	0	1	gatorade, powerade
+Agua saborizada	bebidas azucaradas	2	vaso	vasos	200	32	0	8	0	0	1	
+Milkshake	bebidas azucaradas	3	vaso	vasos	300	418	10.8	60	15	0	1	batido de helado, malteada
+Frappuccino	bebidas azucaradas	3	vaso	vasos	350	380	7	52.5	15.8	0	1	frappé
+Chocolate caliente	bebidas azucaradas	3	taza	tazas	250	234	8.8	30	8.8	0	1	
+Limonada	bebidas azucaradas	2	vaso	vasos	250	91	0.2	22.5	0	0	1	

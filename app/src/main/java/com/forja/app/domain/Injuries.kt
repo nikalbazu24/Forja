@@ -139,18 +139,26 @@ object InjuryRules {
         append("Este informe ordena lo que siente la persona. No es un diagnóstico ni reemplaza una evaluación médica.")
     }
 
-    /** Respuesta al seguimiento: ajusta el nivel y agenda la próxima pregunta. */
+    /** El último día que contaste cómo seguía. */
+    fun lastAnswer(i: Injury): Long = i.history.lastOrNull()?.substringBefore("|")?.toLongOrNull() ?: i.day
+    /** Mientras siga activa, se pregunta todos los días, una vez por día. */
+    fun due(i: Injury, today: Long): Boolean = i.active && today > lastAnswer(i)
+
+    /** Respuesta al seguimiento: ajusta el nivel. Si respondes dos veces el mismo día, vale la última. */
     fun followUp(i: Injury, answer: String, pain: Int, today: Long): Injury {
-        val hist = i.history + "$today|$pain|$answer"
+        val before = i.history.filter { it.substringBefore("|") != "$today" }
+        val hist = before + "$today|$pain|$answer"
         if (answer == "Ya no me duele") return i.copy(active = false, pain = 0, history = hist)
         val tooLong = today - i.day >= 14 && answer != "Mejor"
         val level = when {
-            answer == "Peor" || pain >= 8 || tooLong -> 2
+            pain >= 8 || tooLong -> 2
+            // Preguntando a diario, un mal día con poco dolor baja la carga; si se repite o duele harto, pide evaluación.
+            answer == "Peor" -> if (pain >= 5 || i.level == 2 || before.lastOrNull()?.endsWith("|Peor") == true) 2 else 1
             i.level == 2 && isUrgent(i.flags) -> 2      // solo un profesional levanta una señal de alerta
             answer == "Mejor" -> level(pain, emptyList())
             else -> maxOf(i.level.coerceAtMost(2), level(pain, emptyList()))
         }
-        return i.copy(pain = pain, level = level, history = hist, nextCheck = today + if (level == 2) 2 else 5)
+        return i.copy(pain = pain, level = level, history = hist, nextCheck = today + 1)
     }
 
     private fun hits(ex: Exercise, r: Rule, level: Int): Boolean {

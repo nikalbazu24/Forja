@@ -56,7 +56,7 @@ object FoodAi {
 
     private suspend fun post(body: String): Pair<Int, String> = withContext(Dispatchers.IO) {
         val c = (URL("${BuildConfig.SUPABASE_URL}/functions/v1/food").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true; connectTimeout = 15_000; readTimeout = 70_000
+            requestMethod = "POST"; doOutput = true; connectTimeout = 15_000; readTimeout = 40_000
             setRequestProperty("apikey", BuildConfig.SUPABASE_KEY); setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_KEY}"); setRequestProperty("Content-Type", "application/json")
         }
         try {
@@ -72,14 +72,14 @@ object FoodAi {
             val r = context.contentResolver
             val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             r.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, b) }
-            var sample = 1; while (maxOf(b.outWidth, b.outHeight) / (sample * 2) >= 1024) sample *= 2
+            var sample = 1; while (maxOf(b.outWidth, b.outHeight) / (sample * 2) >= 800) sample *= 2
             val src = r.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return@runCatching null
             val turn = r.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0
-            val k = minOf(1f, 1024f / maxOf(src.width, src.height))
+            val k = minOf(1f, 800f / maxOf(src.width, src.height))
             val big = Bitmap.createBitmap(src, 0, 0, src.width, src.height, Matrix().apply { postScale(k, k); postRotate(turn.toFloat()) }, true)
             val side = minOf(big.width, big.height)
             val thumb = Bitmap.createScaledBitmap(Bitmap.createBitmap(big, (big.width - side) / 2, (big.height - side) / 2, side, side), 220, 220, true)
-            FoodShot(jpeg(big, 82), jpeg(thumb, 70))
+            FoodShot(jpeg(big, 76), jpeg(thumb, 70))
         }.getOrNull()
     }
     private fun jpeg(b: Bitmap, q: Int) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray().let { Base64.encodeToString(it, Base64.NO_WRAP) }

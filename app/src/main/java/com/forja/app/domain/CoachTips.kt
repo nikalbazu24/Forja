@@ -128,7 +128,7 @@ object CoachTips {
         // ── Cuidarte
         if (ready == Readiness.STOP && s.injuries.isEmpty()) out += Tip("pain", TipArea.CARE, "medical", "Cuidemos ese dolor", "Marca dónde te duele", "Muéstrame la zona y saco de tu rutina lo que la exige. ${Readiness.STOP.advice}", "Sale de tu chequeo de hoy.", "Marcar la zona", "go:injury", "pain-$today", 100)
         s.injuries.forEach { i ->
-            out += Tip("injury-${i.id}", TipArea.CARE, "healing", "Estamos cuidando ${InjuryRules.label(i)}", if (today >= i.nextCheck) "Cuéntame cómo sigue" else "Tu rutina está adaptada", "Saqué o cambié los ejercicios que exigen esa zona. Si el dolor sube, o no baja en unos días, consulta a un profesional de salud.", "Sale de lo que marcaste en Dolor o lesión.", "Contar cómo va", "go:injury", "injury-${i.id}-${i.nextCheck}", if (today >= i.nextCheck) 75 else 0)
+            out += Tip("injury-${i.id}", TipArea.CARE, "healing", "Estamos cuidando ${InjuryRules.label(i)}", if (InjuryRules.due(i, today)) "Cuéntame cómo sigue" else "Tu rutina está adaptada", "Saqué o cambié los ejercicios que exigen esa zona. Si el dolor sube, o no baja en unos días, consulta a un profesional de salud.", "Sale de lo que marcaste en Dolor o lesión.", "Contar cómo va", "go:injury", "injury-${i.id}-${InjuryRules.lastAnswer(i)}", if (InjuryRules.due(i, today)) 75 else 0)
         }
         if (plan != null) {
             val care = plan.notes.filter { x -> listOf("Por tu condición", "Calentamiento más", "Eres menor", "Rutina sin impacto", "Partimos", "Siempre").any { x.startsWith(it) } || p.conditions.any { c -> x.startsWith("${c.label}:") } }

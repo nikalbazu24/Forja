@@ -323,9 +323,9 @@ private fun Pending(s: Snapshot, nav: NavController) {
     val measures by repo.measures.collectAsState(initial = emptyList())
     val weeks by repo.settings.measureWeeks.collectAsState(initial = 4)
     val now = s.today.toEpochDay()
-    val due = s.injuries.firstOrNull { now >= it.nextCheck }; val last = measures.lastOrNull()
+    val due = s.injuries.firstOrNull { InjuryRules.due(it, now) }; val last = measures.lastOrNull()
     when {
-        due != null -> Group { LineRow(Icons.Rounded.Healing, "¿Cómo sigue ${InjuryRules.label(due)}?", "Con tu respuesta ajusto la rutina", Fx.Danger, onClick = { nav.navigate("injury") }) }
+        due != null -> Group { LineRow(Icons.Rounded.Healing, "¿Cómo sigue ${InjuryRules.label(due)}?", "Cuéntame cómo está hoy y lo dejo anotado", Fx.Danger, onClick = { nav.navigate("injury") }) }
         missing > 0 -> Group { LineRow(Icons.Rounded.EditCalendar, if (missing == 1) "Un día sin anotar" else "$missing días sin anotar", "Si entrenaste o comiste sano, márcalo aquí", Fx.Gold, onClick = { nav.navigate("diary") }) }
         last != null && now - last.epochDay >= weeks * 7 -> Group { LineRow(Icons.Rounded.Straighten, "Toca medirte de nuevo", "Pasaron ${(now - last.epochDay) / 7} semanas desde tu última evaluación", Fx.Blue, onClick = { nav.navigate("measures?add=true") }) }
     }

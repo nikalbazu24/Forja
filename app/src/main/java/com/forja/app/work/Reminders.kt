@@ -44,7 +44,7 @@ enum class Alert(val label: String, val sub: String) {
     STREAK("Racha en riesgo", "En la tarde, solo si aún no entrenas"),
     FOOD("Comida", "En la noche, y se responde ahí mismo"),
     MEASURE("Medidas", "Cuando toca volver a medirte"),
-    INJURY("Seguimiento de lesiones", "Para saber cómo sigues"),
+    INJURY("Dolor o lesión", "Todos los días, mientras siga activa"),
     MONTH("Resumen del mes", "El primer día de cada mes"),
 }
 
@@ -229,12 +229,12 @@ object Reminders {
                 // El día justo y, si no te mides, una vez por semana.
                 if (last != null && passed >= due && (passed - due) % 7 == 0L) Msg("measure", Phrases.measure, mapOf("w" to "${passed / 7}"), "measures?add=true", listOf("Agregar" to "open:measures?add=true")) else null
             }
-            Alert.INJURY -> repo.activeInjuries.first().firstOrNull { today.toEpochDay() >= it.nextCheck && (today.toEpochDay() - it.nextCheck) % 2 == 0L }?.let { i ->
+            Alert.INJURY -> repo.activeInjuries.first().firstOrNull { InjuryRules.due(it, today.toEpochDay()) }?.let { i ->
                 Msg("injury", Phrases.injury, mapOf("z" to InjuryRules.label(i)), "injury", listOf("Responder" to "open:injury"))
             }
             Alert.MONTH -> if (today.dayOfMonth == 1 && repo.sessionsBetween(today.minusMonths(1), today.minusDays(1)).isNotEmpty()) Msg("month", Phrases.month, emptyMap(), "diary?tab=1&back=1") else null
         }
-        if (msg == null || (kind != Alert.CLASS && !allowedToday(context))) return
+        if (msg == null || (kind != Alert.CLASS && kind != Alert.INJURY && !allowedToday(context))) return
         val (t, b) = phrase(context, msg.key, msg.bank, a.tone)
         notify(context, kind, fill(t, msg.vars), fill(b, msg.vars), msg.route, msg.actions)
     }

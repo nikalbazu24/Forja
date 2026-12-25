@@ -1,0 +1,510 @@
+# Catálogo de Forja. Cada línea: nombre | unidad, plural | gramos por unidad | proteína, carbohidratos, grasa por 100 g | v (si cuenta como fruta o verdura) | otros nombres
+# «== grupo nivel» abre un grupo. Nivel: 1 sano, 2 más o menos, 3 chatarra. «!n» al final cambia el nivel de una línea.
+== papas 1
+Papa asada|unidad, unidades|170|2.5, 21, 0.2
+Papas mayo|taza, tazas|180|2.2, 15, 9||ensalada de papas!2
+Papas doradas|taza, tazas|150|2.4, 20, 5||papas salteadas
+Papas rústicas al horno|taza, tazas|150|2.5, 22, 5||papas gajo, papas cuña
+Puré picante|taza, tazas|200|2, 16, 4.5
+Camote al horno|taza, tazas|150|2, 20, 0.5
+Puré de zapallo|taza, tazas|200|1.3, 9, 2|v
+Yuca cocida|taza, tazas|150|1.2, 33, 0.3||mandioca
+Pastel de papas|plato, platos|320|7, 12, 6
+Ñoquis|taza, tazas|180|4, 31, 1.5||gnocchi
+== papas fritas y masas fritas 3
+Papas duquesa|unidad, unidades|22|3, 27, 11||papa duquesa
+Papas fritas caseras|porción, porciones|130|3.4, 34, 13||papa frita casera
+Papas gajo fritas|porción, porciones|130|3.2, 30, 11
+Papas hilo|puñado, puñados|25|5, 50, 34
+Papas fritas con queso|porción, porciones|200|6, 27, 15||papas con cheddar
+Salchipapas|porción, porciones|300|6, 20, 16||salchipapa
+Chorrillana|porción, porciones|350|10, 16, 13
+Aros de cebolla|unidad, unidades|15|4.5, 32, 16||onion rings
+Croquetas de papa|unidad, unidades|30|3.5, 25, 11||croqueta
+Croquetas de jamón|unidad, unidades|30|7, 22, 13
+Yuca frita|porción, porciones|120|1.5, 40, 12
+Plátano frito|porción, porciones|100|1.3, 38, 10||tajadas, maduro frito
+Tostones|unidad, unidades|25|1.3, 35, 12||patacones, patacón
+Nuggets de pollo|unidad, unidades|18|15, 15, 18||nugget
+Pollo frito|presa, presas|130|21, 9, 16||pollo broaster
+Alitas de pollo fritas|unidad, unidades|35|20, 8, 19||alitas
+Tiras de pollo apanadas|unidad, unidades|45|18, 17, 13||chicken strips, tenders
+Pescado frito|filete, filetes|150|17, 12, 12||merluza frita
+Calamares fritos|porción, porciones|120|15, 14, 11||rabas
+Empanada de queso frita|unidad, unidades|100|10, 33, 20
+Empanada de mariscos frita|unidad, unidades|120|9, 30, 15||empanada de camarón queso
+Sopaipilla pasada|unidad, unidades|90|3.5, 45, 8
+Calzones rotos|unidad, unidades|35|6, 52, 17
+Churros|unidad, unidades|40|5, 45, 20||churro
+Arrollado primavera|unidad, unidades|60|5, 25, 13||rollito primavera
+Wantán frito|unidad, unidades|12|8, 38, 24||wantan
+Tequeños|unidad, unidades|30|10, 32, 20||tequeño
+Falafel|unidad, unidades|20|11, 28, 15||!2
+== arroces, pastas y cereales 1
+Arroz integral|taza, tazas|180|2.6, 24, 1
+Arroz primavera|taza, tazas|170|3, 25, 2.5||arroz con verduras
+Arroz a la valenciana|plato, platos|350|8, 20, 5
+Paella|plato, platos|350|8, 19, 5||arroz con mariscos
+Risotto|plato, platos|300|4, 22, 6||risotto de champiñones!2
+Arroz chaufa|plato, platos|350|7, 23, 6||arroz chino!2
+Arroz con leche|pocillo, pocillos|160|3.5, 23, 2.5||!2
+Fideos integrales|taza, tazas|140|5.5, 27, 0.8||pasta integral
+Tallarines con salsa de tomate|plato, platos|320|4.5, 22, 2.5||fideos con salsa, espagueti
+Tallarines con salsa boloñesa|plato, platos|350|7.5, 18, 5||fideos con carne, espagueti a la boloñesa
+Tallarines con pesto|plato, platos|300|6, 25, 11!2
+Tallarines a la carbonara|plato, platos|320|8, 23, 11||fettuccine carbonara!2
+Fettuccine Alfredo|plato, platos|320|6.5, 22, 12||pasta alfredo, fideos con crema!2
+Lasaña de carne|trozo, trozos|300|8.5, 12, 8||lasagna!2
+Lasaña de verduras|trozo, trozos|300|6, 13, 6
+Ravioles|taza, tazas|200|8, 25, 6||ravioli
+Canelones|unidad, unidades|120|8, 12, 7||canelón!2
+Macarrones con queso|taza, tazas|200|7.5, 24, 9||mac and cheese!2
+Fideos instantáneos|envase, envases|300|3, 18, 6||ramen instantáneo!3
+Ramen|plato, platos|550|5, 11, 3!2
+Yakisoba|plato, platos|350|6, 18, 5||tallarín saltado, chow mein!2
+Cuscús|taza, tazas|160|3.8, 23, 0.2||couscous
+Mote|taza, tazas|160|3, 25, 0.5||mote de trigo
+Polenta|taza, tazas|200|2, 15, 1.5
+Tortilla de maíz|unidad, unidades|28|5.7, 45, 2.9
+Tortilla de trigo|unidad, unidades|45|8, 50, 7||tortilla mexicana, fajita
+Granola sin azúcar|taza, tazas|100|12, 58, 16
+Cereal azucarado|taza, tazas|35|5, 85, 2!3
+Barra de cereal|unidad, unidades|22|6, 70, 12!2
+Galletas de arroz|unidad, unidades|9|8, 81, 3
+Galletas de agua|unidad, unidades|7|10, 72, 9||galleta soda
+== panes y sándwiches 1
+Pan amasado|pan, panes|100|8, 51, 7
+Pan integral|pan, panes|80|10, 43, 3
+Pan de molde blanco|rebanada, rebanadas|28|8, 49, 3.5
+Dobladita|unidad, unidades|70|8, 50, 14||doblada!2
+Pan frica|pan, panes|85|8.5, 50, 5
+Pan de completo|pan, panes|70|8.5, 50, 5
+Baguette|trozo, trozos|60|9, 55, 1.5
+Croissant|unidad, unidades|55|8, 45, 21||medialuna, cachito!3
+Tostada|unidad, unidades|25|10, 60, 4||pan tostado
+Arepa|unidad, unidades|110|5, 36, 3
+Arepa con queso|unidad, unidades|160|10, 28, 10!2
+Marraqueta con palta|unidad, unidades|160|6.5, 38, 9
+Marraqueta con queso|unidad, unidades|125|12, 45, 7!2
+Pan con huevo|unidad, unidades|160|11, 35, 8||pan con huevo revuelto
+Pan con jamón y queso|unidad, unidades|145|13, 39, 8||sándwich de jamón y queso!2
+Barros Jarpa|unidad, unidades|180|14, 32, 11!2
+Barros Luco|unidad, unidades|250|16, 22, 11||barro luco!2
+Churrasco italiano|unidad, unidades|320|12, 17, 14!2
+Churrasco palta|unidad, unidades|280|14, 19, 11!2
+Chacarero|unidad, unidades|300|13, 18, 7!2
+Lomito italiano|unidad, unidades|340|13, 16, 14!2
+Ave palta|unidad, unidades|230|12, 21, 10||sándwich de pollo palta!2
+Ave mayo|unidad, unidades|210|12, 23, 13||ave pimentón!2
+Sándwich de pollo|unidad, unidades|230|14, 22, 6
+Sándwich de atún|unidad, unidades|200|13, 23, 6
+Sándwich vegetariano|unidad, unidades|220|8, 24, 7
+Wrap de pollo|unidad, unidades|250|12, 20, 7||wrap
+Burrito|unidad, unidades|300|9, 23, 8!2
+Quesadilla|unidad, unidades|140|12, 25, 14!2
+Taco de carne|unidad, unidades|100|10, 17, 9||taco!2
+Shawarma|unidad, unidades|350|10, 18, 9||kebab, döner!2
+Panini|unidad, unidades|220|13, 28, 11!2
+Tostadas francesas|unidad, unidades|75|7, 30, 9!2
+Panqueque|unidad, unidades|50|7, 28, 8||crepe!2
+Panqueque con manjar|unidad, unidades|90|6.5, 42, 9||celestino!3
+Hotcake|unidad, unidades|45|6, 36, 8||pancake!2
+Waffle|unidad, unidades|75|7, 38, 13||gofre!2
+== comida rápida 3
+Completo italiano|unidad, unidades|260|6.5, 18, 17||completo
+As|unidad, unidades|240|10, 20, 13||ass italiano!2
+Hamburguesa con queso|unidad, unidades|240|13, 18, 14||cheeseburger
+Hamburguesa doble|unidad, unidades|320|16, 14, 17
+Hamburguesa casera|unidad, unidades|230|13, 19, 9!2
+Hamburguesa de pollo|unidad, unidades|210|12, 23, 12
+Hamburguesa vegetariana|unidad, unidades|220|8, 25, 8||hamburguesa de legumbres!2
+Pizza de pepperoni|trozo, trozos|115|12, 31, 13||pizza peperoni
+Pizza casera|trozo, trozos|120|11, 31, 8!2
+Pizza napolitana|trozo, trozos|115|10.5, 31, 9
+Calzone|unidad, unidades|300|11, 30, 11
+Nachos con queso|porción, porciones|150|7, 38, 20||nachos
+Corn dog|unidad, unidades|110|8, 28, 14
+Pan de ajo|trozo, trozos|45|8, 42, 17!2
+Empanada de queso al horno|unidad, unidades|130|11, 33, 13!2
+Empanada de verduras|unidad, unidades|150|6, 32, 10||empanada napolitana!2
+Empanadilla china|unidad, unidades|25|8, 24, 7||gyoza, dumpling!2
+Dim sum|unidad, unidades|30|8, 22, 6!2
+== sushi y pescados crudos 1
+Sushi frito|pieza, piezas|32|7, 26, 11||hot roll, roll frito, panko!2
+Sushi con queso crema|pieza, piezas|30|6, 24, 7||california roll, roll con palta!2
+Sashimi|pieza, piezas|20|22, 0, 8
+Nigiri|pieza, piezas|32|9, 22, 2
+Handroll|unidad, unidades|110|8, 24, 7!2
+Poke bowl|plato, platos|400|9, 17, 5||poke
+Ceviche|porción, porciones|180|13, 5, 1.5||cebiche
+== carnes 1
+Lomo liso a la parrilla|trozo, trozos|180|27, 0, 9||bife, churrasco, entrecot
+Lomo vetado|trozo, trozos|200|25, 0, 19!2
+Filete de vacuno|trozo, trozos|160|28, 0, 7||medallón de filete
+Asado de tira|trozo, trozos|150|22, 0, 24||costillar de vacuno!2
+Plateada|trozo, trozos|150|27, 0, 14
+Carne mechada|porción, porciones|130|28, 2, 9
+Estofado de carne|porción, porciones|250|12, 7, 6
+Albóndigas|unidad, unidades|35|16, 8, 13||albóndiga
+Hamburguesa sola de vacuno|unidad, unidades|100|24, 1, 16||carne de hamburguesa
+Milanesa de vacuno|unidad, unidades|150|20, 14, 14||escalopa, escalopa kaiser!2
+Milanesa de pollo|unidad, unidades|150|21, 14, 11||pollo apanado, suprema!2
+Bistec a lo pobre|plato, platos|500|13, 13, 13||lomo a lo pobre, churrasco a lo pobre!3
+Lomo saltado|plato, platos|400|10, 13, 8!2
+Pechuga de pollo cocida|pechuga, pechugas|140|31, 0, 3.6||pollo cocido, pollo desmenuzado
+Trutro de pollo sin piel|trutro, trutros|110|25, 0, 9||trutro cocido
+Pollo al horno|presa, presas|140|26, 1, 11||pollo asado
+Pollo a la mostaza|porción, porciones|180|21, 4, 8
+Pollo al curry|porción, porciones|220|15, 6, 9||curry de pollo
+Pollo con champiñones|porción, porciones|220|17, 4, 8||pollo a la crema!2
+Pollo mongoliano|porción, porciones|250|14, 9, 7||carne mongoliana!2
+Pollo agridulce|porción, porciones|230|14, 18, 8!2
+Brocheta de pollo|unidad, unidades|110|22, 3, 5||anticucho de pollo
+Anticucho|unidad, unidades|140|19, 3, 13||brocheta de carne!2
+Pavo a la plancha|porción, porciones|130|29, 0, 3||pechuga de pavo
+Pavo al horno|porción, porciones|140|28, 0, 6
+Costillar de cerdo|trozo, trozos|180|24, 1, 24||costillitas, ribs!2
+Lomo de cerdo|trozo, trozos|140|28, 0, 9
+Pernil de cerdo|porción, porciones|200|24, 0, 18!2
+Pulled pork|porción, porciones|130|20, 9, 12||cerdo desmechado!2
+Arrollado huaso|tajada, tajadas|80|20, 1, 20||arrollado de cerdo!2
+Cordero asado|trozo, trozos|150|25, 0, 19!2
+Hígado de vacuno|bistec, bistecs|120|27, 5, 5
+Guatitas a la jardinera|plato, platos|300|10, 7, 5||guatitas
+Lengua|tajada, tajadas|60|19, 0, 22||lengua nogada!2
+== embutidos 3
+Jamón de cerdo|lámina, láminas|22|17, 3, 5||jamón, jamón pierna!2
+Jamón acaramelado|lámina, láminas|22|18, 5, 4!2
+Jamón serrano|lámina, láminas|15|30, 0, 13!2
+Salame|lámina, láminas|8|22, 2, 35||salami
+Mortadela|lámina, láminas|20|14, 5, 22
+Tocino|lámina, láminas|10|34, 1, 42||bacon, panceta
+Choricillo|unidad, unidades|40|15, 2, 29||chorizo
+Prieta|unidad, unidades|90|14, 6, 25||morcilla
+Pepperoni|lámina, láminas|5|21, 2, 44
+Paté|cucharada, cucharadas|15|12, 5, 25
+Vienesa de pavo|unidad, unidades|45|13, 5, 12||salchicha de pavo!2
+== pescados y mariscos 1
+Reineta a la plancha|filete, filetes|150|23, 0, 4
+Merluza al horno|filete, filetes|150|19, 0, 3||merluza
+Congrio|filete, filetes|170|19, 0, 2
+Tilapia|filete, filetes|130|26, 0, 3
+Atún fresco|filete, filetes|140|29, 0, 2
+Jurel en lata|lata, latas|280|21, 0, 9
+Sardinas en lata|lata, latas|85|24, 0, 11
+Salmón ahumado|lámina, láminas|20|20, 0, 8
+Camarones|unidad, unidades|10|22, 0.5, 1||camarón
+Camarones al ajillo|porción, porciones|150|18, 2, 10||pil pil
+Choritos|unidad, unidades|8|20, 6, 4||mejillones
+Machas a la parmesana|unidad, unidades|20|14, 4, 12!2
+Pulpo|porción, porciones|120|25, 4, 2
+Jaiba|porción, porciones|100|18, 0, 1.5||cangrejo
+Pastel de jaiba|pocillo, pocillos|220|10, 9, 9||chupe de jaiba!2
+Paila marina|plato, platos|400|9, 4, 2||mariscal caliente
+Kanikama|barra, barras|17|8, 15, 0.8!2
+== huevos 1
+Huevo cocido|unidad, unidades|50|12.6, 1.1, 10.6||huevo duro
+Huevo frito|unidad, unidades|50|13, 0.8, 15
+Huevos revueltos|porción, porciones|100|12, 1.5, 13||huevo revuelto, paila de huevos
+Omelette|unidad, unidades|130|12, 1.5, 12||omelet
+Omelette con jamón y queso|unidad, unidades|170|14, 2, 14!2
+Tortilla de verduras|trozo, trozos|150|6.5, 8, 7||tortilla de acelga, tortilla de zanahoria
+Tortilla española|trozo, trozos|150|5.5, 14, 9||tortilla de papas
+Clara de huevo|unidad, unidades|33|11, 0.7, 0.2
+Quiche|trozo, trozos|140|9, 17, 17!2
+Budín de verduras|trozo, trozos|150|6, 9, 7||budín de zapallitos, budín de acelga
+== platos caseros 1
+Porotos con riendas|plato, platos|400|6, 16, 3
+Porotos granados|plato, platos|400|5, 17, 2.5
+Lentejas guisadas|plato, platos|380|6.5, 16, 2.5||lentejas con arroz
+Garbanzos guisados|plato, platos|380|6.5, 18, 4
+Pastel de choclo|pocillo, pocillos|400|7.5, 18, 7!2
+Humita|unidad, unidades|200|4, 24, 6||humitas
+Carbonada|plato, platos|450|5, 8, 2.5
+Ajiaco|plato, platos|400|6, 9, 3
+Valdiviano|plato, platos|400|5, 8, 3
+Cazuela de pollo|plato, platos|450|6, 8, 3||cazuela de ave
+Cazuela de vacuno|plato, platos|450|6.5, 8, 3.5
+Guiso de verduras|plato, platos|300|3, 9, 3|v||guiso de zapallo italiano
+Guiso de acelga|plato, platos|280|3.5, 7, 4|v
+Zapallitos rellenos|unidad, unidades|200|6, 6, 5||zapallo italiano relleno
+Pimentón relleno|unidad, unidades|200|6, 9, 5
+Tomate relleno|unidad, unidades|220|6, 6, 8||tomate relleno con atún
+Palta reina|unidad, unidades|180|8, 7, 15||palta rellena
+Tomaticán|plato, platos|300|4, 9, 4
+Curanto|plato, platos|550|13, 9, 8||pulmay!2
+Chapalele|unidad, unidades|90|3, 36, 4!2
+Milcao|unidad, unidades|100|4, 32, 12!2
+Ají de gallina|plato, platos|350|9, 15, 8!2
+Causa|porción, porciones|200|5, 16, 7||causa limeña
+Feijoada|plato, platos|400|9, 10, 8!2
+Fajitas de pollo|porción, porciones|250|11, 16, 6
+Chili con carne|taza, tazas|250|8, 9, 5
+Tofu|porción, porciones|100|12, 2, 7
+Seitán|porción, porciones|100|24, 6, 2
+Carne de soya|taza, tazas|100|15, 10, 1||proteína de soya
+== sopas y cremas 1
+Sopa de verduras|plato, platos|350|1.5, 6, 1|v
+Sopa de pollo|plato, platos|350|4, 5, 1.5
+Consomé|taza, tazas|250|2, 1, 0.5||caldo
+Crema de zapallo|plato, platos|350|1.5, 8, 3|v||sopa de zapallo
+Crema de espárragos|plato, platos|350|2, 6, 3.5
+Crema de champiñones|plato, platos|350|2, 6, 5||sopa crema de champiñones!2
+Crema de verduras|plato, platos|350|1.6, 7, 2.5|v
+Sopa de sobre|plato, platos|300|1, 6, 0.6||sopa instantánea!3
+Gazpacho|plato, platos|300|1, 5, 2.5|v
+== verduras 1
+Ensalada chilena|plato, platos|170|1, 5, 3|v||tomate con cebolla
+Ensalada césar|plato, platos|250|7, 6, 11||ensalada césar con pollo!2
+Ensalada griega|plato, platos|220|4, 5, 8|v
+Ensalada rusa|taza, tazas|180|2.5, 11, 9!2
+Ensalada de repollo|taza, tazas|90|1.2, 6, 2|v||repollo
+Coleslaw|taza, tazas|120|1.2, 11, 11||ensalada americana!2
+Ensalada de betarraga|taza, tazas|140|1.7, 10, 0.3|v||betarraga, remolacha
+Ensalada de porotos verdes|taza, tazas|125|1.9, 7, 0.4|v||porotos verdes, judías verdes
+Ensalada de apio|taza, tazas|100|0.8, 3, 0.2|v||apio, apio palta
+Ensalada de quinoa|plato, platos|250|4, 17, 5
+Ensalada de fideos|taza, tazas|180|4.5, 21, 6!2
+Tabulé|taza, tazas|160|3, 14, 6
+Rúcula|taza, tazas|20|2.6, 3.7, 0.7|v
+Espinaca|taza, tazas|30|2.9, 3.6, 0.4|v
+Espinaca cocida|taza, tazas|180|3, 3.8, 0.3|v
+Acelga cocida|taza, tazas|175|1.9, 4.1, 0.1|v||acelga
+Kale|taza, tazas|60|3, 6, 0.8|v
+Pepino|taza, tazas|105|0.7, 3.6, 0.1|v||ensalada de pepino
+Cebolla|unidad, unidades|110|1.1, 9.3, 0.1|v
+Cebolla caramelizada|cucharada, cucharadas|20|1.2, 18, 5
+Cebolla frita crujiente|cucharada, cucharadas|7|6, 40, 44!3
+Pimentón|unidad, unidades|120|1, 6, 0.3|v||morrón, pimiento
+Champiñones|taza, tazas|100|3, 3.3, 0.4|v||champiñón, setas
+Champiñones salteados|taza, tazas|110|3.5, 4, 5|v
+Zapallo italiano|taza, tazas|150|1.2, 3, 0.4|v||zucchini, calabacín
+Berenjena|taza, tazas|100|1, 6, 0.2|v||berenjena asada
+Coliflor|taza, tazas|125|1.9, 5, 0.3|v
+Coliflor gratinada|taza, tazas|180|6, 7, 8!2
+Espárragos|unidad, unidades|16|2.2, 4, 0.2|v||espárrago
+Arvejas|taza, tazas|160|5.4, 14, 0.4|v
+Habas|taza, tazas|170|7.6, 20, 0.4|v
+Alcachofa|unidad, unidades|120|3.3, 11, 0.3|v
+Palmitos|unidad, unidades|35|2.5, 4.5, 0.6|v||palmito
+Rabanito|taza, tazas|115|0.7, 3.4, 0.1|v||rábano
+Repollitos de Bruselas|taza, tazas|155|2.6, 7, 0.5|v
+Tomate cherry|unidad, unidades|15|0.9, 3.9, 0.2|v
+Tomate asado|unidad, unidades|110|1, 5, 2|v
+Verduras al vapor|taza, tazas|150|2, 7, 0.3|v
+Verduras asadas|taza, tazas|150|2, 9, 4|v||verduras grilladas
+Primavera de verduras|taza, tazas|150|3, 12, 0.5|v||mix de verduras, jardinera
+Aceitunas|unidad, unidades|5|0.9, 5, 14||aceituna
+Pickles|cucharada, cucharadas|20|0.6, 3, 0.2||pepinillos, encurtidos
+Chucrut|cucharada, cucharadas|25|0.9, 4, 0.1
+Algas nori|lámina, láminas|3|40, 35, 3
+== frutas 1
+Pera|unidad, unidades|170|0.4, 15, 0.1|v
+Durazno|unidad, unidades|150|0.9, 9.5, 0.3|v||melocotón
+Nectarín|unidad, unidades|140|1.1, 10.5, 0.3|v||nectarina
+Damasco|unidad, unidades|35|1.4, 11, 0.4|v
+Ciruela|unidad, unidades|65|0.7, 11.4, 0.3|v
+Kiwi|unidad, unidades|75|1.1, 14.5, 0.5|v
+Mandarina|unidad, unidades|90|0.8, 13.3, 0.3|v||clementina
+Pomelo|unidad, unidades|230|0.8, 10.5, 0.1|v
+Limón|unidad, unidades|60|1.1, 9, 0.3
+Piña|rodaja, rodajas|85|0.5, 13, 0.1|v
+Mango|taza, tazas|165|0.8, 15, 0.4|v
+Papaya|taza, tazas|145|0.5, 11, 0.3|v
+Melón|tajada, tajadas|160|0.8, 8, 0.2|v||melón tuna
+Tuna|unidad, unidades|100|0.7, 9.6, 0.5|v
+Chirimoya|unidad, unidades|250|1.6, 17.7, 0.7|v
+Cerezas|taza, tazas|140|1.1, 16, 0.2|v||cereza, guindas
+Arándanos|taza, tazas|145|0.7, 14.5, 0.3|v||arándano
+Frambuesas|taza, tazas|125|1.2, 12, 0.7|v||frambuesa
+Moras|taza, tazas|145|1.4, 9.6, 0.5|v||mora
+Granada|unidad, unidades|150|1.7, 19, 1.2|v
+Higo|unidad, unidades|50|0.8, 19, 0.3|v||breva
+Caqui|unidad, unidades|165|0.6, 18.6, 0.2|v
+Membrillo|unidad, unidades|120|0.4, 15, 0.1|v
+Coco|trozo, trozos|45|3.3, 15, 33
+Ensalada de frutas|taza, tazas|170|0.7, 13, 0.2|v||macedonia, tutti frutti
+Manzana cocida|unidad, unidades|160|0.3, 16, 0.2|v||compota
+Pasas|puñado, puñados|30|3, 79, 0.5
+Huesillos|unidad, unidades|25|3.6, 61, 0.8
+Mote con huesillo|vaso, vasos|400|1.2, 24, 0.2!2
+Dátil|unidad, unidades|15|2, 75, 0.3||dátiles
+Duraznos en conserva|mitad, mitades|50|0.5, 18, 0.1||fruta en conserva!2
+== lácteos 1
+Leche semidescremada|vaso, vasos|200|3.4, 4.9, 1.6
+Leche sin lactosa|vaso, vasos|200|3.3, 4.8, 1.5
+Leche con chocolate|vaso, vasos|200|3.2, 11, 1.8||milo, leche chocolatada!2
+Leche de almendras|vaso, vasos|200|0.5, 1, 1.2||bebida vegetal
+Leche de avena|vaso, vasos|200|1, 7, 1.5
+Leche de soya|vaso, vasos|200|3.2, 3, 1.8
+Yogur natural|unidad, unidades|150|4, 6, 2
+Yogur con cereal|unidad, unidades|140|4.5, 20, 2.5!2
+Kéfir|vaso, vasos|200|3.5, 4.5, 2
+Queso gauda|lámina, láminas|25|25, 2, 27||queso laminado!2
+Queso mantecoso|lámina, láminas|25|22, 2, 28!2
+Queso mozzarella|porción, porciones|30|22, 2, 20||mozzarella!2
+Queso cheddar|lámina, láminas|20|23, 3, 31!2
+Queso parmesano|cucharada, cucharadas|7|36, 4, 28||queso rallado!2
+Queso crema|cucharada, cucharadas|15|6, 5, 31||philadelphia!2
+Queso azul|porción, porciones|30|21, 2, 29||roquefort!2
+Queso de cabra|porción, porciones|30|19, 1, 24!2
+Queso fresco|trozo, trozos|40|17, 3, 18
+Ricota|cucharada, cucharadas|25|11, 4, 9||ricotta
+Queso cottage|taza, tazas|210|11, 3.4, 4
+== aderezos caseros y grasas buenas 1
+Aceite de oliva|cucharada, cucharadas|13|0, 0, 100
+Vinagreta|cucharada, cucharadas|15|0.1, 4, 35||aliño
+Limón y sal|cucharada, cucharadas|15|0.3, 7, 0||jugo de limón
+Pebre|cucharada, cucharadas|20|0.8, 5, 4||pebre chileno
+Chancho en piedra|cucharada, cucharadas|20|0.9, 5, 3
+Chimichurri|cucharada, cucharadas|15|1, 4, 35
+Guacamole|cucharada, cucharadas|20|1.8, 8, 14
+Hummus|cucharada, cucharadas|20|7.5, 15, 10
+Salsa de tomate|cucharada, cucharadas|20|1.4, 6, 1||salsa pomodoro, salsa marinara
+Salsa boloñesa|cucharón, cucharones|80|8, 6, 6
+Salsa de yogur|cucharada, cucharadas|15|4, 5, 2||salsa tzatziki, tzatziki
+Salsa mexicana|cucharada, cucharadas|20|1, 5, 0.3||pico de gallo, salsa picada
+Salsa verde|cucharada, cucharadas|15|1, 4, 10
+Salsa de soya|cucharada, cucharadas|15|8, 5, 0.1||soya, salsa soja
+Mostaza|cucharadita, cucharaditas|5|4, 6, 4
+Ají|cucharadita, cucharaditas|5|1, 7, 1||salsa picante, tabasco
+Salsa pesto|cucharada, cucharadas|15|5, 5, 45||pesto
+Semillas de chía|cucharada, cucharadas|12|17, 42, 31||chía
+Linaza|cucharada, cucharadas|10|18, 29, 42
+Semillas de zapallo|puñado, puñados|25|30, 11, 49
+Semillas de maravilla|puñado, puñados|25|21, 20, 51||maravilla
+Nueces|puñado, puñados|30|15, 14, 65||nuez
+Pistachos|puñado, puñados|30|20, 28, 45
+Castañas de cajú|puñado, puñados|30|18, 30, 44||cajú
+Avellanas|puñado, puñados|30|15, 17, 61
+Mix de frutos secos|puñado, puñados|30|15, 35, 38||mix salado
+== salsas 2
+Salsa de champiñones|cucharada, cucharadas|20|2.2, 5, 9||salsa champiñones, salsa champiñón
+Salsa blanca|cucharada, cucharadas|20|3.5, 9, 9||bechamel, salsa bechamel
+Salsa de crema|cucharada, cucharadas|20|2, 5, 18||salsa a la crema
+Salsa a la pimienta|cucharada, cucharadas|20|2, 6, 12||salsa pimienta
+Salsa de cebolla|cucharada, cucharadas|20|1.5, 8, 7
+Salsa de vino|cucharada, cucharadas|20|1, 6, 4||salsa al vino tinto
+Salsa de carne|cucharada, cucharadas|20|1.8, 5, 5||gravy, jugo de carne
+Salsa alcaparra|cucharada, cucharadas|15|1, 5, 14
+Salsa holandesa|cucharada, cucharadas|15|3, 2, 45
+Salsa mostaza miel|cucharada, cucharadas|15|1.5, 25, 20||honey mustard
+Salsa barbecue|cucharada, cucharadas|17|0.8, 41, 0.6||bbq, barbacoa
+Salsa teriyaki|cucharada, cucharadas|18|6, 16, 0
+Salsa agridulce|cucharada, cucharadas|17|0.3, 35, 0.2
+Salsa unagi|cucharada, cucharadas|17|3, 45, 0||salsa acevichada dulce
+Salsa acevichada|cucharada, cucharadas|15|2, 5, 35
+Salsa huancaína|cucharada, cucharadas|20|6, 8, 17||huancaina
+Salsa de queso azul|cucharada, cucharadas|15|3, 5, 40||salsa roquefort
+Salsa curry|cucharada, cucharadas|20|1.5, 7, 9
+Salsa de maní|cucharada, cucharadas|16|12, 20, 32
+Salsa rosada de tomate|cucharón, cucharones|80|2.2, 7, 8
+Mantequilla de ajo|cucharadita, cucharaditas|5|1, 2, 75
+Margarina|cucharadita, cucharaditas|5|0.2, 0.7, 70
+Crema de leche|cucharada, cucharadas|15|2.2, 3.5, 30||crema
+Crema ácida|cucharada, cucharadas|15|2.4, 4.6, 19||sour cream
+Mayonesa light|cucharada, cucharadas|15|0.5, 9, 25
+Ketchup|cucharada, cucharadas|17|1, 27, 0.2
+Miel|cucharadita, cucharaditas|7|0.3, 82, 0
+Hoisin|cucharada, cucharadas|16|3, 44, 3
+== salsas cargadas 3
+Salsa queso cheddar|cucharada, cucharadas|20|6, 8, 19||salsa cheddar, cheddar fundido, salsa de queso
+Salsa cuatro quesos|cucharada, cucharadas|20|7, 6, 20||salsa cuatro quesos
+Salsa tártara|cucharada, cucharadas|15|1, 8, 45
+Salsa golf|cucharada, cucharadas|15|0.8, 12, 45||salsa rosada, mil islas
+Alioli|cucharada, cucharadas|15|0.8, 3, 72||mayonesa de ajo, salsa de ajo
+Mayo de palta|cucharada, cucharadas|15|1, 4, 45
+Salsa césar|cucharada, cucharadas|15|2, 4, 50||aderezo césar
+Salsa ranch|cucharada, cucharadas|15|1, 6, 48||aderezo ranch
+Salsa big burger|cucharada, cucharadas|15|1, 14, 40||salsa de la casa
+== dulces 3
+Kuchen|trozo, trozos|130|4.5, 40, 12||kuchen de manzana, kuchen de nuez
+Pie de limón|trozo, trozos|120|4.5, 43, 12
+Torta|trozo, trozos|120|4.5, 45, 16||torta de chocolate, pastel
+Torta tres leches|trozo, trozos|150|5.5, 34, 10
+Torta mil hojas|trozo, trozos|110|5, 50, 20
+Cheesecake|trozo, trozos|120|6, 27, 23
+Tiramisú|porción, porciones|130|5, 28, 17
+Brownie|trozo, trozos|60|5, 50, 22
+Muffin|unidad, unidades|90|5.5, 50, 17||magdalena
+Cupcake|unidad, unidades|70|4, 55, 18
+Dona|unidad, unidades|60|5, 48, 23||donut, rosquilla
+Berlín|unidad, unidades|90|6, 46, 14||berlín con crema
+Alfajor|unidad, unidades|45|5, 62, 18
+Chilenito|unidad, unidades|40|4.5, 68, 10
+Cuchuflí|unidad, unidades|20|5, 70, 14
+Empolvado|unidad, unidades|50|5, 60, 10
+Galletas con chispas de chocolate|unidad, unidades|15|5.5, 64, 24||cookie, cookies
+Galletas rellenas|unidad, unidades|12|5, 70, 21||oreo, galletón
+Galletas de avena|unidad, unidades|18|7, 66, 17!2
+Oblea|unidad, unidades|20|5, 63, 26
+Leche asada|pocillo, pocillos|140|5, 21, 4!2
+Flan|pocillo, pocillos|120|4, 22, 3.5!2
+Sémola con leche|pocillo, pocillos|150|3.6, 21, 2.5!2
+Jalea|pocillo, pocillos|120|1.4, 15, 0||gelatina!2
+Jalea sin azúcar|pocillo, pocillos|120|1.5, 0.7, 0
+Postre de leche|unidad, unidades|120|3, 20, 3||compota de leche, chandelle!2
+Mousse de chocolate|pocillo, pocillos|90|5, 27, 16
+Helado de agua|unidad, unidades|70|0, 23, 0!2
+Helado de paleta con chocolate|unidad, unidades|75|4, 27, 21
+Paleta helada de crema|unidad, unidades|65|3, 26, 12
+Sundae|vaso, vasos|170|3.8, 30, 8
+Chocolate bitter|cuadrado, cuadrados|10|8, 40, 43||chocolate negro!2
+Bombón|unidad, unidades|12|6, 58, 29||trufa
+Barra de chocolate|unidad, unidades|45|6, 60, 25
+Super 8|unidad, unidades|29|6, 62, 28
+Caramelo|unidad, unidades|6|0, 97, 0||dulce
+Gomitas|puñado, puñados|30|6, 78, 0||gomas
+Marshmallow|unidad, unidades|7|2, 81, 0||malvavisco
+Algodón de azúcar|unidad, unidades|30|0, 98, 0
+Crema chantilly|cucharada, cucharadas|10|2, 13, 30
+Crema de avellanas|cucharada, cucharadas|18|6, 57, 31||nutella
+Salsa de chocolate|cucharada, cucharadas|18|2, 60, 3
+Salsa de caramelo|cucharada, cucharadas|18|1, 65, 6
+Leche condensada|cucharada, cucharadas|20|8, 55, 8
+Dulce de membrillo|tajada, tajadas|30|0.4, 65, 0.1!2
+Pan de pascua|trozo, trozos|80|6, 58, 13
+Rosca de reyes|trozo, trozos|80|7, 52, 11
+Roll de canela|unidad, unidades|100|6, 50, 14||cinnamon roll
+== snacks salados 3
+Papas chips|puñado, puñados|25|6.5, 52, 34||papas fritas de bolsa, lays
+Ramitas|puñado, puñados|25|8, 62, 20
+Suflés|puñado, puñados|20|6, 58, 32||cheezels, cheetos
+Doritos|puñado, puñados|25|7, 60, 25||tortilla chips
+Cabritas saladas|taza, tazas|10|9, 58, 27||cabritas, popcorn, palomitas!2
+Cabritas dulces|taza, tazas|20|4, 80, 12
+Cabritas sin aceite|taza, tazas|8|13, 74, 4.5!1
+Maní salado|puñado, puñados|30|26, 16, 49!2
+Maní confitado|puñado, puñados|30|12, 58, 24
+Galletas saladas|unidad, unidades|5|8, 62, 20||crackers!2
+Charqui|puñado, puñados|25|50, 5, 6!2
+Barra de proteína|unidad, unidades|50|35, 38, 12!2
+== bebidas sin azúcar 1
+Agua|vaso, vasos|200|0, 0, 0
+Agua con gas|vaso, vasos|200|0, 0, 0
+Agua con limón|vaso, vasos|200|0, 0.8, 0
+Té verde|taza, tazas|200|0, 0.2, 0
+Agua de hierbas|taza, tazas|200|0, 0.2, 0||infusión, manzanilla
+Mate|taza, tazas|200|0.3, 0.5, 0
+Espresso|taza, tazas|40|0.1, 0.3, 0||café expreso
+Cortado|taza, tazas|120|2, 3, 1.2
+Capuchino|taza, tazas|220|3, 4.5, 2.8||cappuccino
+Latte|vaso, vasos|300|3, 4.5, 2.8
+Batido de proteína|vaso, vasos|300|8.5, 4, 1.5
+Batido de frutas|vaso, vasos|300|1.5, 13, 0.6||smoothie
+Leche con plátano|vaso, vasos|300|2.8, 12, 1.5||plátano con leche
+Jugo de naranja natural|vaso, vasos|200|0.7, 10, 0.2||jugo de naranja
+Jugo verde|vaso, vasos|250|1, 8, 0.2
+== bebidas azucaradas 3
+Coca-Cola|vaso, vasos|200|0, 10.6, 0||cola, bebida cola
+Bebida en lata|lata, latas|350|0, 10.6, 0||lata de bebida
+Néctar|vaso, vasos|200|0.2, 10.5, 0||jugo en caja
+Jugo en polvo|vaso, vasos|200|0, 2, 0||zuko, jugo de sobre!2
+Té helado|vaso, vasos|200|0, 7.5, 0||ice tea
+Bebida energética|lata, latas|250|0.4, 11, 0||red bull, monster
+Bebida isotónica|botella, botellas|500|0, 6, 0||gatorade, powerade!2
+Agua saborizada|vaso, vasos|200|0, 4, 0!2
+Milkshake|vaso, vasos|300|3.6, 20, 5||batido de helado, malteada
+Frappuccino|vaso, vasos|350|2, 15, 4.5||frappé
+Chocolate caliente|taza, tazas|250|3.5, 12, 3.5
+Limonada|vaso, vasos|250|0.1, 9, 0!2

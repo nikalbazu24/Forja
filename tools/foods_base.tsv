@@ -1,0 +1,79 @@
+Marraqueta	base	1	pan	panes	100.0	270.0	9.0	56.0	1.0	0	1	
+Hallulla	base	1	pan	panes	90.0	280.0	8.0	50.0	5.0	0	1	pan
+Pan de molde integral	base	1	rebanada	rebanadas	30.0	75.0	3.5	13.0	1.0	0	1	
+Pan pita	base	1	pan	panes	60.0	165.0	5.5	33.0	0.7	0	1	
+Avena	base	1	taza	tazas	80.0	300.0	10.0	54.0	6.0	0	0.5	
+Cereal	base	2	taza	tazas	30.0	115.0	2.0	25.0	0.8	0	1	
+Granola	base	2	taza	tazas	100.0	460.0	10.0	64.0	18.0	0	0.5	
+Arroz cocido	base	1	taza	tazas	160.0	205.0	4.0	45.0	0.4	0	1	arroz, arroz blanco
+Fideos cocidos	base	1	taza	tazas	140.0	220.0	8.0	43.0	1.3	0	1	fideos, tallarines, pasta, espagueti cocido
+Quinoa cocida	base	1	taza	tazas	185.0	220.0	8.0	39.0	3.6	0	1	
+Papas cocidas	base	1	unidad	unidades	150.0	130.0	3.0	30.0	0.2	0	1	papa cocida, papas
+Puré de papas	base	1	taza	tazas	210.0	220.0	4.0	35.0	8.0	0	1	puré
+Papas fritas	base	3	porción	porciones	120.0	370.0	4.0	48.0	18.0	0	1	papas fritas de local
+Porotos	base	1	taza	tazas	180.0	225.0	15.0	40.0	1.0	0	1	
+Lentejas	base	1	taza	tazas	200.0	230.0	18.0	40.0	0.8	0	1	
+Garbanzos	base	1	taza	tazas	165.0	270.0	14.5	45.0	4.2	0	1	
+Choclo	base	1	taza	tazas	165.0	160.0	5.0	34.0	2.0	2.0	1	maíz
+Pollo a la plancha	base	1	pechuga	pechugas	150.0	250.0	46.0	0.0	5.5	0	1	pollo, pechuga de pollo a la plancha
+Pollo asado con piel	base	1	trutro	trutros	130.0	290.0	31.0	0.0	18.0	0	1	trutro de pollo
+Carne de vacuno	base	1	bistec	bistecs	130.0	270.0	35.0	0.0	14.0	0	1	carne, bistec, bistec a la plancha
+Carne molida	base	1	porción	porciones	100.0	250.0	26.0	0.0	15.0	0	1	
+Cerdo	base	1	chuleta	chuletas	130.0	300.0	34.0	0.0	18.0	0	1	chuleta, chuleta de cerdo
+Pescado a la plancha	base	1	filete	filetes	150.0	190.0	36.0	0.0	4.0	0	1	pescado
+Salmón	base	1	filete	filetes	150.0	310.0	33.0	0.0	19.0	0	1	
+Atún en lata	base	1	lata	latas	110.0	125.0	28.0	0.0	1.0	0	1	
+Huevo	base	1	unidad	unidades	50.0	72.0	6.3	0.4	5.0	0	1	huevos
+Jamón de pavo	base	2	lámina	láminas	20.0	22.0	3.5	0.6	0.6	0	1	
+Vienesa	base	3	unidad	unidades	45.0	130.0	5.0	2.0	11.0	0	1	salchicha
+Longaniza	base	3	unidad	unidades	80.0	260.0	12.0	2.0	23.0	0	1	
+Leche descremada	base	1	vaso	vasos	200.0	70.0	7.0	10.0	0.3	0	1	
+Leche entera	base	1	vaso	vasos	200.0	125.0	6.5	9.6	6.6	0	1	leche
+Yogur	base	1	unidad	unidades	125.0	100.0	5.0	16.0	1.8	0	1	
+Yogur griego	base	1	unidad	unidades	115.0	85.0	10.0	5.0	2.5	0	1	
+Queso	base	2	lámina	láminas	25.0	90.0	6.0	0.5	7.0	0	1	
+Quesillo	base	1	rebanada	rebanadas	40.0	40.0	5.0	1.5	1.6	0	1	
+Proteína en polvo	base	1	medida	medidas	30.0	120.0	24.0	3.0	1.5	0	1	
+Palta	base	1	palta	paltas	150.0	240.0	3.0	13.0	22.0	1.8	0.5	aguacate, palta molida
+Tomate	base	1	unidad	unidades	120.0	22.0	1.0	4.7	0.2	1.5	1	tomates
+Lechuga	base	1	taza	tazas	50.0	8.0	0.6	1.5	0.1	0.6	1	
+Ensalada mixta	base	1	plato	platos	150.0	40.0	2.0	8.0	0.4	1.9	1	ensalada, ensalada surtida
+Zanahoria	base	1	unidad	unidades	80.0	33.0	0.7	7.7	0.2	1.0	1	zanahoria rallada
+Brócoli	base	1	taza	tazas	150.0	52.0	3.5	10.0	0.6	1.9	1	
+Verduras salteadas	base	1	taza	tazas	150.0	90.0	3.0	12.0	4.0	1.9	1	
+Zapallo	base	1	taza	tazas	200.0	60.0	2.0	14.0	0.3	2.0	1	
+Plátano	base	1	unidad	unidades	120.0	105.0	1.3	27.0	0.4	1.5	1	
+Manzana	base	1	unidad	unidades	170.0	90.0	0.4	24.0	0.3	2.0	1	
+Naranja	base	1	unidad	unidades	150.0	70.0	1.4	17.0	0.2	1.9	1	
+Uvas	base	1	taza	tazas	150.0	104.0	1.1	27.0	0.2	1.9	1	
+Frutillas	base	1	taza	tazas	150.0	48.0	1.0	12.0	0.5	1.9	1	
+Sandía	base	1	tajada	tajadas	280.0	85.0	1.7	21.0	0.4	3.0	1	
+Aceite	base	1	cucharada	cucharadas	13.0	118.0	0.0	0.0	13.5	0	1	aceite vegetal
+Mayonesa	base	3	cucharada	cucharadas	14.0	95.0	0.1	0.4	10.3	0	1	
+Mantequilla	base	2	cucharadita	cucharaditas	5.0	36.0	0.0	0.0	4.1	0	1	
+Azúcar	base	3	cucharadita	cucharaditas	4.0	16.0	0.0	4.0	0.0	0	1	
+Mermelada	base	2	cucharada	cucharadas	20.0	50.0	0.1	13.0	0.0	0	1	
+Manjar	base	3	cucharada	cucharadas	20.0	63.0	1.4	11.0	1.5	0	1	
+Mantequilla de maní	base	1	cucharada	cucharadas	16.0	95.0	4.0	3.0	8.0	0	1	
+Maní	base	1	puñado	puñados	30.0	170.0	7.7	4.8	14.8	0	1	
+Almendras	base	1	puñado	puñados	30.0	174.0	6.3	6.5	15.0	0	1	
+Chocolate	base	3	cuadrado	cuadrados	10.0	54.0	0.7	6.0	3.1	0	1	
+Galletas dulces	base	3	unidad	unidades	12.0	58.0	0.7	8.4	2.4	0	1	
+Queque	base	3	trozo	trozos	70.0	260.0	4.0	36.0	11.0	0	1	bizcocho
+Helado	base	3	bola	bolas	65.0	135.0	2.3	16.0	7.0	0	1	
+Empanada de pino	base	2	unidad	unidades	230.0	560.0	20.0	62.0	26.0	0	1	
+Completo	base	3	unidad	unidades	230.0	560.0	15.0	45.0	36.0	0	1	
+Hamburguesa	base	3	unidad	unidades	220.0	540.0	27.0	41.0	29.0	0	1	
+Pizza	base	3	trozo	trozos	110.0	295.0	12.0	34.0	12.0	0	1	pizza de queso
+Sushi	base	2	pieza	piezas	30.0	48.0	1.6	7.5	1.2	0	1	
+Sopaipilla	base	3	unidad	unidades	55.0	190.0	3.0	25.0	9.0	0	1	
+Cazuela	base	1	plato	platos	450.0	370.0	28.0	42.0	10.0	1.0	1	
+Charquicán	base	1	plato	platos	350.0	380.0	20.0	45.0	13.0	1.5	1	
+Café solo	base	1	taza	tazas	200.0	3.0	0.2	0.0	0.0	0	1	café
+Café con leche	base	1	taza	tazas	250.0	85.0	5.0	8.0	3.5	0	1	
+Té	base	1	taza	tazas	200.0	2.0	0.0	0.5	0.0	0	1	
+Bebida	base	3	vaso	vasos	200.0	84.0	0.0	21.0	0.0	0	1	gaseosa, refresco
+Bebida sin azúcar	base	2	vaso	vasos	200.0	1.0	0.0	0.0	0.0	0	1	bebida zero, coca zero, coca-cola zero
+Jugo natural	base	1	vaso	vasos	200.0	90.0	1.0	21.0	0.3	0	1	
+Cerveza	base	2	lata	latas	350.0	150.0	1.5	13.0	0.0	0	1	
+Vino	base	2	copa	copas	150.0	125.0	0.1	4.0	0.0	0	1	

@@ -74,7 +74,11 @@ private val levelColor get() = listOf(Fx.Lime, Fx.Gold, Fx.Pink)
 private val esFood = Locale("es", "CL")
 
 /** Una comida mientras se anota o se corrige. */
-data class Draft(val id: Long = 0, val slot: Int, val name: String = "", val level: Int = 0, val items: List<FoodItem> = emptyList(), val photo: String = "", val createdAt: Long = System.currentTimeMillis())
+data class Draft(val id: Long = 0, val slot: Int, val name: String = "", val level: Int = 0, val items: List<FoodItem> = emptyList(), val photo: String = "", val createdAt: Long = System.currentTimeMillis(),
+    /** La marca sale sola del catálogo, hasta que la cambias a mano. */
+    val auto: Boolean = true) {
+    fun with(l: List<FoodItem>) = copy(items = l, level = if (auto) MealRules.autoLevel(l) else level)
+}
 
 private sealed interface FoodStep {
     data class Add(val slot: Int) : FoodStep
@@ -116,7 +120,7 @@ fun FoodScreen(nav: NavController) {
         step = FoodStep.Scan(slot, photo)
         job?.cancel()
         job = scope.launch {
-            step = try { val g = call(repo.settings.foodWho()); FoodStep.Edit(Draft(slot = slot, name = g.name, items = g.items, photo = photo)) }
+            step = try { val g = call(repo.settings.foodWho()); FoodStep.Edit(Draft(slot = slot, name = g.name, photo = photo).with(g.items)) }
             catch (e: CancellationException) { throw e }
             catch (e: FoodException) { FoodStep.Failed(slot, photo, e.message.orEmpty()) { guess(slot, photo, call) } }
             catch (_: Exception) { FoodStep.Failed(slot, photo, "No se pudo leer la comida. Prueba de nuevo o anótala a mano.") { guess(slot, photo, call) } }
@@ -158,7 +162,7 @@ fun FoodScreen(nav: NavController) {
                 Summary(list, p, f, com.forja.app.domain.HealthRules.food(watch.firstOrNull { it.epochDay == date.toEpochDay() }, watchPrefs, f))
                 (0..4).forEach { slot ->
                     val here = list.filter { it.slot == slot }
-                    here.forEach { m -> MealCard(m, f.showKcal(p)) { step = FoodStep.Edit(Draft(m.id, m.slot, m.name, m.level, MealRules.items(m), m.photo, m.createdAt)) } }
+                    here.forEach { m -> MealCard(m, f.showKcal(p)) { step = FoodStep.Edit(Draft(m.id, m.slot, m.name, m.level, MealRules.items(m), m.photo, m.createdAt, auto = m.level == MealRules.autoLevel(MealRules.items(m)))) } }
                     if (here.isEmpty()) EmptyMeal(slot) { step = FoodStep.Add(slot) }
                 }
             } else {
@@ -207,7 +211,7 @@ fun FoodScreen(nav: NavController) {
                         Text("Repetir una comida", style = MaterialTheme.typography.headlineSmall)
                         recent?.let { l ->
                             if (l.isEmpty()) Text("Aún no anotas comidas. Cuando lo hagas, podrás repetirlas aquí.", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
-                            l.forEach { m -> MealCard(m, f.showKcal(p), soft = true) { step = FoodStep.Edit(Draft(slot = s.slot, name = m.name, level = m.level, items = MealRules.items(m), photo = m.photo)) } }
+                            l.forEach { m -> MealCard(m, f.showKcal(p), soft = true) { step = FoodStep.Edit(Draft(slot = s.slot, name = m.name, level = m.level, items = MealRules.items(m), photo = m.photo, auto = m.level == MealRules.autoLevel(MealRules.items(m)))) } }
                         }
                     }
                     is FoodStep.Scan -> Scanning(s.photo)
@@ -225,7 +229,7 @@ fun FoodScreen(nav: NavController) {
                         val m = MealEntry(d.id, date.toEpochDay(), d.slot, name, d.level, ForjaJson.encodeToString(items), d.photo, d.createdAt)
                         step = null; scope.launch { repo.saveMeal(m) }
                     }
-                    is FoodStep.Pick -> Picker(f.showKcal(p)) { item -> step = FoodStep.Edit(s.draft.copy(items = s.draft.items + item)) }
+                    is FoodStep.Pick -> Picker(f.showKcal(p)) { item -> step = FoodStep.Edit(s.draft.with(s.draft.items + item)) }
                     FoodStep.Options -> Options(p, f, { scope.launch { repo.settings.setFoodPrefs(it) } }) { step = null }
                 }
             }
@@ -369,7 +373,7 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
     Column {
         d.items.forEachIndexed { i, item ->
             if (i > 0) Hair()
-            fun set(c: Float) = onChange(d.copy(items = d.items.mapIndexed { k, x -> if (k == i) x.copy(count = c.coerceIn(0f, 20f)) else x }))
+            fun set(c: Float) = onChange(d.with(d.items.mapIndexed { k, x -> if (k == i) x.copy(count = c.coerceIn(0f, 20f)) else x }))
             Row(Modifier.heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(item.name, style = MaterialTheme.typography.titleSmall); Text(if (item.count > 0f) item.amount else "No lleva", style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
                 if (kcal && item.kcal > 0) Text("${MealRules.num(item.kcal * item.count)} kcal", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
@@ -380,11 +384,11 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
         if (d.items.isNotEmpty()) Hair()
         Row(Modifier.fillMaxWidth().pressable(onAdd).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Add, null, tint = Fx.Ember); Spacer(Modifier.width(10.dp)); Text("Agregar alimento", style = MaterialTheme.typography.titleSmall, color = Fx.Ember) }
     }
-    Text("¿Cómo la marcas?", style = MaterialTheme.typography.titleSmall)
+    Column { Text(if (d.level == 0) "¿Cómo la marcas?" else "Marcada como", style = MaterialTheme.typography.titleSmall); if (d.level > 0) Text(if (d.auto) "Según lo que hay en el plato. Puedes cambiarla." else "La elegiste tú", style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MealRules.levels.forEachIndexed { i, n ->
             val on = d.level == i + 1; val c = levelColor[i]
-            Box(Modifier.weight(if (i == 1) 1.35f else 1f).pressable({ onChange(d.copy(level = i + 1)) }).semantics { selected = on }.clip(Rx.Round).background(if (on) c.copy(alpha = 0.16f) else Fx.Surface2).border(2.dp, if (on) c else Color.Transparent, Rx.Round).heightIn(min = 50.dp), contentAlignment = Alignment.Center) { Text(n, style = MaterialTheme.typography.labelMedium, color = if (on) c else Fx.Text, maxLines = 1) }
+            Box(Modifier.weight(if (i == 1) 1.35f else 1f).pressable({ onChange(d.copy(level = i + 1, auto = false)) }).semantics { selected = on }.clip(Rx.Round).background(if (on) c.copy(alpha = 0.16f) else Fx.Surface2).border(2.dp, if (on) c else Color.Transparent, Rx.Round).heightIn(min = 50.dp), contentAlignment = Alignment.Center) { Text(n, style = MaterialTheme.typography.labelMedium, color = if (on) c else Fx.Text, maxLines = 1) }
         }
     }
     PrimaryButton(if (d.level == 0) "Marca cómo fue para guardar" else "Guardar ${MealRules.slots[d.slot].lowercase()}", Modifier.fillMaxWidth(), enabled = d.level > 0) { onSave(d) }
@@ -395,10 +399,10 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
 private fun Picker(kcal: Boolean, onPick: (FoodItem) -> Unit) {
     var q by remember { mutableStateOf("") }
     Text("Agregar alimento", style = MaterialTheme.typography.headlineSmall)
-    SoftField(q, "Busca: palta, arroz, pollo…", "Buscar alimento") { q = it.take(40) }
+    SoftField(q, "Busca: papas duquesa, salsa cheddar…", "Buscar alimento") { q = it.take(40) }
     val found = remember(q) { FoodTable.search(q) }
     Column {
-        found.take(if (q.isBlank()) 24 else 12).forEachIndexed { i, x ->
+        found.take(if (q.isBlank()) 24 else 40).forEachIndexed { i, x ->
             if (i > 0) Hair()
             Row(Modifier.fillMaxWidth().pressable({ onPick(x) }).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(x.name, style = MaterialTheme.typography.titleSmall); Text(x.amount, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }

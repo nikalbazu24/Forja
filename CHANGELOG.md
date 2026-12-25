@@ -1,5 +1,11 @@
 # Cambios
 
+## Comida más rápida y dolor a diario (diciembre de 2026)
+- La foto se identifica primero con el modelo más rápido y, si demora, otro entra a competir.
+- El catálogo pasa de 79 a más de 560 comidas, salsas y bebidas, con otros nombres para buscarlas.
+- Cada comida se marca sola según lo que hay en el plato; siempre puedes cambiarla.
+- Con un dolor o lesión activa, Forja pregunta todos los días cómo sigue y guarda el registro.
+
 ## Salud y reloj (diciembre de 2026)
 - Conecta Samsung Health, Garmin, Fitbit, Xiaomi, Amazfit y otras por Health Connect. Solo lectura, y tú eliges qué se trae.
 - Mi día: cada dato queda en su sección, día por día. Lo que no llegó dice «Sin registro».
