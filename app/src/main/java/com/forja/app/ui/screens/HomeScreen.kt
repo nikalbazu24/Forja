@@ -82,6 +82,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val personality by repo.settings.personality.collectAsState(initial = Personality.MOTIVATOR)
     val tourDone by repo.settings.tourDone.collectAsState(initial = true)
     val photo by repo.settings.photo.collectAsState(initial = "")
+    val planB by repo.planBToday.collectAsState(initial = null)
+    val week by remember { repo.weekFlow() }.collectAsState(initial = emptyList())
     var showFood by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var showCheckin by remember { mutableStateOf(false) }
@@ -116,6 +118,9 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
 
     fun startRoutine() = nav.navigate("workout/$routineIndex?adapt=${version.name}")
     val w = workout
+    val b = planB
+    val homeDay = b?.takeIf { it.kind == PlanB.HOME && it.index == routineIndex && routineIndex >= 0 }?.home
+    val undo = { scope.launch { repo.undoPlanB() }; Unit }
     val now: Today = when {
         InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi informe", { nav.navigate("injury") })
         w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Descartar esta sesión", { scope.launch { repo.settings.setWorkout(null) } })
@@ -124,7 +129,16 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         nextClass != null -> Today(nextClass.name, "Tu clase es a las ${nextClass.time}. ${GymClasses.get(nextClass.name).focus}." + if (routineIndex >= 0 && !trained) " También te toca ${resolved.day!!.title.lowercase()}." else "",
             "Ya fui a la clase", { scope.launch { repo.logSession(SessionType.CLASS, nextClass.name, GymClasses.get(nextClass.name).minutes, 7, "") } },
             if (routineIndex >= 0 && !trained) "Empezar mi rutina" else "Ver mis clases", { if (routineIndex >= 0 && !trained) startRoutine() else nav.navigate("classes") })
-        today?.swappedRest == true -> Today("Hoy descansas", "Moviste tu entrenamiento a otro día de esta semana.", null, {}, "Deshacer el cambio", { scope.launch { repo.undoSwapToday() } })
+        b != null && b.kind == PlanB.MOVE && today?.swappedRest == true -> Today("Hoy descansas",
+            (plan?.days?.getOrNull(b.index)?.title?.let { "$it queda para el ${dayLabel(java.time.LocalDate.ofEpochDay(b.target))}. " } ?: "Moviste tu entrenamiento a otro día. ") + "Tu racha sigue.",
+            null, {}, "Deshacer el cambio", undo)
+        homeDay != null -> MoodRules.apply(homeDay, version).let { d ->
+            Today("Hoy toca ${homeDay.title.replaceFirstChar { it.lowercase() }}", (if (b?.withGear == true) "Con tus implementos" else "Sin implementos") + ". ${d.main.size} ejercicios", "Empezar", { startRoutine() }, "Deshacer el cambio", undo, version = true, note = "${d.estimatedMinutes} min")
+        }
+        b != null && b.kind == PlanB.OUT && b.outing != null -> Today("Hoy sales a moverte", "${b.outing.kind.label}. Cuenta como tu entrenamiento de hoy.", "Ya fui", {
+            scope.launch { repo.logSession(SessionType.CARDIO, b.outing.kind.label, b.outing.minutes, 6, "") }
+        }, "Deshacer el cambio", undo, note = "${b.outing.minutes} min")
+        today?.swappedRest == true -> Today("Hoy descansas", "Moviste tu entrenamiento a otro día de esta semana.", null, {}, "Deshacer el cambio", undo)
         resolved.day?.sport != null || (profile.sportOn(date.dayOfWeek.value) != null && routineIndex < 0) -> {
             val sp = profile.sportOn(date.dayOfWeek.value); val label = resolved.day?.sport?.label ?: sp!!.sport.label
             Today(label, "Tu deporte es el entrenamiento de hoy. Márcalo cuando vuelvas.", "Ya fui", {
@@ -143,7 +157,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         when {
             s.sessions.any { it.epochDay == d.toEpochDay() } || s.days.any { it.epochDay == d.toEpochDay() && it.trained } -> DayMark.DONE
             d == date -> DayMark.TODAY
-            (i + 1) in profile.activeDays && d.isAfter(date) -> DayMark.PLANNED
+            d.isAfter(date) && week.firstOrNull { it.epochDay == d.toEpochDay() }.let { e -> e?.swappedTraining == true || ((i + 1) in profile.activeDays && e?.swappedRest != true) } -> DayMark.PLANNED
             else -> DayMark.FREE
         }
     }
@@ -152,16 +166,17 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     // Lo que se enciende en el cuerpo: los músculos de la rutina de hoy, o los que más usa tu deporte.
     val stop = InjuryRules.stopsAll(s.injuries)
     val sport = resolved.day?.sport ?: profile.sportOn(date.dayOfWeek.value)?.sport?.takeIf { routineIndex < 0 }
-    val muscles: List<Muscle> = remember(resolved, stop, sport, today) {
+    val muscles: List<Muscle> = remember(resolved, stop, sport, today, homeDay, b) {
         when {
             stop || today?.swappedRest == true -> emptyList()
-            routineIndex >= 0 -> resolved.day!!.main.mapNotNull { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { it.primary to pe.sets } }
+            b?.kind == PlanB.OUT -> listOf(Muscle.QUADS, Muscle.GLUTES, Muscle.CALVES)
+            routineIndex >= 0 -> (homeDay ?: resolved.day!!).main.mapNotNull { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { it.primary to pe.sets } }
                 .flatMap { (m, n) -> m.map { it to n } }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedByDescending { it.value }.map { it.key }.filter { it != Muscle.HEART }.take(4)
             sport != null -> buildList { if (sport.legHeavy) { add(Muscle.QUADS); add(Muscle.GLUTES); add(Muscle.CALVES) }; if (sport.upperHeavy) { add(Muscle.SHOULDERS); add(Muscle.BACK) } }.take(4)
             else -> emptyList()
         }
     }
-    val help: List<Muscle> = remember(resolved, muscles) { if (routineIndex >= 0 && muscles.isNotEmpty()) resolved.day!!.main.flatMap { ExerciseLibrary.get(it.exerciseId)?.secondary.orEmpty() }.distinct() - muscles.toSet() else emptyList() }
+    val help: List<Muscle> = remember(resolved, muscles, homeDay) { if (routineIndex >= 0 && muscles.isNotEmpty()) (homeDay ?: resolved.day!!).main.flatMap { ExerciseLibrary.get(it.exerciseId)?.secondary.orEmpty() }.distinct() - muscles.toSet() else emptyList() }
     var picked by remember(muscles) { mutableStateOf<Muscle?>(null) }
     var back by remember(muscles) { mutableStateOf(seenFromBack(muscles)) }
 
@@ -276,7 +291,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     }
     if (showFood) FoodSheet(today) { showFood = false }
     if (showCheckin) CheckinSheet(today) { showCheckin = false }
-    if (showChange) ChangeTodaySheet(profile, routineIndex, { showChange = false }) { showChange = false; showLog = true }
+    if (showChange) ChangeTodaySheet(routineIndex, { showChange = false }, { showChange = false; showLog = true }) { showChange = false; nav.navigate("planb/$it") }
     if (showAdapt) AdaptSheet(today, personality, profile.name, version, { showAdapt = false }) { a -> scope.launch { repo.setAdaptation(a) } }
 
     crash?.let { report ->

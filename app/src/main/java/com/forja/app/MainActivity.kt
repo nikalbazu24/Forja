@@ -150,6 +150,11 @@ private fun AppNav() {
                 .getOrDefault(com.forja.app.domain.Adaptation.NORMAL)
             WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExercise = { e -> nav.navigate("exercise/$e") }, onExit = { nav.popBackStack() })
         }
+        // Plan B del día: reagendar, entrenar en casa (con foto a tus implementos) o salir.
+        composable("planb/mover") { com.forja.app.ui.screens.MoveScreen(onDone = { nav.popBackStack("tabs", inclusive = false) }) { nav.popBackStack() } }
+        composable("planb/casa") { com.forja.app.ui.screens.HomeTrainScreen(onDone = { nav.popBackStack("tabs", inclusive = false) }, onPhoto = { nav.navigate("planb/foto") }) { nav.popBackStack() } }
+        composable("planb/foto") { com.forja.app.ui.screens.GearCameraScreen { nav.popBackStack() } }
+        composable("planb/salir") { com.forja.app.ui.screens.OutingScreen(onDone = { nav.popBackStack("tabs", inclusive = false) }) { nav.popBackStack() } }
         composable("exercise/{id}") {
             ExerciseDetailScreen(id = it.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onOther = { o -> nav.navigate("exercise/$o") })
         }

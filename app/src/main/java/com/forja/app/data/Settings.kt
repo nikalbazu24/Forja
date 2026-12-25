@@ -49,6 +49,9 @@ class Settings(private val context: Context) {
         val foodPrefs = stringPreferencesKey("food_prefs")
         val health = stringPreferencesKey("health_prefs")
         val foodWho = stringPreferencesKey("food_who")
+        val planB = stringPreferencesKey("plan_b")            // el cambio de hoy (moverlo, en casa o salir)
+        val gear = stringPreferencesKey("home_gear")          // implementos que tienes en casa
+        val reasons = stringPreferencesKey("plan_b_reasons")  // "día|motivo" por línea: queda solo en el teléfono
         val waterLog = stringPreferencesKey("water_log")        // "día|250|500|…"
         val tipsSeen = stringPreferencesKey("tips_seen")
         val tipsSaved = stringPreferencesKey("tips_saved")
@@ -95,6 +98,17 @@ class Settings(private val context: Context) {
     val health: Flow<com.forja.app.domain.HealthPrefs> = ds.data.map { healthOf(it) }
     suspend fun setHealth(change: (com.forja.app.domain.HealthPrefs) -> com.forja.app.domain.HealthPrefs) = ds.edit { it[K.health] = ForjaJson.encodeToString(change(healthOf(it))) }
     /** Número al azar que solo sirve para contar las fotos del día. No dice quién eres. */
+    /** El cambio de hoy. Uno de otro día ya no vale. */
+    val planB: Flow<com.forja.app.domain.PlanB?> = ds.data.map { p -> p[K.planB]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.PlanB>(it) }.getOrNull() } }
+    suspend fun setPlanB(b: com.forja.app.domain.PlanB?) = ds.edit { p -> if (b == null) p.remove(K.planB) else p[K.planB] = ForjaJson.encodeToString(b) }
+    val gear: Flow<List<com.forja.app.domain.GearItem>> = ds.data.map { p -> p[K.gear]?.let { runCatching { ForjaJson.decodeFromString<List<com.forja.app.domain.GearItem>>(it) }.getOrNull() }.orEmpty() }
+    suspend fun setGear(g: List<com.forja.app.domain.GearItem>) = ds.edit { it[K.gear] = ForjaJson.encodeToString(g) }
+    suspend fun addReason(day: Long, reason: String) = ds.edit { p ->
+        val l = p[K.reasons].orEmpty().lines().filter { it.isNotBlank() && !it.startsWith("$day|") }
+        p[K.reasons] = (l + "$day|$reason").takeLast(60).joinToString("\n")
+    }
+    suspend fun dropReason(day: Long) = ds.edit { p -> p[K.reasons] = p[K.reasons].orEmpty().lines().filter { it.isNotBlank() && !it.startsWith("$day|") }.joinToString("\n") }
+
     suspend fun foodWho(): String { ds.edit { if (it[K.foodWho] == null) it[K.foodWho] = java.util.UUID.randomUUID().toString() }; return ds.data.first()[K.foodWho]!! }
     val water: Flow<com.forja.app.domain.WaterPrefs> = ds.data.map { p -> p[K.water]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.WaterPrefs>(it) }.getOrNull() }?.takeIf { it.cups.size == 3 } ?: com.forja.app.domain.WaterPrefs() }
     suspend fun setWater(w: com.forja.app.domain.WaterPrefs) = ds.edit { it[K.water] = ForjaJson.encodeToString(w) }

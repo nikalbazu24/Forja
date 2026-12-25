@@ -2,6 +2,7 @@
 
 package com.forja.app.ui.screens
 
+import kotlinx.coroutines.flow.map
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -580,20 +581,25 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     val plan by repo.activeRoutine.collectAsState(initial = null)
     val profile by repo.profile.collectAsState(initial = null)
     val injuries by repo.activeInjuries.collectAsState(initial = null)
+    // Si hoy elegiste hacerla en casa, se usa esa versión (ya viene ajustada por lesiones y clases).
+    val planB by remember { repo.planBToday.map { it ?: noPlanB } }.collectAsState(initial = null)
     var guided by rememberSaveable { mutableStateOf(false) }
-    val raw = plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
-    if (raw == null || prof == null || hurt == null) {
+    val home = planB?.takeIf { it.kind == com.forja.app.domain.PlanB.HOME && it.index == dayIndex }?.home
+    val raw = home ?: plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
+    if (raw == null || prof == null || hurt == null || planB == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return
     }
-    val day = remember(raw, prof.classPlans, hurt, adaptation) {
-        val d = com.forja.app.domain.DayResolver.adjust(raw, prof.classesOn(repo.today()), hurt, prof)
+    val day = remember(raw, prof.classPlans, hurt, adaptation, home) {
+        val d = if (home != null) home else com.forja.app.domain.DayResolver.adjust(raw, prof.classesOn(repo.today()), hurt, prof)
         com.forja.app.domain.MoodRules.apply(d, adaptation)
     }
     val state by repo.workout.collectAsState(initial = null)
     if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(sessionDay(day, state), onList = { guided = false }, onExit)
     else ChecklistWorkout(day, dayIndex, adaptation.name, onGuided = { guided = true }, onExercise = onExercise, onExit = onExit)
 }
+
+private val noPlanB = com.forja.app.domain.PlanB(day = -1, kind = "")
 
 /** Un ejercicio a la vez, con sus pasos. Guarda las mismas series que la lista: se puede cambiar de vista sin perder nada. */
 @Composable

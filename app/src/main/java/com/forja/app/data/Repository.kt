@@ -338,6 +338,84 @@ class ForjaRepository(
         afterChange()
     }
 
+    // ───────── Plan B: cambiar lo de hoy ─────────
+
+    /** El cambio de hoy, si hiciste uno. */
+    val planBToday: Flow<com.forja.app.domain.PlanB?> = settings.planB.map { b -> b?.takeIf { it.day == today().toEpochDay() } }
+    val gear: Flow<List<com.forja.app.domain.GearItem>> = settings.gear
+    suspend fun setGear(g: List<com.forja.app.domain.GearItem>) = settings.setGear(g)
+
+    /** Cómo está un día para recibir una rutina movida. */
+    private suspend fun slot(d: LocalDate, p: Profile, plan: RoutinePlan?): com.forja.app.domain.PlanBRules.Slot {
+        val e = dao.day(d.toEpochDay())
+        val r = com.forja.app.domain.DayResolver.resolve(plan, p, e, d, emptyList())
+        val fixed = r.replaced || r.day?.sport != null || (e?.swappedTraining != true && p.sportOn(d.dayOfWeek.value) != null)
+        val free = !fixed && (StreakRules.isRestDay(d, p.activeDays, e) || r.index < 0)
+        return com.forja.app.domain.PlanBRules.Slot(if (fixed || free) -1 else r.index, free, fixed)
+    }
+
+    /** Un día que puedes elegir para mover la rutina de hoy. [what] es lo que ya tiene ese día. */
+    data class MoveDay(val date: LocalDate, val free: Boolean, val fixed: Boolean, val what: String)
+
+    /** Los próximos 5 días, con lo que toca en cada uno. */
+    suspend fun moveDays(): List<MoveDay> {
+        val p = settings.profile.first(); val plan = activeRoutine.first(); val t = today()
+        return (1L..5L).map { n ->
+            val d = t.plusDays(n); val s = slot(d, p, plan)
+            val e = dao.day(d.toEpochDay())
+            val what = when {
+                s.fixed -> com.forja.app.domain.DayResolver.resolve(plan, p, e, d, emptyList()).let { r -> r.classes.firstOrNull { it.mode == ClassMode.REPLACE }?.name ?: r.day?.sport?.label ?: p.sportOn(d.dayOfWeek.value)?.sport?.label ?: "Otra actividad" }
+                s.free -> "Libre"
+                else -> plan?.days?.getOrNull(s.index)?.title ?: "Entrenamiento"
+            }
+            MoveDay(d, s.free, s.fixed, what)
+        }
+    }
+
+    suspend fun activeRoutineTitles(): List<String> = activeRoutine.first()?.days?.map { it.title }.orEmpty()
+
+    /** Qué rutina quedaría cada día si mueves la de hoy a [target]. Sirve para explicar el cambio antes de hacerlo. */
+    suspend fun previewMove(index: Int, target: LocalDate, shiftAll: Boolean): Map<LocalDate, Int> {
+        val p = settings.profile.first(); val plan = activeRoutine.first()
+        return com.forja.app.domain.PlanBRules.reschedule(index, target, shiftAll) { slot(it, p, plan) }
+    }
+
+    /** Mueve la rutina de hoy a otro día. Hoy pasa a descanso, así que la racha no se rompe. Se puede deshacer. */
+    suspend fun moveTodayTo(target: LocalDate, index: Int, shiftAll: Boolean, reason: String) {
+        val t = today()
+        val changes = previewMove(index, target, shiftAll)
+        val undo = (listOf(t) + changes.keys).distinct().map { d ->
+            val e = dao.day(d.toEpochDay())
+            com.forja.app.domain.DayUndo(d.toEpochDay(), e?.swappedRest == true, e?.swappedTraining == true, e?.routineOverride ?: -1)
+        }
+        dao.upsertDay(dayOrNew(t).copy(swappedRest = true))
+        changes.forEach { (d, i) -> dao.upsertDay(dayOrNew(d).copy(swappedRest = false, swappedTraining = true, routineOverride = i)) }
+        settings.setPlanB(com.forja.app.domain.PlanB(t.toEpochDay(), com.forja.app.domain.PlanB.MOVE, index, reason, target.toEpochDay(), undo = undo))
+        if (reason.isNotBlank()) settings.addReason(t.toEpochDay(), reason) else settings.dropReason(t.toEpochDay())
+        afterChange()
+    }
+
+    /** Hoy haces la rutina en casa. Tu plan del gimnasio queda igual. */
+    suspend fun useHomeDay(index: Int, home: RoutineDay, withGear: Boolean) {
+        settings.setPlanB(com.forja.app.domain.PlanB(today().toEpochDay(), com.forja.app.domain.PlanB.HOME, index, home = home, withGear = withGear))
+        afterChange()
+    }
+
+    /** Hoy sales a trotar, caminar o pedalear en vez de la rutina. */
+    suspend fun useOuting(index: Int, o: com.forja.app.domain.OutingPlan) {
+        settings.setPlanB(com.forja.app.domain.PlanB(today().toEpochDay(), com.forja.app.domain.PlanB.OUT, index, outing = o))
+        afterChange()
+    }
+
+    /** Deshace el cambio de hoy, sea cual sea. */
+    suspend fun undoPlanB() {
+        val b = planBToday.first()
+        if (b == null) return undoSwapToday()
+        b.undo.forEach { u -> dao.upsertDay(dayOrNew(LocalDate.ofEpochDay(u.epochDay)).copy(swappedRest = u.swappedRest, swappedTraining = u.swappedTraining, routineOverride = u.routineOverride)) }
+        settings.setPlanB(null); settings.dropReason(b.day)
+        afterChange()
+    }
+
     /** Lo que toca hoy, resumido para los widgets. */
     data class TodayInfo(val title: String, val detail: String, val kind: String)
 
@@ -350,6 +428,12 @@ class ForjaRepository(
         if (com.forja.app.domain.InjuryRules.stopsAll(activeInjuries.first())) return TodayInfo("En pausa", "Hasta que te vea un médico", "rest")
         if (cls != null && (r.replaced || r.day == null)) return TodayInfo(cls.name, "Clase a las ${cls.time}", "class")
         if (d?.swappedRest == true) return TodayInfo("Descanso", "Cambiaste hoy por descanso", "rest")
+        val b = planBToday.first()
+        if (b != null && b.kind == com.forja.app.domain.PlanB.OUT && b.outing != null && d?.trained != true) return TodayInfo("${b.outing.kind.label} · ${b.outing.minutes} min", "Cuenta como tu entrenamiento de hoy", "free")
+        if (b != null && b.kind == com.forja.app.domain.PlanB.HOME && b.home != null && b.index == r.index && d?.trained != true) {
+            val a = com.forja.app.domain.MoodRules.apply(b.home, versionOf(d))
+            return TodayInfo("${a.title} · ${a.estimatedMinutes} min", a.main.mapNotNull { ExerciseLibrary.get(it.exerciseId)?.name }.take(3).joinToString(", "), "gym")
+        }
         val day = r.day ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
             else TodayInfo("Día libre", "Cualquier actividad cuenta", "free")
         day.sport?.let { return TodayInfo(it.label, "Tu deporte · ${day.estimatedMinutes} min", "sport") }

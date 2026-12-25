@@ -591,4 +591,125 @@ class AppTest {
     @Test fun friends() { seed(); show("equipo") { TeamScreen(rememberNavController()) {} } }
     @Test fun tabs() { seed(); show("pestanas") { MainTabs(rememberNavController()) } }
     @Test fun exercise() { show("ejercicio") { ExerciseDetailScreen("squat") {} } }
+
+    // ───────── Plan B del día ─────────
+
+    @Test fun planBRules() {
+        val d0 = LocalDate.of(2026, 12, 26)
+        // Días: 26 tren superior (0), 27 libre, 28 cuerpo completo (1), 29 básquetbol (fijo), 30 tren inferior (2), 31 libre
+        val week = mapOf(d0 to PlanBRules.Slot(0, false, false), d0.plusDays(1) to PlanBRules.Slot(-1, true, false), d0.plusDays(2) to PlanBRules.Slot(1, false, false),
+            d0.plusDays(3) to PlanBRules.Slot(-1, false, true), d0.plusDays(4) to PlanBRules.Slot(2, false, false), d0.plusDays(5) to PlanBRules.Slot(-1, true, false))
+        val look = { d: LocalDate -> week[d] ?: PlanBRules.Slot(-1, true, false) }
+        assertEquals(mapOf(d0.plusDays(1) to 5), PlanBRules.reschedule(5, d0.plusDays(1), true, look))
+        assertEquals(mapOf(d0 to 5, d0.plusDays(1) to 0), PlanBRules.reschedule(5, d0, true, look))
+        // Correr todo desde el 28: el básquetbol no se mueve y la cadena termina en el 31, que está libre.
+        assertEquals(mapOf(d0.plusDays(2) to 5, d0.plusDays(4) to 1, d0.plusDays(5) to 2), PlanBRules.reschedule(5, d0.plusDays(2), true, look))
+        // Cambiar solo el 28: lo que había pasa al próximo libre.
+        assertEquals(mapOf(d0.plusDays(2) to 5, d0.plusDays(5) to 1), PlanBRules.reschedule(5, d0.plusDays(2), false, look))
+
+        val plan = LocalRoutineEngine().generate(profile)
+        val gymDay = plan.days.firstOrNull { it.sport == null && it.main.any { e -> ExerciseLibrary.get(e.exerciseId)!!.equipment == Equipment.GYM } } ?: plan.days.first { it.sport == null }
+        val bare = PlanBRules.homeDay(gymDay, profile, emptyList(), emptyList(), 25)
+        assertTrue(bare.main.isNotEmpty() && bare.main.size <= 5)
+        (bare.warmup + bare.main + bare.cooldown).forEach { pe -> val ex = ExerciseLibrary.get(pe.exerciseId)!!; assertEquals(pe.exerciseId, Equipment.NONE, ex.equipment); assertFalse(pe.exerciseId, ex.id == "chair_dips" || ex.id == "bulgarian_split") }
+        assertTrue(bare.main.all { it.sets <= 3 }); assertEquals(25, bare.estimatedMinutes)
+        assertEquals(bare.main.map { it.exerciseId }.distinct().size, bare.main.size)
+        val short = PlanBRules.homeDay(gymDay, profile, emptyList(), emptyList(), 15); assertTrue(short.main.size <= 4 && short.main.all { it.sets <= 2 })
+        val long = PlanBRules.homeDay(gymDay, profile, emptyList(), emptyList(), 40); assertTrue(long.main.size >= bare.main.size)
+        val kit = listOf(GearItem(Gear.DUMBBELLS, 8f), GearItem(Gear.BAND), GearItem(Gear.CHAIR))
+        val loaded = PlanBRules.homeDay(gymDay, profile, emptyList(), kit, 40)
+        assertTrue(loaded.main.any { ExerciseLibrary.get(it.exerciseId)!!.equipment != Equipment.NONE })
+        assertTrue(loaded.main.none { ExerciseLibrary.get(it.exerciseId)!!.equipment == Equipment.GYM })
+        assertTrue(loaded.main.any { "8 kg" in it.note } || loaded.main.none { ExerciseLibrary.get(it.exerciseId)!!.equipment == Equipment.DUMBBELLS })
+        // Con la rodilla lesionada, nada de lo que se haga en casa choca con la lesión.
+        val knee = listOf(Injury(groups = listOf("rodilla"), names = listOf("Rodilla"), level = 1))
+        PlanBRules.homeDay(DayResolver.adjust(gymDay, emptyList(), knee, profile), profile, knee, kit, 40).main.forEach { assertNull(it.exerciseId, InjuryRules.conflicts(ExerciseLibrary.get(it.exerciseId)!!, knee)) }
+        plan.days.filter { it.sport == null }.forEach { d -> listOf(emptyList(), kit).forEach { g -> assertTrue(d.title, PlanBRules.homeDay(d, profile, emptyList(), g, 25).main.isNotEmpty()) } }
+
+        assertEquals(Outing.entries.toList(), PlanBRules.outings(profile, emptyList()))
+        assertFalse(Outing.JOG in PlanBRules.outings(profile.copy(conditions = setOf(Condition.KNEE)), emptyList()))
+        listOf(15, 30, 90).forEach { m -> assertEquals(m, PlanBRules.stretches(OutingPlan(Outing.JOG, m)).sumOf { it.minutes }) }
+        assertEquals(15, PlanBRules.clampMinutes(7)); assertEquals(45, PlanBRules.clampMinutes(47)); assertEquals(90, PlanBRules.clampMinutes(200))
+        assertEquals(listOf(Gear.DUMBBELLS, Gear.BAND, Gear.MAT), mergeGear(listOf(GearItem(Gear.DUMBBELLS, 4f), GearItem(Gear.MAT)), listOf(GearItem(Gear.DUMBBELLS, 8f), GearItem(Gear.BAND))).map { it.gear })
+        assertEquals(8f, mergeGear(listOf(GearItem(Gear.DUMBBELLS, 4f)), listOf(GearItem(Gear.DUMBBELLS, 8f))).single().kg)
+        assertEquals(GearItem(Gear.OTHER, 0f, "Barra"), GearSpot("other", "Barra", 3f).item); assertEquals(Gear.DUMBBELLS, GearSpot("dumbbells", "Mancuernas", 6f).item.gear)
+    }
+
+    @Test fun planBMove() = runBlocking {
+        seed()
+        val t = today.toEpochDay(); val idx = repo.resolvedToday().index
+        assertTrue(idx >= 0)
+        val days = repo.moveDays(); assertEquals(5, days.size)
+        val target = days.first { !it.fixed }.date
+        val before = repo.backupDao.day(target.toEpochDay())
+        repo.moveTodayTo(target, idx, shiftAll = true, reason = "Trabajo")
+        val e = repo.backupDao.day(t)!!
+        assertTrue(e.swappedRest); assertTrue(StreakRules.trainOk(e, today, repo.profile.first().activeDays))
+        val moved = repo.backupDao.day(target.toEpochDay())!!; assertTrue(moved.swappedTraining); assertEquals(idx, moved.routineOverride)
+        assertEquals(PlanB.MOVE, repo.planBToday.first()!!.kind); assertEquals("Trabajo", repo.planBToday.first()!!.reason)
+        repo.undoPlanB()
+        assertFalse(repo.backupDao.day(t)!!.swappedRest); assertNull(repo.planBToday.first())
+        val back = repo.backupDao.day(target.toEpochDay())
+        assertEquals(before?.swappedTraining ?: false, back?.swappedTraining ?: false); assertEquals(before?.routineOverride ?: -1, back?.routineOverride ?: -1)
+        assertEquals(idx, repo.resolvedToday().index)
+        // En casa: el entrenamiento usa la versión de casa y el plan queda igual.
+        val home = PlanBRules.homeDay(repo.resolvedToday().day!!, repo.profile.first(), emptyList(), emptyList(), 15)
+        repo.useHomeDay(idx, home, false); assertEquals(home, repo.planBToday.first()!!.home)
+        assertTrue(repo.todayInfo().title.contains("en casa"))
+        repo.undoPlanB(); repo.useOuting(idx, OutingPlan(Outing.WALK, 40)); assertEquals(40, repo.planBToday.first()!!.outing!!.minutes)
+        repo.undoPlanB(); assertNull(repo.planBToday.first())
+    }
+
+    @Test fun planBSheet() { seed(); show("planb_inicio", act = {
+        rule.onNodeWithText("Cambiar lo de hoy").performScrollTo().performClick(); snap("planb_hoja")
+        rule.onNodeWithText("Hoy no puedo").assertExists(); rule.onNodeWithText("No puedo ir al gimnasio").assertExists(); rule.onNodeWithText("Prefiero salir").assertExists()
+    }) { HomeScreen(rememberNavController()) {} } }
+
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun planBMoveScreen() { seed(); var done = false; show("planb_mover", act = {
+        rule.onNodeWithText("Cansancio").performClick(); snap("x")
+        snap("planb_mover2")
+        rule.onNode(hasText("Mover al", substring = true)).performClick(); snap("x"); assertTrue(done)
+        assertEquals("Cansancio", runBlocking { repo.planBToday.first()!!.reason })
+    }) { MoveScreen(onDone = { done = true }) {} } }
+
+    @Config(qualifiers = "w390dp-h1100dp-xhdpi") @Test fun planBHome() { seed(); var done = false; show("planb_casa", act = {
+        rule.onNodeWithText("40 min").performClick(); snap("planb_casa_40")
+        rule.onNodeWithText("Con lo que tengo").performClick(); snap("planb_casa_con_vacio")
+        rule.onNodeWithContentDescription("Elegir de la lista").performClick(); snap("planb_lista")
+        rule.onAllNodesWithText("Agregar")[0].performClick(); rule.onAllNodesWithText("Agregar")[0].performClick(); snap("x")
+        rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("planb_casa_con")
+        rule.onNodeWithText("Usar esta rutina hoy").performClick(); snap("x"); assertTrue(done)
+        assertTrue(runBlocking { repo.planBToday.first()!!.withGear })
+    }) { HomeTrainScreen(onDone = { done = true }, onPhoto = {}) {} } }
+
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun planBHomeDark() { seed(); show("planb_casa_noche", dark = true) { HomeTrainScreen(onDone = {}, onPhoto = {}) {} } }
+
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun planBOuting() { seed(); var done = false; show("planb_salir", act = {
+        rule.onNodeWithText("Caminata").performClick(); rule.onNodeWithContentDescription("Más minutos").performClick(); snap("planb_salir2")
+        rule.onNodeWithText("Hacer esto hoy").performClick(); snap("x"); assertTrue(done)
+        assertEquals(Outing.WALK, runBlocking { repo.planBToday.first()!!.outing!!.kind })
+    }) { OutingScreen(onDone = { done = true }) {} } }
+
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun planBCamera() {
+        seed(); val lens = FakeLens(plate()); val make = Lenses.make; val real = GearAi.transport; var sent = ""; var closed = false
+        Lenses.make = { lens }; Lenses.needsPermission = false
+        GearAi.transport = { sent = it; 200 to "{\"items\":[{\"kind\":\"dumbbells\",\"name\":\"Mancuernas\",\"kg\":8,\"x\":0.2,\"y\":0.45},{\"kind\":\"chair\",\"name\":\"Silla\",\"kg\":0,\"x\":0.6,\"y\":0.3},{\"kind\":\"band\",\"name\":\"Banda\",\"kg\":0,\"x\":0.5,\"y\":0.6},{\"kind\":\"backpack\",\"name\":\"Mochila\",\"kg\":0,\"x\":0.2,\"y\":0.2}],\"left\":5}" }
+        try { show("planb_foto", act = {
+            rule.onNodeWithContentDescription("Sacar la foto").performClick(); snap("planb_foto_lista")
+            rule.onNodeWithText("¿Está bien?").assertExists(); assertTrue("\"image\"" in sent)
+            rule.onNodeWithContentDescription("Más peso").performClick(); rule.onAllNodesWithText("Quitar")[3].performScrollTo().performClick(); snap("planb_foto_editada")
+            rule.onNodeWithText("Guardar y armar rutina").performScrollTo().performClick(); snap("x"); assertTrue(closed)
+            val g = runBlocking { repo.gear.first() }
+            assertEquals(listOf(Gear.DUMBBELLS, Gear.CHAIR, Gear.BAND), g.map { it.gear }); assertEquals(9f, g.first().kg)
+        }) { GearCameraScreen { closed = true } } } finally { Lenses.make = make; Lenses.needsPermission = true; GearAi.transport = real }
+    }
+
+    @Test fun planBHomeAfter() { seed(); runBlocking {
+        val idx = repo.resolvedToday().index
+        repo.useHomeDay(idx, PlanBRules.homeDay(repo.resolvedToday().day!!, repo.profile.first(), emptyList(), listOf(GearItem(Gear.DUMBBELLS, 8f)), 25), true)
+    }; show("planb_inicio_casa", act = { rule.onNodeWithText("Deshacer el cambio").performScrollTo().assertExists() }) { HomeScreen(rememberNavController()) {} } }
+
+    @Test fun planBMovedAfter() { seed(); runBlocking {
+        val idx = repo.resolvedToday().index; repo.moveTodayTo(repo.moveDays().first { !it.fixed }.date, idx, true, "")
+    }; show("planb_inicio_movida", act = { rule.onNodeWithText("Hoy descansas").assertExists(); rule.onNodeWithText("Deshacer el cambio").performScrollTo().performClick(); snap("planb_inicio_deshecha") }) { HomeScreen(rememberNavController()) {} } }
 }

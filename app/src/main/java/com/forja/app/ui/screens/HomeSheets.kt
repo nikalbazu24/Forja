@@ -209,39 +209,6 @@ internal fun QuickLogSheet(profile: Profile, initial: List<String>, onDismiss: (
     }
 }
 
-/** Cambiar lo de hoy sin perder la racha: registrar otra actividad o mover la rutina a un día libre de esta semana. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ChangeTodaySheet(profile: Profile, routineIndex: Int, onDismiss: () -> Unit, onOtherActivity: () -> Unit) {
-    val repo = LocalRepo.current
-    val scope = rememberCoroutineScope()
-    var targets by remember { mutableStateOf<List<java.time.LocalDate>>(emptyList()) }
-    LaunchedEffect(Unit) { targets = repo.swapTargets(profile) }
-    val fmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEEE d", es) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
-        Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Cambiar lo de hoy", style = MaterialTheme.typography.headlineMedium)
-            Text("Tu racha no se rompe: lo importante es moverte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
-            ForjaCard(color = Fx.EmberDeep, border = Fx.Ember, onClick = onOtherActivity) {
-                Text("Hice otra actividad", style = MaterialTheme.typography.titleMedium)
-                Text("Básquetbol, fútbol, una caminata larga… Regístrala y cuenta como entrenamiento de hoy.", style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
-            }
-            if (routineIndex >= 0) {
-                Text("Mover la rutina de hoy a…", style = MaterialTheme.typography.titleMedium)
-                if (targets.isEmpty()) {
-                    InfoBox("No quedan días libres esta semana. Puedes hacer una versión corta hoy o registrar otra actividad.", color = Fx.Gold)
-                } else {
-                    targets.forEach { d ->
-                        SecondaryButton(d.format(fmt).replaceFirstChar { it.uppercase() }, Modifier.fillMaxWidth(), icon = Icons.Rounded.SwapHoriz) {
-                            scope.launch { repo.moveToday(d, routineIndex); onDismiss() }
-                        }
-                    }
-                    Text("Hoy pasa a ser descanso y ese día recibe tu rutina.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                }
-            }
-        }
-    }
-}
 
 // ─────────────────────────── Ánimo del día ───────────────────────────
 
