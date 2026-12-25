@@ -201,15 +201,15 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     restDay || today?.swappedRest == true -> StreakMood.RESTING
                     else -> StreakMood.WAITING
                 }
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(416.dp)) {
-                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 108.dp), disc = Fx.Surface)
-                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.padding(top = 64.dp).fillMaxSize())
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(432.dp)) {
+                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 124.dp), disc = Fx.Surface)
+                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.padding(top = 80.dp).fillMaxSize())
                     StreakBadge(streak.train, flame, Modifier.align(Alignment.TopCenter)) { goToTab(3) }
-                    Column(Modifier.align(Alignment.TopStart).offset(y = 64.dp).pressable({ goToTab(3) })) {
+                    Column(Modifier.align(Alignment.TopStart).offset(y = 80.dp).pressable({ goToTab(3) })) {
                         Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                     }
-                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd).offset(y = 64.dp)) { back = !back; picked = null }
-                    if (streak.food > 0) FoodStreakChip(streak.food, Modifier.align(Alignment.TopEnd).offset(y = 122.dp)) { goToTab(2) }
+                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd).offset(y = 80.dp)) { back = !back; picked = null }
+                    if (streak.food > 0) FoodStreakChip(streak.food, Modifier.align(Alignment.TopEnd).offset(y = 138.dp)) { goToTab(2) }
                 }
                 StreakLine(streakLine(streak, flame), flame, Modifier.padding(top = 2.dp))
                 if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
