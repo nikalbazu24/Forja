@@ -194,15 +194,24 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
                 if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                // Tu semana es el anillo; lo que toca hoy, el cuerpo.
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(352.dp)) {
-                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 44.dp), disc = Fx.Surface)
-                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.fillMaxSize())
-                    Column(Modifier.align(Alignment.TopStart).pressable({ goToTab(3) })) {
+                // Tu semana es el anillo; lo que toca hoy, el cuerpo; tu racha, la llama encima de los dos.
+                val flame = when {
+                    stop -> StreakMood.PAUSED
+                    trained -> StreakMood.LIT
+                    restDay || today?.swappedRest == true -> StreakMood.RESTING
+                    else -> StreakMood.WAITING
+                }
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(416.dp)) {
+                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 108.dp), disc = Fx.Surface)
+                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.padding(top = 64.dp).fillMaxSize())
+                    StreakBadge(streak.train, flame, Modifier.align(Alignment.TopCenter)) { goToTab(3) }
+                    Column(Modifier.align(Alignment.TopStart).offset(y = 64.dp).pressable({ goToTab(3) })) {
                         Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                     }
-                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd)) { back = !back; picked = null }
+                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd).offset(y = 64.dp)) { back = !back; picked = null }
+                    if (streak.food > 0) FoodStreakChip(streak.food, Modifier.align(Alignment.TopEnd).offset(y = 122.dp)) { goToTab(2) }
                 }
+                StreakLine(streakLine(streak, flame), flame, Modifier.padding(top = 2.dp))
                 if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     muscles.forEach { m ->
                         val on = picked == m
@@ -321,6 +330,14 @@ private fun WeekDot(d: java.time.LocalDate, m: DayMark, today: Boolean) {
 }
 
 private fun greeting(): String = when (java.time.LocalTime.now().hour) { in 5..11 -> "Buen día"; in 12..19 -> "Buenas tardes"; else -> "Buenas noches" }
+
+/** La frase bajo el anillo: celebra si ya entrenaste o invita a encender la racha hoy. */
+private fun streakLine(st: StreakState, mood: StreakMood): String = when (mood) {
+    StreakMood.LIT -> if (st.train > 1 && st.train >= st.bestTrain) "Encendida hoy: es tu mejor racha" else "Encendida hoy, sigue así"
+    StreakMood.WAITING -> if (st.train == 0) "Entrena hoy y empieza tu racha" else "Entrena hoy y llegas a ${st.train + 1}"
+    StreakMood.RESTING -> "Hoy descansas y tu racha sigue"
+    StreakMood.PAUSED -> "Tu racha queda en pausa mientras te recuperas"
+}
 
 /** Una frase de estado: reconoce lo hecho o invita a volver, sin reproches. */
 private fun statusLine(s: Snapshot, st: StreakState): String = when {

@@ -209,6 +209,15 @@ class AppTest {
         assertFalse(changesRoutine(profile, profile.copy(name = "Otro", weightKg = 70f, sleepHours = 8f)))
         assertTrue(changesRoutine(profile, profile.copy(trainingDays = listOf(1, 3))))
     }
+    @Test fun homeStreak() { seed(); show("inicio_racha", act = {
+        rule.onAllNodesWithContentDescription("de racha", substring = true).onFirst().assertExists()
+        rule.onAllNodesWithText("Entrena hoy", substring = true).onFirst().assertExists()
+    }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeStreakLit() { seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 45, 7, "") }; show("inicio_racha_encendida", act = {
+        rule.onAllNodesWithContentDescription("encendida hoy", substring = true).onFirst().assertExists()
+        rule.onAllNodesWithText("Encendida hoy", substring = true).onFirst().assertExists()
+    }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeStreakDark() { seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 45, 7, "") }; show("inicio_racha_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
         rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithContentDescription("Ver de frente").performClick(); snap("x"); rule.onNodeWithContentDescription("Ver de espalda").assertExists()
