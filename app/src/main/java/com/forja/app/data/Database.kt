@@ -117,8 +117,27 @@ data class MealEntry(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
+/** Lo que registró tu reloj en un día. Un 0 significa que no llegó ese dato. */
+@kotlinx.serialization.Serializable
+@Entity(tableName = "health")
+data class HealthDay(
+    @PrimaryKey val epochDay: Long,
+    val sleepMin: Int = 0, val sleepStart: Long = 0, val sleepEnd: Long = 0,
+    val steps: Int = 0, val meters: Int = 0, val activeKcal: Int = 0,
+    val restHr: Int = 0, val weight: Float = 0f,
+    val workoutsJson: String = "[]",
+)
+
 @Dao
 interface ForjaDao {
+    // ── Reloj ──
+    @Upsert suspend fun upsertHealth(d: HealthDay)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertHealth(l: List<HealthDay>)
+    @Query("SELECT * FROM health WHERE epochDay = :day") suspend fun healthDay(day: Long): HealthDay?
+    @Query("SELECT * FROM health ORDER BY epochDay") fun healthFlow(): Flow<List<HealthDay>>
+    @Query("SELECT * FROM health ORDER BY epochDay") suspend fun allHealth(): List<HealthDay>
+    @Query("DELETE FROM health") suspend fun clearHealth()
+
     // ── Comidas ──
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeal(m: MealEntry): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMeals(l: List<MealEntry>)
@@ -224,13 +243,20 @@ interface ForjaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRoutines(l: List<RoutineEntry>)
 }
 
-@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class, MealEntry::class], version = 7, exportSchema = true)
+@Database(entities = [DayEntry::class, SessionEntry::class, RoutineEntry::class, SetLog::class, MeasureEntry::class, InjuryEntry::class, MealEntry::class, HealthDay::class], version = 8, exportSchema = true)
 abstract class ForjaDatabase : RoomDatabase() {
     abstract fun dao(): ForjaDao
 
     companion object {
         fun create(context: Context): ForjaDatabase =
-            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+            Room.databaseBuilder(context, ForjaDatabase::class.java, "forja.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
+
+        /** v8: datos del reloj, por día. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `health` (`epochDay` INTEGER NOT NULL, `sleepMin` INTEGER NOT NULL, `sleepStart` INTEGER NOT NULL, `sleepEnd` INTEGER NOT NULL, `steps` INTEGER NOT NULL, `meters` INTEGER NOT NULL, `activeKcal` INTEGER NOT NULL, `restHr` INTEGER NOT NULL, `weight` REAL NOT NULL, `workoutsJson` TEXT NOT NULL, PRIMARY KEY(`epochDay`))")
+            }
+        }
 
         /** v7: comidas. */
         val MIGRATION_6_7 = object : Migration(6, 7) {

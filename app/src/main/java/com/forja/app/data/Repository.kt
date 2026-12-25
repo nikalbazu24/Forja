@@ -89,6 +89,31 @@ class ForjaRepository(
         ))
     }
 
+    // ───────── Reloj ─────────
+    val health by lazy { HealthHub(context.applicationContext, this) }
+    val healthDays: Flow<List<HealthDay>> = dao.healthFlow()
+    private suspend fun healthToday() = dao.healthDay(today().toEpochDay())
+    /** La versión de hoy: la que elegiste o, si tu reloj vio que dormiste poco, una serie menos. */
+    private suspend fun versionOf(d: DayEntry?): com.forja.app.domain.Adaptation = d?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() }
+        ?: com.forja.app.domain.HealthRules.version(d, healthToday(), settings.health.first()) ?: com.forja.app.domain.Adaptation.NORMAL
+    suspend fun waterExtra(): Int = com.forja.app.domain.HealthRules.water(healthToday(), settings.health.first(), settings.water.first(), settings.profile.first())
+    /** Tus datos, con lo que duermes de verdad según el reloj. */
+    private suspend fun measured(p: Profile) = com.forja.app.domain.HealthRules.profile(p, dao.allHealth(), settings.health.first(), today().toEpochDay())
+
+    /** Suma a Forja un entreno que vio el reloj. */
+    suspend fun addWorkout(day: Long, w: com.forja.app.domain.HealthWorkout) {
+        if (com.forja.app.domain.HealthRules.workouts(dao.healthDay(day)).firstOrNull { it.id == w.id }?.choice != 0) return
+        val id = dao.insertSession(SessionEntry(epochDay = day, type = w.kind.type.name, title = w.kind.title, minutes = w.minutes, effort = 6, createdAt = w.end))
+        health.answer(day, w.id, 1, id)
+        var d = dayOrNew(LocalDate.ofEpochDay(day)).copy(trained = true)
+        if (d.shieldUsedTrain) { d = d.copy(shieldUsedTrain = false); settings.setShields(settings.shieldsNow() + 1) }
+        dao.upsertDay(d); afterChange()
+    }
+    suspend fun undoWorkout(day: Long, w: com.forja.app.domain.HealthWorkout) {
+        health.answer(day, w.id, 0)
+        dao.sessionsBetween(day, day).firstOrNull { it.id == w.sessionId }?.let { deleteSession(it) }
+    }
+
     // ───────── Comidas ─────────
     fun meals(from: LocalDate, to: LocalDate): Flow<List<MealEntry>> = dao.mealsFlow(from.toEpochDay(), to.toEpochDay())
     suspend fun saveMeal(m: MealEntry) { dao.insertMeal(m); markFromMeals(m.epochDay) }
@@ -149,7 +174,7 @@ class ForjaRepository(
 
     suspend fun generateRoutine(forProfile: Profile? = null): RoutinePlan {
         val p = forProfile ?: settings.profile.first()
-        val plan = routineEngine.generate(p)
+        val plan = routineEngine.generate(measured(p))
         saveRoutine(plan)
         return plan
     }
@@ -201,11 +226,11 @@ class ForjaRepository(
     /** Lo que el coach, las metas y los logros miran. Se arma en el teléfono con tus registros. */
     val snapshot: Flow<com.forja.app.domain.Snapshot> by lazy { combine(
         combine(settings.profile, activeRoutine, activeInjuries) { p, r, i -> Triple(p, r, i) },
-        dao.daysFlow(0, today().toEpochDay()), sessions, dao.allSetsFlow(), dao.measuresFlow(),
-    ) { (p, plan, hurt), days, ses, sets, me ->
+        dao.daysFlow(0, today().toEpochDay()), sessions, dao.allSetsFlow(), combine(dao.measuresFlow(), dao.healthFlow(), settings.health) { m, h, hp -> Triple(m, h, hp) },
+    ) { (p, plan, hurt), days, ses, sets, (me, watch, watchPrefs) ->
         val t = today(); val e = days.firstOrNull { it.epochDay == t.toEpochDay() }
         val day = com.forja.app.domain.DayResolver.resolve(plan, p, e, t, hurt).day?.takeIf { it.sport == null }
-        com.forja.app.domain.Snapshot(t, p, e, days, ses, sets, hurt, day, me.size)
+        com.forja.app.domain.Snapshot(t, p, e, days, ses, sets, hurt, day, me.size, watch, watchPrefs)
     } }
 
     /** Todos los consejos, y cuántos no has visto. */
@@ -236,7 +261,7 @@ class ForjaRepository(
     }
 
     /** Genera un plan sin guardarlo, para mostrarlo y que el usuario lo apruebe. */
-    suspend fun previewRoutine(p: Profile): RoutinePlan = routineEngine.generate(p)
+    suspend fun previewRoutine(p: Profile): RoutinePlan = routineEngine.generate(measured(p))
 
     /** Guarda el plan aprobado y el perfil (en ese orden). */
     suspend fun approvePlan(plan: RoutinePlan, p: Profile) {
@@ -328,7 +353,7 @@ class ForjaRepository(
         val day = r.day ?: return if (StreakRules.isRestDay(t, p.activeDays, d)) TodayInfo("Descanso", "Camina o estira: tu racha está a salvo", "rest")
             else TodayInfo("Día libre", "Cualquier actividad cuenta", "free")
         day.sport?.let { return TodayInfo(it.label, "Tu deporte · ${day.estimatedMinutes} min", "sport") }
-        val adapt = d?.adaptation?.let { runCatching { com.forja.app.domain.Adaptation.valueOf(it) }.getOrNull() } ?: com.forja.app.domain.Adaptation.NORMAL
+        val adapt = versionOf(d)
         val a = com.forja.app.domain.MoodRules.apply(day, adapt)
         val names = a.main.mapNotNull { ExerciseLibrary.get(it.exerciseId)?.name }.take(3).joinToString(", ")
         return TodayInfo("${a.title} · ${a.estimatedMinutes} min", (if (cls != null) "${cls.name} ${cls.time} · " else "") + names, "gym")
@@ -340,7 +365,7 @@ class ForjaRepository(
     /** Pantalla que corresponde a lo que toca hoy (para abrirla directo desde una notificación). */
     suspend fun todayRoute(express: Boolean = false): String? {
         val r = resolvedToday()
-        val a = if (express) "EXPRESS" else dao.day(today().toEpochDay())?.adaptation?.takeIf { it.isNotBlank() } ?: "NORMAL"
+        val a = if (express) "EXPRESS" else versionOf(dao.day(today().toEpochDay())).name
         return when {
             r.day != null && r.day.sport == null -> "workout/${r.index}?adapt=$a"
             r.classes.isNotEmpty() -> "classes"

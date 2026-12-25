@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsBasketball
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -187,6 +188,7 @@ fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
                 Entry(Icons.Rounded.Person, "Mis datos", "Objetivo, días, nivel, deportes y salud", Fx.Ember) { nav.navigate("profile") }; Hair()
                 Entry(Icons.Rounded.CloudUpload, if (google.email == null) "Iniciar sesión con Google" else "Respaldo con Google", google.email ?: "Para no perder nada si cambias de teléfono", Fx.Sky) { nav.navigate("backup") }; Hair()
                 Entry(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue) { nav.navigate("team") }; Hair()
+                Entry(Icons.Rounded.Watch, "Salud y reloj", "Samsung Health, Garmin y otras", Fx.Lime) { nav.navigate("health") }; Hair()
                 Entry(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet) { nav.navigate("measures") }; Hair()
                 Entry(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger) { nav.navigate("injury") }; Hair()
                 Entry(Icons.Rounded.Event, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink) { nav.navigate("classes") }

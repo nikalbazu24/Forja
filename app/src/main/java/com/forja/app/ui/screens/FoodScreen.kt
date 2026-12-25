@@ -101,6 +101,8 @@ fun FoodScreen(nav: NavController) {
     val prefs by repo.settings.foodPrefs.collectAsState(initial = null)
     val meals by remember(date) { repo.meals(date, date) }.collectAsState(initial = null)
     val week by remember { repo.meals(monday, today) }.collectAsState(initial = emptyList())
+    val watch by repo.healthDays.collectAsState(initial = emptyList())
+    val watchPrefs by repo.settings.health.collectAsState(initial = com.forja.app.domain.HealthPrefs())
     var step by remember { mutableStateOf<FoodStep?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var askFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -153,7 +155,7 @@ fun FoodScreen(nav: NavController) {
             Segmented(listOf(dayName, "Mi semana"), view) { view = it }
             if (view == 0) {
                 val list = meals ?: return@Column
-                Summary(list, p, f)
+                Summary(list, p, f, com.forja.app.domain.HealthRules.food(watch.firstOrNull { it.epochDay == date.toEpochDay() }, watchPrefs, f))
                 (0..4).forEach { slot ->
                     val here = list.filter { it.slot == slot }
                     here.forEach { m -> MealCard(m, f.showKcal(p)) { step = FoodStep.Edit(Draft(m.id, m.slot, m.name, m.level, MealRules.items(m), m.photo, m.createdAt)) } }
@@ -234,16 +236,17 @@ fun FoodScreen(nav: NavController) {
 // ─────────────────────────── Piezas ───────────────────────────
 
 @Composable
-private fun Summary(meals: List<MealEntry>, p: Profile, f: FoodPrefs) {
+private fun Summary(meals: List<MealEntry>, p: Profile, f: FoodPrefs, moved: Int = 0) {
     val t = MealRules.totalOf(meals); val kcal = f.showKcal(p)
     if (!kcal && !f.protein && !f.veg) return
     ForjaCard {
         if (kcal) {
-            val goal = f.kcalGoal.takeIf { it > 0 } ?: MealRules.kcalGoal(p)
+            val goal = f.kcalGoal.takeIf { it > 0 } ?: MealRules.kcalGoal(p, moved)
             Row {
                 Text(MealRules.kcal(t.kcal), style = MaterialTheme.typography.displayMedium, modifier = Modifier.alignByBaseline()); Spacer(Modifier.width(8.dp))
                 Text(if (goal != null) "de unas ${MealRules.kcal(goal.toFloat())} kcal" else "kcal aproximadas", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, modifier = Modifier.alignByBaseline())
             }
+            if (moved > 0 && goal != null) Text("Incluye ${MealRules.num(moved.toFloat())} kcal de tu movimiento", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         }
         if (f.protein) { val g = MealRules.proteinGoal(p); Meter("Proteína", if (g != null) "${MealRules.num(t.protein)} de $g g" else "${MealRules.num(t.protein)} g", g?.let { t.protein / it }, Fx.Ring) }
         if (f.veg) Meter("Verduras y frutas", "${MealRules.one(t.veg)} de ${MealRules.VEG_GOAL} porciones", t.veg / MealRules.VEG_GOAL, Fx.Lime)

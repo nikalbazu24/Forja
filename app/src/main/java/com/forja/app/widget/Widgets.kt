@@ -76,7 +76,7 @@ private suspend fun load(context: Context): WData {
     val coach = if (mood > 0) MoodRules.message(mood, personality, profile.name)
     else repo.coach.dailyTip(personality, profile, streak.train, repo.today().dayOfYear)
     val water = repo.settings.water.first()
-    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, water, water.goal(profile))
+    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, water, water.goal(profile, repo.waterExtra()))
 }
 
 private class Pal(ctx: Context, s: WidgetStyle) {

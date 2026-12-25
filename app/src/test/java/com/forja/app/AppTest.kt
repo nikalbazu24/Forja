@@ -98,11 +98,12 @@ class AppTest {
             db.execSQL("INSERT INTO sessions VALUES (1,20000,'ROUTINE','Empuje',45,7,'',1,'')")
             db.version = 4
         }
-        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5, ForjaDatabase.MIGRATION_5_6, ForjaDatabase.MIGRATION_6_7).build()
+        val room = androidx.room.Room.databaseBuilder(ctx, ForjaDatabase::class.java, "vieja.db").addMigrations(ForjaDatabase.MIGRATION_4_5, ForjaDatabase.MIGRATION_5_6, ForjaDatabase.MIGRATION_6_7, ForjaDatabase.MIGRATION_7_8).build()
         val d = room.dao().allDays().single()
         assertTrue(d.trained && d.ateWell); assertEquals(1, d.foodLevel); assertEquals(1000, d.waterMl); assertEquals(1, room.dao().allSessions().size)
         room.dao().upsertSet(SetLog(1, "x", 0, 2f, 3)); assertEquals(1, room.dao().allSets().size)
         room.dao().insertMeal(MealEntry(epochDay = 1, slot = 0, name = "x", level = 1, photo = "f")); assertEquals("", room.dao().allMealsNoPhoto().single().photo)
+        room.dao().upsertHealth(HealthDay(1, sleepMin = 400)); assertEquals(400, room.dao().healthDay(1)!!.sleepMin)
         room.close()
     }
 
@@ -294,6 +295,84 @@ class AppTest {
         assertTrue(MealRules.kcalGoal(p)!! in 2200..3200); assertEquals(130, MealRules.proteinGoal(p))
         assertNull(MealRules.kcalGoal(p.copy(age = 15))); assertNull(MealRules.kcalGoal(p.copy(conditions = setOf(Condition.PREGNANCY)))); assertFalse(FoodPrefs().showKcal(p.copy(age = 15)))
         assertEquals(listOf(0, 1, 2, 3, 3), listOf(8, 13, 18, 21, 1).map { MealRules.slotFor(it) })
+    }
+    private class FakeWatch(var days: List<HealthDay> = emptyList(), var allowed: Boolean = true, var parts: Set<HealthPart> = HealthPart.entries.toSet()) : HealthSource {
+        var reads = 0; var from: LocalDate? = null
+        override fun status() = HealthStatus.READY
+        override fun permissions(parts: Set<HealthPart>) = parts.map { it.name }.toSet()
+        override suspend fun granted() = if (allowed) HealthPart.entries.map { it.name }.toSet() else emptySet()
+        override suspend fun background() = false
+        override suspend fun read(from: LocalDate, to: LocalDate, basalPerDay: Float): HealthRead { reads++; this.from = from; return HealthRead(days, parts, setOf("Samsung Health")) }
+    }
+    private fun walk(day: LocalDate, id: String = "w", kind: HealthKind = HealthKind.WALK, min: Int = 42) = day.atTime(18, 10).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli().let { HealthWorkout(id, kind, it, it + min * 60_000L, "a", 3600, 210, 108, 127) }
+    private fun watchDays(sleep: Int = 320) = (0..9L).map { i ->
+        val d = today.minusDays(i); val wake = d.atTime(6, 50).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(); val m = if (i == 0L) sleep else 380 + (i * 13 % 60).toInt()
+        HealthDay(d.toEpochDay(), m, wake - m * 60_000L, wake, 5240 + (i * 977 % 4000).toInt(), 3900, 310 + (i * 71 % 300).toInt(), 60 + (i % 4).toInt(), if (i % 2 == 0L) 82f + i / 10f else 0f, if (i == 0L) HealthRules.encode(listOf(walk(d))) else "[]")
+    }
+    private fun wear(sleep: Int = 320): FakeWatch = FakeWatch(watchDays(sleep)).also { f -> repo.health.source = f; runBlocking { assertTrue(repo.health.connect()) } }
+
+    @Test fun watchConnect() { seed(); repo.health.source = FakeWatch(watchDays()); show("reloj_conectar", act = {
+        rule.onNodeWithText("Garmin Connect").performClick(); snap("x"); rule.onNodeWithText("Conectar Garmin Connect").performClick(); snap("reloj_permisos")
+        rule.onNodeWithContentDescription("Peso").performClick(); rule.onNodeWithText("Continuar").performScrollTo().performClick(); snap("x")
+        assertEquals(HealthPart.entries.toSet() - HealthPart.WEIGHT, runBlocking { repo.settings.health.first() }.parts)
+    }) { HealthScreen(rememberNavController()) {} } }
+    @Test fun watchDay() { seed(); runBlocking { seedMeals() }; wear(); show("reloj_dia", act = {
+        rule.onNodeWithText("Una serie menos, por tu sueño").performClick(); snap("reloj_rutina")
+        rule.onNodeWithContentDescription("Ajustar mi rutina con mi descanso").performClick(); snap("x"); assertFalse(runBlocking { repo.settings.health.first() }.routine)
+        rule.onNodeWithText("Listo").performClick(); snap("x"); rule.onNodeWithText("Comida").performClick(); snap("reloj_comida"); rule.onNodeWithText("Listo").performClick(); snap("x")
+        rule.onNodeWithText("Sumar a mi semana").performScrollTo().performClick(); snap("reloj_sumado")
+        assertTrue(runBlocking { repo.dayFlow(today).first() }!!.trained)
+        rule.onNodeWithText("Deshacer").performScrollTo().performClick(); snap("x"); assertTrue(runBlocking { repo.sessionsBetween(today, today) }.isEmpty())
+        rule.onNodeWithContentDescription("Día anterior").performScrollTo().performClick(); snap("reloj_ayer")
+        listOf("Sueño" to "reloj_sueno", "Pasos" to "reloj_pasos", "Pulso" to "reloj_pulso", "Peso" to "reloj_peso").forEach { (n, f) -> rule.onAllNodesWithText(n)[0].performScrollTo().performClick(); snap(f) }
+        rule.onNodeWithContentDescription("Ajustes de la conexión").performClick(); snap("reloj_conexion")
+        rule.onNodeWithText("Desconectar").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Desconectar y borrar").performClick(); snap("x")
+        runBlocking { assertFalse(repo.settings.health.first().on); assertTrue(repo.healthDays.first().isEmpty()); assertEquals(0f, repo.dayFlow(today).first()!!.sleepHours) }
+    }) { HealthScreen(rememberNavController()) {} } }
+    @Test fun watchDark() { seed(); wear(); show("reloj_noche", dark = true) { HealthScreen(rememberNavController()) {} } }
+    @Test fun watchEmpty() { seed(); repo.health.source = FakeWatch(); runBlocking { repo.health.connect() }; show("reloj_vacio") { HealthScreen(rememberNavController()) {} } }
+    @Test fun watchHome() { seed(); wear(); show("inicio_reloj", act = { rule.onNodeWithText("Sesión completa").performScrollTo().performClick(); snap("inicio_reloj2"); assertEquals("NORMAL", runBlocking { repo.dayFlow(today).first() }!!.adaptation) }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun watchHomeOff() { seed(); repo.health.source = FakeWatch(); show("inicio_sin_reloj") { HomeScreen(rememberNavController()) {} } }
+    @Test fun watchProgress() { seed(); wear(); show("progreso_reloj") { ProgressScreen(rememberNavController()) } }
+    @Test fun watchMeasures() { seed(); wear(); show("medidas_reloj") { MeasuresScreen {} } }
+    @Test fun watchSync() = runBlocking {
+        seed(); val f = wear(); assertEquals(today.minusDays(29), f.from)
+        val e = repo.dayFlow(today).first()!!; assertEquals(320 / 60f, e.sleepHours, 0.01f); assertFalse(e.checkinDone)
+        assertEquals("no inventa días antiguos sin anotar", 0, repo.daysBetween(today.minusDays(60), today.minusDays(30)).first().size)
+        assertTrue(repo.todayRoute()!!.endsWith("LIGHT")); assertEquals(82f, repo.profile.first().weightKg)
+        assertEquals(HealthHub.Sync.RECENT, repo.health.sync()); assertEquals(1, f.reads)
+        // El reloj corrige la noche: se actualiza. Si la corriges tú, se respeta.
+        f.days = watchDays(430); assertEquals(HealthHub.Sync.DONE, repo.health.sync(true)); assertEquals(today.minusDays(3), f.from)
+        assertEquals(430 / 60f, repo.dayFlow(today).first()!!.sleepHours, 0.01f); assertTrue(repo.todayRoute()!!.endsWith("NORMAL"))
+        repo.saveCheckin(5f, 3, 1, 2, false, ""); f.days = watchDays(440); repo.health.sync(true); assertEquals(5f, repo.dayFlow(today).first()!!.sleepHours)
+        // Tu peso a mano no se pisa con el mismo registro viejo.
+        repo.settings.saveProfile(repo.profile.first().copy(weightKg = 80f)); repo.health.sync(true); assertEquals(80f, repo.profile.first().weightKg)
+        // Sumar dos veces no duplica, y tu respuesta sobrevive a la siguiente lectura.
+        val w = HealthRules.workouts(repo.healthDays.first().last()).single(); repeat(2) { repo.addWorkout(today.toEpochDay(), w) }
+        repo.health.sync(true); assertEquals(1, repo.sessionsBetween(today, today).size); assertEquals(1, HealthRules.workouts(repo.healthDays.first().last()).single().choice)
+        // Si falla una parte, lo guardado queda igual.
+        f.parts = setOf(HealthPart.MOVE); f.days = watchDays().map { it.copy(sleepMin = 0, weight = 0f) }; repo.health.sync(true); assertEquals(440, repo.healthDays.first().last().sleepMin)
+        f.allowed = false; assertEquals(HealthHub.Sync.NO_PERMISSION, repo.health.sync(true)); assertTrue(repo.settings.health.first().on)
+    }
+    @Test fun watchRules() {
+        assertEquals("6 h 5 min", HealthRules.time(365)); assertEquals("7 h", HealthRules.time(420)); assertEquals("3,6 km", HealthRules.km(3600))
+        val h = 3_600_000L
+        assertEquals(Triple(420, 0L, 7 * h + h / 2), HealthRules.sleep(listOf(SleepBit("a", 0, 7 * h + h / 2, h / 2), SleepBit("b", 0, 6 * h)))); assertNull(HealthRules.sleep(emptyList()))
+        val a = HealthWorkout("1", HealthKind.WALK, 0, h, "a"); val b = HealthWorkout("2", HealthKind.WALK, h / 10, h, "b"); val c = HealthWorkout("3", HealthKind.RUN, 2 * h, 3 * h, "b")
+        assertEquals(listOf("1", "3"), HealthRules.distinct(listOf(a, b, c)).map { it.id })
+        fun ses(id: Long, t: SessionType, n: String) = SessionEntry(id, 5, t.name, n, 50, 6)
+        val d = HealthDay(5, workoutsJson = HealthRules.encode(listOf(a.copy(kind = HealthKind.STRENGTH), c, HealthWorkout("4", HealthKind.WALK, 4 * h, 4 * h + 300_000, "a"))))
+        assertEquals(listOf("1", "3"), HealthRules.pending(d, emptyList()).map { it.id })
+        assertEquals("la rutina que ya hiciste no se pregunta de nuevo", listOf("3"), HealthRules.pending(d, listOf(ses(1, SessionType.ROUTINE, "Pierna"))).map { it.id })
+        val pf = HealthPrefs(on = true); val w = WaterPrefs(); val p = profile.copy(weightKg = 82f, heightCm = 175, age = 30, birthDate = null)
+        assertEquals(500, HealthRules.water(HealthDay(5, activeKcal = 600), pf, w, p)); assertEquals(0, HealthRules.water(HealthDay(5, activeKcal = 600), pf, w.copy(goalMl = 2000), p)); assertEquals(0, HealthRules.water(HealthDay(5, activeKcal = 600), pf, w, p.copy(conditions = setOf(Condition.HEART))))
+        assertEquals(MealRules.kcalBase(p)!! + 310, MealRules.kcalGoal(p, 310)); assertEquals(MealRules.kcalGoal(p), MealRules.kcalGoal(p, 0)); assertNull(MealRules.kcalGoal(p.copy(age = 15), 310))
+        val short = DayEntry(5, sleepHours = 5.3f); val hd = HealthDay(5, sleepMin = 320)
+        assertEquals(Adaptation.LIGHT, HealthRules.version(short, hd, pf)); assertNull(HealthRules.version(short, hd, pf.copy(routine = false))); assertNull(HealthRules.version(short.copy(pain = true, checkinDone = true), hd, pf))
+        assertNull("dormir bien sin chequeo no afirma nada", WellbeingRules.readiness(DayEntry(5, sleepHours = 8f)))
+        val hr = (0..9L).map { HealthDay(it, restHr = 60) } + HealthDay(10, restHr = 70); assertEquals(70 to 60, HealthRules.pulseUp(hr, 10)); assertNull(HealthRules.pulseUp(hr.takeLast(4), 10))
+        val day = runBlocking { LocalRoutineEngine().generate(profile) }.days.first { it.sport == null }
+        val light = MoodRules.apply(day, Adaptation.LIGHT); assertEquals(day.main.map { it.exerciseId }, light.main.map { it.exerciseId }); assertTrue(light.main.sumOf { it.sets } < day.main.sumOf { it.sets })
     }
     @Test fun coachDark() { seed(); show("coach_noche", dark = true) { CoachScreen(rememberNavController()) } }
     @Test fun coachLoad() {

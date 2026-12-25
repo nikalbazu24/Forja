@@ -34,6 +34,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.forja.app.data.ForjaRepository
+import kotlinx.coroutines.launch
 import com.forja.app.ui.screens.ExerciseDetailScreen
 import com.forja.app.ui.screens.LogScreen
 import com.forja.app.ui.screens.MainTabs
@@ -82,6 +83,9 @@ private fun ForjaRoot() {
     val introOn: Boolean? by repo.settings.intro.collectAsState(initial = null)
     val flags = com.forja.app.ui.screens.IntroState
     LaunchedEffect(Unit) { repo.refreshAge(); repo.settleStreaks() }
+    // Cada vez que vuelves a la app se traen los datos nuevos del reloj.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { val job = scope.launch { runCatching { repo.health.sync() } }; onPauseOrDispose { job.cancel() } }
     LaunchedEffect(introOn) { if (introOn == false) flags.pending = false }
 
     AnimatedContent(
@@ -152,6 +156,7 @@ private fun AppNav() {
         composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
         composable("classes") { com.forja.app.ui.screens.ClassesScreen { nav.popBackStack() } }
         composable("injury") { com.forja.app.ui.screens.InjuryScreen { nav.popBackStack() } }
+        composable("health") { com.forja.app.ui.screens.HealthScreen(nav) { nav.popBackStack() } }
         composable("settings") { com.forja.app.ui.screens.SettingsScreen(nav) { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }
         composable("records") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }

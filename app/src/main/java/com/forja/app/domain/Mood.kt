@@ -13,6 +13,7 @@ enum class Adaptation(val label: String, val sub: String) {
     PLUS("Modo a tope", "Una serie extra en los ejercicios principales."),
     EXPRESS("Express 20 min", "Lo esencial: los 4 ejercicios más importantes en superserie."),
     SOFT("Versión suave", "Una serie menos y las versiones más fáciles de cada ejercicio."),
+    LIGHT("Una serie menos", "Tu misma rutina, con una serie menos por ejercicio."),
     REST("Descanso activo", "Caminata de 20 minutos y movilidad. Cuenta para tu racha."),
 }
 
@@ -91,6 +92,7 @@ object MoodRules {
             },
             estimatedMinutes = (day.estimatedMinutes * 0.7).toInt(),
         )
+        Adaptation.LIGHT -> day.copy(main = day.main.map { pe -> if (isStrength(pe)) pe.copy(sets = (pe.sets - 1).coerceAtLeast(1)) else pe }, estimatedMinutes = (day.estimatedMinutes * 0.8).toInt())
         Adaptation.REST -> day.copy(
             title = "Descanso activo", focus = "Caminata y movilidad",
             warmup = emptyList(),

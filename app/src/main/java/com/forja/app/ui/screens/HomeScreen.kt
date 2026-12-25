@@ -111,7 +111,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val stored = today?.adaptation?.let { runCatching { Adaptation.valueOf(it) }.getOrNull() }
     val mood = today?.mood ?: 0
     // Sin elección tuya, solo propongo lo mismo o algo más suave. Subir la exigencia siempre lo decides tú.
-    val version = stored ?: (if (mood > 0) MoodRules.recommend(mood, today).takeIf { it != Adaptation.PLUS } else if (s.comingBack) Adaptation.SOFT else null) ?: Adaptation.NORMAL
+    val version = stored ?: (if (mood > 0) MoodRules.recommend(mood, today).takeIf { it != Adaptation.PLUS } else if (s.comingBack) Adaptation.SOFT else null) ?: HealthRules.version(today, s.watch, s.healthPrefs) ?: Adaptation.NORMAL
     val nextClass = resolved.classes.firstOrNull { c -> s.sessions.none { it.epochDay == epoch && it.type == SessionType.CLASS.name && it.title == c.name } }
 
     fun startRoutine() = nav.navigate("workout/$routineIndex?adapt=${version.name}")
@@ -218,11 +218,13 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
                 }
 
+                HealthHome(s, now.version, version, nav)
+
                 Text("Tus hábitos de hoy", style = MaterialTheme.typography.titleLarge)
                 val meals by remember(date) { repo.meals(date, date) }.collectAsState(initial = emptyList())
                 val foodPrefs by repo.settings.foodPrefs.collectAsState(initial = com.forja.app.domain.FoodPrefs())
                 FoodHomeCard(meals, today?.foodLevel?.takeIf { it > 0 } ?: if (today?.ateWell == true) 1 else 0, foodPrefs.showKcal(profile), { goToTab(2) }, { SessionFlags.shootFood = true; goToTab(2) }, { showFood = true }) { l -> scope.launch { repo.setFood(l) } }
-                WaterCard(today?.waterMl ?: 0, profile)
+                WaterCard(today?.waterMl ?: 0, profile) { w -> HealthRules.water(s.watch, s.healthPrefs, w, profile) }
                 Group {
                     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (mood == 0) "¿Cómo te sientes?" else "Te sientes: ${MoodRules.labels[mood - 1].lowercase()}", style = MaterialTheme.typography.titleSmall)
@@ -236,8 +238,9 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                         }
                     }
                     Hair()
-                    val r = WellbeingRules.readiness(today)
-                    LineRow(Icons.Rounded.Spa, r?.label ?: "¿Cómo llegas hoy?", if (r == null) "Sueño, energía y molestias, en 20 segundos" else "Toca para actualizar tu chequeo",
+                    val fromWatch = today?.checkinDone != true && (today?.sleepHours ?: 0f) > 0f
+                    val r = if (fromWatch) null else WellbeingRules.readiness(today)
+                    LineRow(Icons.Rounded.Spa, r?.label ?: "¿Cómo llegas hoy?", if (fromWatch) "Tu reloj ya anotó tu sueño. Falta tu energía" else if (r == null) "Sueño, energía y molestias, en 20 segundos" else "Toca para actualizar tu chequeo",
                         when (r) { Readiness.STOP -> Fx.Danger; Readiness.GO -> Fx.Lime; null -> Fx.Blue; else -> Fx.Gold }, onClick = { showCheckin = true })
                 }
 

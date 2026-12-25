@@ -13,7 +13,9 @@ enum class Readiness(val label: String, val advice: String) {
 
 object WellbeingRules {
     fun readiness(d: DayEntry?): Readiness? {
-        if (d == null || !d.checkinDone) return null
+        if (d == null) return null
+        // Sin chequeo, el sueño que trajo el reloj solo avisa cuando fue poco. Lo demás no se supone.
+        if (!d.checkinDone) return if (d.sleepHours > 0f && d.sleepHours < 6.5f) Readiness.EASY else null
         if (d.pain) return Readiness.STOP
         var score = 0
         if (d.sleepHours in 0.1f..4.9f) score -= 2 else if (d.sleepHours < 6.5f) score -= 1

@@ -15,7 +15,9 @@ data class Insight(val title: String, val text: String, val action: String? = nu
 data class Snapshot(
     val today: LocalDate, val profile: Profile, val entry: DayEntry?, val days: List<DayEntry>, val sessions: List<SessionEntry>, val sets: List<SetLog>,
     val injuries: List<Injury>, val todayRoutine: RoutineDay?, val measures: Int = 0,
+    val health: List<com.forja.app.data.HealthDay> = emptyList(), val healthPrefs: HealthPrefs = HealthPrefs(),
 ) {
+    val watch: com.forja.app.data.HealthDay? get() = health.lastOrNull { it.epochDay == today.toEpochDay() }
     val lastSession: Long? get() = sessions.filter { it.epochDay < today.toEpochDay() }.maxOfOrNull { it.epochDay }
     val daysSinceLast: Int? get() = lastSession?.let { (today.toEpochDay() - it).toInt() }
     /** Una semana o más sin registrar: es una vuelta, no una falta. */
@@ -28,7 +30,7 @@ object Insights {
         val r = WellbeingRules.readiness(s.entry)
         if (r == Readiness.STOP && s.injuries.isEmpty()) add(Insight("Cuidemos ese dolor", "Marcaste dolor en tu chequeo. Muéstrame dónde es y saco de tu rutina lo que exige esa zona.", "Marcar la zona", "injury"))
         if (s.comingBack) add(Insight("Qué bueno verte", "Pasaron ${s.daysSinceLast} días desde tu último registro. Hoy basta con la versión suave: una serie menos y sin buscar récords."))
-        if (r == Readiness.EASY || r == Readiness.REST) add(Insight(r.label, if (r == Readiness.REST) "Por cómo dormiste y te sientes, hoy rinde más recuperar. Caminar suave ya suma." else "Por tu chequeo, hoy conviene una serie menos por ejercicio."))
+        if (r == Readiness.EASY || r == Readiness.REST) add(Insight(r.label, if (r == Readiness.REST) "Por cómo dormiste y te sientes, hoy rinde más recuperar. Caminar suave ya suma." else (if (s.entry?.checkinDone == true) "Por tu chequeo" else "Por cómo dormiste") + ", hoy conviene una serie menos por ejercicio."))
         s.todayRoutine?.takeIf { s.entry?.trained != true }?.main?.firstNotNullOfOrNull { Progression.suggest(it, s.sets, s.injuries, s.entry, s.today.toEpochDay()) }?.let { add(Insight("Listo para un poco más", it.text)) }
         lowConsistency(s)?.let { add(it) }
         balance(s)?.let { add(it) }

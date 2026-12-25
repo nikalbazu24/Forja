@@ -1,5 +1,12 @@
 # Cambios
 
+## Salud y reloj (diciembre de 2026)
+- Conecta Samsung Health, Garmin, Fitbit, Xiaomi, Amazfit y otras por Health Connect. Solo lectura, y tú eliges qué se trae.
+- Mi día: cada dato queda en su sección, día por día. Lo que no llegó dice «Sin registro».
+- Si dormiste poco, tu rutina parte con una serie menos; tú decides si la haces completa.
+- Los entrenos del reloj se confirman antes de sumarse y no se repiten con los que ya anotaste.
+- Tu movimiento cuenta en la referencia de Comida y en la meta de agua. Cada ajuste se puede apagar.
+
 ## Comida (diciembre de 2026)
 - Comida tiene su propio botón en la barra: desayuno, almuerzo, once, cena y colación, con foto.
 - Una foto o una frase bastan: la IA identifica qué hay y cuánto, y puedes corregirlo. También se puede anotar sin internet, desde una lista.

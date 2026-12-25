@@ -35,18 +35,18 @@ import kotlinx.coroutines.launch
 
 /** Agua de hoy: una gota que se llena y tres botones con tus medidas. */
 @Composable
-internal fun WaterCard(ml: Int, profile: Profile) {
+internal fun WaterCard(ml: Int, profile: Profile, extra: (WaterPrefs) -> Int = { 0 }) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val prefs by repo.settings.water.collectAsState(initial = WaterPrefs())
     var open by remember { mutableStateOf(false) }
-    val goal = prefs.goal(profile)
+    val more = extra(prefs); val goal = prefs.goal(profile, more)
     ForjaCard {
         Row(Modifier.fillMaxWidth().pressable({ open = true }), verticalAlignment = Alignment.CenterVertically) {
             Drop(ml / goal.toFloat()); Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(prefs.amount(ml), style = MaterialTheme.typography.titleLarge)
-                Text("de ${prefs.amount(goal)} de agua", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+                Text("de ${prefs.amount(goal)} de agua" + if (more > 0) ", por tu movimiento" else "", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             }
             Text("Ajustar", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.padding(vertical = 14.dp))
         }
@@ -58,7 +58,7 @@ internal fun WaterCard(ml: Int, profile: Profile) {
             }
         }
     }
-    if (open) WaterSheet(prefs, profile) { open = false }
+    if (open) WaterSheet(prefs, profile, more) { open = false }
 }
 
 @Composable
@@ -74,12 +74,12 @@ private fun Drop(part: Float) {
 }
 
 @Composable
-internal fun WaterSheet(prefs: WaterPrefs, profile: Profile, onDismiss: () -> Unit) {
+internal fun WaterSheet(prefs: WaterPrefs, profile: Profile, extra: Int = 0, onDismiss: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val log by repo.waterLog.collectAsState(initial = emptyList())
     fun set(p: WaterPrefs) { scope.launch { repo.setWaterPrefs(p) } }
-    val goal = prefs.goal(profile)
+    val goal = prefs.goal(profile, extra)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Tu agua", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f)); SoftPill("Listo", true, onDismiss) }
@@ -89,6 +89,7 @@ internal fun WaterSheet(prefs: WaterPrefs, profile: Profile, onDismiss: () -> Un
                 Text(prefs.amount(goal), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 RoundButton(Icons.Rounded.Add, "Subir la meta") { set(prefs.copy(goalMl = (goal + 250).coerceAtMost(5000))) }
             }
+            if (extra > 0) Text("Incluye ${WaterPrefs.size(extra)} por lo que te moviste hoy.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             if (WaterPrefs.askDoctor(profile)) Text("Si tu médico te limitó los líquidos, usa la cantidad que te indicó.", style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
             else if (prefs.goalMl != 0 && prefs.goalMl != WaterPrefs.suggested(profile)) Text("Usar la sugerida${if (profile.weightKg != null) " para tu peso" else ""}: ${prefs.amount(WaterPrefs.suggested(profile))}", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.pressable({ set(prefs.copy(goalMl = 0)) }).padding(vertical = 10.dp))
             Text("Cómo la mides", style = MaterialTheme.typography.titleSmall)

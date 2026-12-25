@@ -125,6 +125,7 @@ import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.Rx
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -144,7 +145,7 @@ internal fun CheckinSheet(day: DayEntry?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.padding(horizontal = 22.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Chequeo del día", style = MaterialTheme.typography.headlineMedium)
-            Text("Horas de sueño anoche: ${"%.1f".format(sleep)} h", style = MaterialTheme.typography.titleSmall)
+            Text("Horas de sueño anoche: ${com.forja.app.domain.HealthRules.time((sleep * 60).roundToInt())}", style = MaterialTheme.typography.titleSmall)
             Slider(sleep, { sleep = (it * 2).toInt() / 2f }, valueRange = 0f..12f, colors = sliderColors())
             ScaleRow("Energía", energy, listOf("Muy baja", "Baja", "Normal", "Buena", "Muy buena")) { energy = it }
             ScaleRow("Dolor muscular (agujetas)", soreness, listOf("Nada", "Poco", "Algo", "Bastante", "Mucho")) { soreness = it }
@@ -254,6 +255,7 @@ internal fun adaptLook(a: com.forja.app.domain.Adaptation): Pair<androidx.compos
     com.forja.app.domain.Adaptation.PLUS -> Icons.Rounded.LocalFireDepartment to Fx.Ember
     com.forja.app.domain.Adaptation.EXPRESS -> Icons.Rounded.Timer to Fx.Sky
     com.forja.app.domain.Adaptation.SOFT -> Icons.Rounded.Spa to Fx.Violet
+    com.forja.app.domain.Adaptation.LIGHT -> Icons.Rounded.Bedtime to Fx.Violet
     com.forja.app.domain.Adaptation.REST -> Icons.AutoMirrored.Rounded.DirectionsWalk to Fx.Lime
 }
 

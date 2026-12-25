@@ -44,6 +44,15 @@ object MealRules {
     fun dayLevel(meals: List<MealEntry>): Int = meals.maxOfOrNull { it.level } ?: 0
 
     /** Calorías de referencia: solo para adultos sin una condición que requiera indicación médica, y con peso y estatura anotados. */
+    /** Lo que gasta tu cuerpo en reposo en un día. Mifflin-St Jeor con el promedio entre ambos sexos, porque Forja no lo pregunta. */
+    fun basal(p: Profile): Float = 10f * (p.weightKg ?: 70f) + 6.25f * (p.heightCm ?: 168) - 5f * p.currentAge() - 78f
+    /** Tu referencia sin contar el movimiento, para sumarle el que midió el reloj. */
+    fun kcalBase(p: Profile): Int? {
+        if (kcalGoal(p) == null) return null
+        val goal = when (p.goal) { Goal.LOSE_WEIGHT -> if (p.bmi() >= 22f) 0.88f else 1f; Goal.MUSCLE -> 1.06f; else -> 1f }
+        return ((basal(p) * 1.15f * goal) / 100f).roundToInt().times(100).coerceIn(1600, 4000)
+    }
+    fun kcalGoal(p: Profile, moved: Int): Int? = if (moved > 0) kcalBase(p)?.plus(moved) else kcalGoal(p)
     fun kcalGoal(p: Profile): Int? {
         val w = p.weightKg ?: return null; val h = p.heightCm ?: return null; val age = p.currentAge()
         if (age < 18 || p.gentleOnly) return null

@@ -11,7 +11,8 @@ enum class WaterUnit(val label: String) { LITERS("Litros"), ML("ml"), GLASSES("V
 /** Cómo anotas el agua: tu meta (0 = la sugerida), la unidad y cuánto lleva cada botón. Siempre se guarda en mililitros. */
 @Serializable
 data class WaterPrefs(val goalMl: Int = 0, val unit: WaterUnit = WaterUnit.LITERS, val cups: List<Int> = listOf(250, 500, 1000)) {
-    fun goal(p: Profile) = if (goalMl > 0) goalMl else suggested(p)
+    /** [extra] es lo que se suma por tu movimiento del día. */
+    fun goal(p: Profile, extra: Int = 0) = (if (goalMl > 0) goalMl else suggested(p)) + extra
     fun withCup(i: Int, ml: Int) = copy(cups = cups.mapIndexed { k, v -> if (k == i) ml.coerceIn(50, 3000) else v })
 
     fun amount(ml: Int): String = when (unit) {

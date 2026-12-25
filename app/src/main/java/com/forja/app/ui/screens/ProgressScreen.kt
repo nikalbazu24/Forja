@@ -73,6 +73,7 @@ fun ProgressScreen(nav: NavController) {
             Bars(weeks.map { it.total }, pick, Modifier.padding(top = 14.dp).height(120.dp), "Minutos por semana, últimas 8 semanas") { pick = it }
             Text("Toca una barra para ver esa semana.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.padding(top = 8.dp))
         }
+        if (s.healthPrefs.on && s.healthPrefs.move) StepsCard(s.health, s.today) { nav.navigate("health") }
         Text("Mirar más de cerca", style = MaterialTheme.typography.titleLarge)
         Group {
             val up = strength.count { it.improved }
@@ -80,7 +81,8 @@ fun ProgressScreen(nav: NavController) {
             Hair()
             LineRow(Icons.Rounded.Accessibility, "Músculos trabajados", "Series por grupo, últimas 4 semanas", Fx.Blue, onClick = { nav.navigate("progress/muscles") })
             Hair()
-            val last = measures.lastOrNull()?.let { MeasureRules.values(it)["peso"] }
+            val byHand = measures.lastOrNull { "peso" in MeasureRules.values(it) }; val watch = s.health.lastOrNull { it.weight > 0 }.takeIf { s.healthPrefs.on && s.healthPrefs.weight }
+            val last = if (watch != null && watch.epochDay > (byHand?.epochDay ?: Long.MIN_VALUE)) watch.weight else byHand?.let { MeasureRules.values(it)["peso"] }
             LineRow(Icons.Rounded.Straighten, "Cuerpo y medidas", if (measures.isEmpty()) "Peso, contornos y fotos, si quieres" else "${measures.size} ${if (measures.size == 1) "evaluación" else "evaluaciones"}", Fx.Violet, last?.let { "${MeasureRules.fmt(it)} kg" }, onClick = { nav.navigate("measures") })
             Hair()
             LineRow(Icons.Rounded.CalendarMonth, "Calendario y resumen del mes", "Entrenamiento y comida, día por día", Fx.Lime, onClick = { nav.navigate("diary") })

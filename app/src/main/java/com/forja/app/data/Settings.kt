@@ -47,6 +47,7 @@ class Settings(private val context: Context) {
         val intro = booleanPreferencesKey("intro_on")
         val water = stringPreferencesKey("water_prefs")
         val foodPrefs = stringPreferencesKey("food_prefs")
+        val health = stringPreferencesKey("health_prefs")
         val foodWho = stringPreferencesKey("food_who")
         val waterLog = stringPreferencesKey("water_log")        // "día|250|500|…"
         val tipsSeen = stringPreferencesKey("tips_seen")
@@ -90,6 +91,9 @@ class Settings(private val context: Context) {
     suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
     val foodPrefs: Flow<com.forja.app.domain.FoodPrefs> = ds.data.map { p -> p[K.foodPrefs]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.FoodPrefs>(it) }.getOrNull() } ?: com.forja.app.domain.FoodPrefs() }
     suspend fun setFoodPrefs(f: com.forja.app.domain.FoodPrefs) = ds.edit { it[K.foodPrefs] = ForjaJson.encodeToString(f) }
+    private fun healthOf(p: Preferences) = p[K.health]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.HealthPrefs>(it) }.getOrNull() } ?: com.forja.app.domain.HealthPrefs()
+    val health: Flow<com.forja.app.domain.HealthPrefs> = ds.data.map { healthOf(it) }
+    suspend fun setHealth(change: (com.forja.app.domain.HealthPrefs) -> com.forja.app.domain.HealthPrefs) = ds.edit { it[K.health] = ForjaJson.encodeToString(change(healthOf(it))) }
     /** Número al azar que solo sirve para contar las fotos del día. No dice quién eres. */
     suspend fun foodWho(): String { ds.edit { if (it[K.foodWho] == null) it[K.foodWho] = java.util.UUID.randomUUID().toString() }; return ds.data.first()[K.foodWho]!! }
     val water: Flow<com.forja.app.domain.WaterPrefs> = ds.data.map { p -> p[K.water]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.WaterPrefs>(it) }.getOrNull() }?.takeIf { it.cups.size == 3 } ?: com.forja.app.domain.WaterPrefs() }

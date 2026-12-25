@@ -30,7 +30,7 @@ object CoachTips {
     fun top(tips: List<Tip>, later: Set<String> = emptySet()): Tip? = tips.filter { it.weight > 0 && it.key !in later }.maxByOrNull { it.weight }
 
     fun all(s: Snapshot, plan: RoutinePlan?): List<Tip> {
-        val p = s.profile; val today = s.today.toEpochDay()
+        val today = s.today.toEpochDay(); val p = HealthRules.profile(s.profile, s.health, s.healthPrefs, today); val slept = if (s.healthPrefs.on && s.healthPrefs.sleep) HealthRules.sleepAverage(s.health, today) else null
         // Con una alarma de salud activa no hay consejos ni metas: primero el médico.
         if (InjuryRules.stopsAll(s.injuries)) return listOf(
             Tip("stop", TipArea.CARE, "medical", "Tu entrenamiento está en pausa", "Primero, una evaluación médica",
@@ -66,6 +66,7 @@ object CoachTips {
                 a.title == "Sube de a poco" -> Tip("slow", TipArea.TRAIN, "up", a.title, "El cardio, sin apuro", a.text, "Sale de tu objetivo: resistencia.")
                 a.title == "Muévete entre días" -> Tip("move", TipArea.TRAIN, "walk", a.title, "Caminar también suma", a.text, "Sale de tu objetivo: salud general.")
                 a.title.startsWith("Descansar") -> Tip("rest", TipArea.RECOVER, "spa", a.title, "Deja un día libre", a.text, "Sale de tus días activos.")
+                a.title == "Tu sueño" && slept != null -> Tip("sleep", TipArea.RECOVER, "moon", a.title, "En promedio, ${HealthRules.time(slept)}", "Con 7 a 9 horas recuperas mejor, tienes menos hambre y rindes más. Prueba acostarte 20 minutos antes esta semana.", "Sale de tus últimas noches, según tu reloj.", "Ver mi sueño", "go:health", "sleep-${slept / 30}", 35)
                 a.title == "Tu sueño" -> Tip("sleep", TipArea.RECOVER, "moon", a.title, "Duermes ${MeasureRules.fmt(p.sleepHours)} horas", "Con 7 a 9 horas recuperas mejor, tienes menos hambre y rindes más. Prueba acostarte 20 minutos antes esta semana.", "Sale de Mis datos.", "Actualizar mis datos", "go:profile")
                 a.title == "La comida manda" -> Tip("plate", TipArea.FOOD, "food", a.title, "Medio plato de verduras", a.text, "Sale de tu objetivo: bajar de peso.")
                 a.title == "Proteína" -> Tip("protein", TipArea.FOOD, "food", "Proteína en cada comida", "Huevo, pollo, legumbres o lácteos", "El músculo la necesita para recuperarse y crecer. Repartirla en el día es más fácil que juntarla en la cena.", "Sale de tu objetivo: ganar músculo.")
@@ -106,7 +107,13 @@ object CoachTips {
         // ── Recuperar
         if (s.comingBack) out += Tip("return", TipArea.RECOVER, "spa", "Qué bueno verte", "Hoy, la versión suave", "Pasaron ${s.daysSinceLast} días desde tu último registro. Hoy basta con una serie menos y sin buscar récords.", "Sale de tus sesiones registradas.", "Ver qué toca hoy", "tab:0", "return-${s.lastSession}", 90)
         if (ready == Readiness.EASY || ready == Readiness.REST) out += Tip("ready", TipArea.RECOVER, "spa", ready.label, if (ready == Readiness.REST) "Caminar suave ya suma" else "Una serie menos por ejercicio",
-            if (ready == Readiness.REST) "Por cómo dormiste y te sientes, hoy rinde más recuperar. Un descanso así no te hace perder lo avanzado." else "Por tu chequeo, hoy conviene bajar un poco: una serie menos por ejercicio y sin buscar récords.", "Sale de tu chequeo de hoy.", "Ver qué toca hoy", "tab:0", "ready-$today-$ready", 80)
+            if (ready == Readiness.REST) "Por cómo dormiste y te sientes, hoy rinde más recuperar. Un descanso así no te hace perder lo avanzado." else (if (s.entry?.checkinDone == true) "Por tu chequeo" else "Por cómo dormiste") + ", hoy conviene bajar un poco: una serie menos por ejercicio y sin buscar récords.", if (s.entry?.checkinDone == true) "Sale de tu chequeo de hoy." else "Sale de lo que midió tu reloj anoche.", "Ver qué toca hoy", "tab:0", "ready-$today-$ready", 80)
+
+        if (s.healthPrefs.on) {
+            HealthRules.pulseUp(s.health, today)?.let { (now, avg) -> out += Tip("pulse", TipArea.RECOVER, "spa", "Tu pulso en reposo subió", "$now hoy, $avg en promedio", "Puede pasar por dormir mal, por estrés, por calor o por un entreno fuerte. Hoy ve suave y descansa. Si te sientes mal o sigue alto varios días, consulta a un profesional de salud.", "Sale de lo que midió tu reloj.", "Ver mi pulso", "go:health", "pulse-$today", 60) }
+            val steps = s.health.filter { it.epochDay in today - 7 until today && it.steps > 0 }.map { it.steps }
+            if (s.healthPrefs.move && steps.size >= 4 && steps.average() < 5000) out += Tip("steps", TipArea.TRAIN, "walk", "Más pasos en tu día", "En promedio, ${WaterPrefs.thousands(steps.average().toInt())} al día", "Una caminata de 10 minutos después de almorzar suma cerca de mil pasos y ayuda a recuperar mejor entre entrenos.", "Sale de tus últimos 7 días, según tu reloj.", "Ver mis pasos", "go:health", "steps-$monday", 20)
+        }
 
         // ── Comer
         val month = YearMonth.from(s.today)

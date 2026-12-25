@@ -142,6 +142,7 @@ fun MeasuresScreen(startAdding: Boolean = false, onBack: () -> Unit) {
                 }
             }
         }
+        WatchBody()
         Text("Recordarme cada", style = MaterialTheme.typography.titleSmall)
         Chips(listOf("3 semanas", "4 semanas"), listOf("$weeks semanas")) { t -> scope.launch { repo.settings.setMeasureWeeks(t.first().digitToInt()) } }
         Text("Las balanzas de gimnasio varían con el agua y la hora del día. Mídete en condiciones parecidas y mira la tendencia, no un número suelto.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
@@ -169,7 +170,7 @@ private fun MetricCard(m: Metric, pts: List<Pair<Long, Float>>, p: Profile, on: 
 }
 
 @Composable
-private fun LineChart(pts: List<Pair<Long, Float>>) {
+internal fun LineChart(pts: List<Pair<Long, Float>>) {
     val mn = pts.minOf { it.second }; val mx = pts.maxOf { it.second }; val span = (mx - mn).takeIf { it > 0f } ?: 1f
     Column {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) { pts.forEach { Text(MeasureRules.fmt(it.second), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) } }
