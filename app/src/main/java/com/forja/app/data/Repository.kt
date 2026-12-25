@@ -377,7 +377,8 @@ class ForjaRepository(
     /** Qué rutina quedaría cada día si mueves la de hoy a [target]. Sirve para explicar el cambio antes de hacerlo. */
     suspend fun previewMove(index: Int, target: LocalDate, shiftAll: Boolean): Map<LocalDate, Int> {
         val p = settings.profile.first(); val plan = activeRoutine.first()
-        return com.forja.app.domain.PlanBRules.reschedule(index, target, shiftAll) { slot(it, p, plan) }
+        val slots = (0L..24L).associate { n -> target.plusDays(n).let { it to slot(it, p, plan) } }
+        return com.forja.app.domain.PlanBRules.reschedule(index, target, shiftAll) { slots[it] ?: com.forja.app.domain.PlanBRules.Slot(-1, true, false) }
     }
 
     /** Mueve la rutina de hoy a otro día. Hoy pasa a descanso, así que la racha no se rompe. Se puede deshacer. */
