@@ -594,7 +594,7 @@ class AppTest {
 
     // ───────── Plan B del día ─────────
 
-    @Test fun planBRules() {
+    @Test fun planBRules() = runBlocking {
         val d0 = LocalDate.of(2026, 12, 26)
         // Días: 26 tren superior (0), 27 libre, 28 cuerpo completo (1), 29 básquetbol (fijo), 30 tren inferior (2), 31 libre
         val week = mapOf(d0 to PlanBRules.Slot(0, false, false), d0.plusDays(1) to PlanBRules.Slot(-1, true, false), d0.plusDays(2) to PlanBRules.Slot(1, false, false),
