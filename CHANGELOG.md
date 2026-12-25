@@ -1,5 +1,10 @@
 # Cambios
 
+## Cámara en vivo y registro del dolor (diciembre de 2026)
+- Cámara propia para Comida: la foto sale sola al quedar quieta y cada alimento aparece encima apenas se reconoce.
+- La pregunta diaria del dolor está en Inicio: cómo sigue, cuánto duele, qué sientes y si te limitó.
+- Registro por día con gráfico, lo que entrenaste y un informe para compartir.
+
 ## Comida más rápida y dolor a diario (diciembre de 2026)
 - La foto se identifica primero con el modelo más rápido y, si demora, otro entra a competir.
 - El catálogo pasa de 79 a más de 560 comidas, salsas y bebidas, con otros nombres para buscarlas.

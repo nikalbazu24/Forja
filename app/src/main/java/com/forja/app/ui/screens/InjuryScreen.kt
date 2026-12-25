@@ -7,8 +7,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
@@ -18,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.forja.app.LocalRepo
@@ -37,12 +44,12 @@ private const val DISCLAIMER = "Este informe ordena lo que sientes. No es un dia
 
 /** Dolores y lesiones: lista con seguimiento, y el paso a paso para agregar una. */
 @Composable
-fun InjuryScreen(onBack: () -> Unit) {
+fun InjuryScreen(openId: Long = 0, onBack: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val list by repo.injuries.collectAsState(initial = null)
     var adding by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf<Long?>(null) }
+    var open by remember { mutableStateOf(openId.takeIf { it > 0 }) }
     val all = list ?: return
     if (adding || all.isEmpty()) {
         InjuryFlow(onBack = { if (all.isEmpty()) onBack() else adding = false }) { i -> scope.launch { val id = repo.saveInjury(i); adding = false; open = id } }
@@ -50,8 +57,9 @@ fun InjuryScreen(onBack: () -> Unit) {
     }
     val sel = all.firstOrNull { it.id == open }
     if (sel != null) {
-        BackHandler { open = null }
-        ScreenScaffold(sel.title, { open = null }) { InjuryReport(sel, saved = true) { open = null } }
+        val leave = { if (openId > 0) onBack() else open = null }
+        BackHandler { leave() }
+        ScreenScaffold(sel.title, leave) { InjuryReport(sel, saved = true) { open = null } }
         return
     }
     ScreenScaffold("Dolor o lesión", onBack) {
@@ -79,29 +87,110 @@ fun InjuryScreen(onBack: () -> Unit) {
     }
 }
 
-/** ¿Cómo sigue? Con la respuesta se ajusta la carga. */
+/** ¿Cómo está hoy? Un toque abre el registro del día; la respuesta ajusta la carga. */
 @Composable
 fun FollowUpCard(i: Injury) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
+    val today = repo.today().toEpochDay()
     var answer by remember(i.id) { mutableStateOf("") }
-    var pain by remember(i.id) { mutableIntStateOf(i.pain) }
-    ForjaCard(border = Fx.Ember.copy(alpha = 0.6f)) {
-        Text("¿Cómo sigue ${InjuryRules.label(i)}?", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(10.dp))
-        Chips(listOf("Mejor", "Igual", "Peor", "Ya no me duele"), listOf(answer)) { answer = it }
-        if (answer.isNotBlank() && answer != "Ya no me duele") {
-            Spacer(Modifier.height(12.dp))
-            Text("¿Cuánto duele hoy?", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
-            Spacer(Modifier.height(6.dp))
-            PainScale(pain) { pain = it }
+    val last = InjuryRules.notes(i).lastOrNull()
+    val done = last?.day == today
+    ForjaCard {
+        Text(if (done) "¿Cambió algo desde la mañana?" else "¿Cómo está ${InjuryRules.label(i)} hoy?", style = MaterialTheme.typography.titleLarge)
+        Text(if (last == null) "Partió con dolor ${i.pain} de 10" else "${if (done) "Hoy" else if (last.day == today - 1) "Ayer" else "El ${LocalDate.ofEpochDay(last.day).format(shortDate)}"}: ${last.answer.lowercase()}, dolor ${last.pain} de 10", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        Spacer(Modifier.height(12.dp))
+        listOf("Mejor", "Igual", "Peor", "Ya no me duele").chunked(2).forEachIndexed { k, row ->
+            Row(Modifier.padding(top = if (k > 0) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> Option(a, false, Modifier.weight(1f)) { answer = a } } }
         }
-        if (answer.isNotBlank()) {
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton("Guardar", Modifier.fillMaxWidth()) {
-                scope.launch { repo.saveInjury(InjuryRules.followUp(i, answer, pain, repo.today().toEpochDay())) }
+    }
+    if (answer == "Ya no me duele") AlertDialog(
+        onDismissRequest = { answer = "" }, containerColor = Fx.Surface, title = { Text("¿Ya no te duele?") }, text = { Text("Tu rutina vuelve a la normalidad y dejo de preguntarte. El registro se guarda.") },
+        confirmButton = { TextButton({ answer = ""; scope.launch { repo.saveInjury(InjuryRules.followUp(i, "Ya no me duele", 0, today)) } }) { Text("Sí, estoy bien", color = Fx.Ember) } },
+        dismissButton = { TextButton({ answer = "" }) { Text("Cancelar", color = Fx.Sub) } },
+    ) else if (answer.isNotBlank()) PainSheet(i, answer, { answer = "" }) { n -> answer = ""; scope.launch { repo.saveInjury(n) } }
+}
+
+@Composable
+private fun Option(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.pressable(onClick).semantics { selected = on }.clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2).heightIn(min = 50.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1) }
+
+/** El registro de hoy: cómo sigue, cuánto duele, qué se siente y si limitó. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PainSheet(i: Injury, start: String, onDismiss: () -> Unit, onSave: (Injury) -> Unit) {
+    val today = LocalRepo.current.today().toEpochDay()
+    val before = InjuryRules.notes(i).lastOrNull()?.takeIf { it.day == today }
+    var answer by remember { mutableStateOf(start) }
+    var pain by remember { mutableIntStateOf(i.pain) }
+    var signs by remember { mutableStateOf(before?.signs.orEmpty().toSet()) }
+    var limit by remember { mutableStateOf(before?.limit.orEmpty()) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("${InjuryRules.label(i).replaceFirstChar { it.uppercase() }}, hoy", style = MaterialTheme.typography.headlineSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Mejor", "Igual", "Peor").forEach { a -> Option(a, answer == a, Modifier.weight(1f)) { answer = a } } }
+            Text("¿Cuánto duele?", style = MaterialTheme.typography.titleSmall); PainScale(pain) { pain = it }
+            Text("¿Qué sientes?", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InjuryRules.signOptions.forEach { s -> Option(s, s in signs) { signs = if (s in signs) signs - s else if (s == "Nada nuevo") setOf(s) else signs - "Nada nuevo" + s } }
+            }
+            Text("¿Te limitó hoy?", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { InjuryRules.limitOptions.forEach { a -> Option(a, limit == a, Modifier.weight(1f)) { limit = if (limit == a) "" else a } } }
+            if (InjuryRules.worrying(answer, pain, signs, limit)) Text("Con esto, mejor que te vea un profesional de salud. Tu rutina deja descansar esa zona.", style = MaterialTheme.typography.titleSmall, color = Fx.Danger)
+            PrimaryButton("Guardar", Modifier.fillMaxWidth()) { onSave(InjuryRules.followUp(i, answer, pain, today, InjuryRules.signOptions.filter { it in signs }, limit)) }
+        }
+    }
+}
+
+/** El dolor de cada día en barras; tocar una muestra ese día y qué entrenaste. */
+@Composable
+private fun PainLog(i: Injury) {
+    val repo = LocalRepo.current
+    val notes = remember(i) { InjuryRules.notes(i).associateBy { it.day } }
+    val today = repo.today().toEpochDay()
+    if (notes.isEmpty()) return
+    val to = if (i.active) maxOf(today.takeIf { it in notes } ?: (today - 1), notes.keys.max()) else notes.keys.max()
+    val days = ((minOf(i.day, notes.keys.min()))..to).toList().takeLast(60)
+    var pick by remember(i.id, to) { mutableLongStateOf(notes.keys.max()) }
+    val sessions by repo.sessions.collectAsState(initial = emptyList())
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    fun pain(d: Long): Int? = notes[d]?.pain ?: i.firstPain.takeIf { d == i.day && it >= 0 }
+    val now = notes[notes.keys.max()]!!
+    ForjaCard {
+        Text(if (now.day == today) "Dolor de hoy" else "Último registro", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        Text("${now.pain} de 10", style = MaterialTheme.typography.displayMedium, color = painColor(now.pain))
+        if (i.firstPain >= 0 && now.day > i.day) Text("Partió en ${i.firstPain}, hace ${today - i.day} ${if (today - i.day == 1L) "día" else "días"}", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        Row(Modifier.padding(top = 14.dp).fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            days.forEach { d ->
+                val x = pain(d); val on = d == pick
+                Column(Modifier.width(34.dp).pressable({ pick = d }).semantics(mergeDescendants = true) { selected = on; contentDescription = "${LocalDate.ofEpochDay(d).format(shortDate)}, ${if (x == null) "sin anotar" else "dolor $x"}" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(x?.toString() ?: "", style = MaterialTheme.typography.labelMedium)
+                    Box(Modifier.fillMaxWidth().height(if (x == null) 6.dp else (8 + x * 9).dp).clip(Rx.Small).background(if (x == null) Fx.Surface2 else painColor(x).copy(alpha = if (on) 1f else 0.28f)))
+                    Text("${LocalDate.ofEpochDay(d).dayOfMonth}", style = MaterialTheme.typography.labelMedium, color = if (on) Fx.Text else Fx.Sub)
+                }
             }
         }
+    }
+    val n = notes[pick]
+    ForjaCard {
+        Text(if (pick == today) "Hoy" else LocalDate.ofEpochDay(pick).format(shortDate), style = MaterialTheme.typography.titleLarge)
+        val trained = sessions.filter { it.epochDay == pick }.joinToString(" y ") { it.title }.ifBlank { "Sin entreno" }
+        (if (n == null) listOf("Cómo siguió" to if (pick == i.day) "Primer día" else "Sin anotar", "Entreno" to trained)
+        else listOf("Cómo siguió" to n.answer, "Qué sentiste" to n.signs.joinToString(", ").ifBlank { "Sin anotar" }, "¿Te limitó?" to n.limit.ifBlank { "Sin anotar" }, "Entreno" to trained)).forEachIndexed { k, (a, b) ->
+            if (k > 0) Hair()
+            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text(a, style = MaterialTheme.typography.titleSmall); Text(b, style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 14.dp)) }
+        }
+    }
+}
+@Composable private fun painColor(n: Int) = if (n < 4) Fx.Lime else if (n < 7) Fx.Gold else Fx.Danger
+
+/** La pregunta diaria en Inicio y, una vez respondida, su resumen. */
+@Composable
+internal fun PainHome(injuries: List<Injury>, today: Long, onOpen: (Long) -> Unit) {
+    injuries.firstOrNull { InjuryRules.due(it, today) }?.let { FollowUpCard(it); return }
+    injuries.firstOrNull { i -> InjuryRules.notes(i).lastOrNull()?.day == today }?.let { i ->
+        val n = InjuryRules.notes(i).last()
+        Group { LineRow(Icons.Rounded.CheckCircle, "${InjuryRules.label(i).replaceFirstChar { it.uppercase() }}: ${n.answer.lowercase()}, dolor ${n.pain}", "Anotado hoy. Ver mi registro", Fx.Lime, onClick = { onOpen(i.id) }) }
     }
 }
 
@@ -109,7 +198,7 @@ fun FollowUpCard(i: Injury) {
 private fun PainScale(value: Int, onPick: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         (0..10).forEach { n ->
-            val c = if (n < 4) Fx.Lime else if (n < 8) Fx.Gold else Fx.Danger
+            val c = painColor(n)
             Box(
                 Modifier.weight(1f).height(46.dp).clip(Rx.Small).background(if (n == value) c else c.copy(alpha = 0.16f)).pressable({ onPick(n) }),
                 contentAlignment = Alignment.Center,
@@ -209,6 +298,8 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     val c = levelColors[i.level]
     if (!saved) Text(i.title, style = MaterialTheme.typography.titleLarge)
+    if (saved && i.active) FollowUpCard(i)
+    if (saved) PainLog(i)
     if (i.active) ForjaCard(border = c.copy(alpha = 0.7f)) {
         Text(InjuryRules.levelTitle(i.level), style = MaterialTheme.typography.titleMedium, color = c)
         Text(InjuryRules.levelText(i), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
@@ -228,18 +319,11 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
             }
         }
     }
-    if (i.history.isNotEmpty()) ForjaCard {
-        Text("Seguimiento", style = MaterialTheme.typography.titleMedium)
-        i.history.asReversed().forEach { h ->
-            val p = h.split("|")
-            Text("${LocalDate.ofEpochDay(p[0].toLong()).format(shortDate)}: ${p.getOrElse(2) { "" }.lowercase()}, dolor ${p.getOrElse(1) { "-" }} de 10", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-        }
-    }
     if (!saved) {
         Text("Cada día te pregunto cómo sigue y lo dejo anotado. Si mejora, vuelvo a sumar de a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         PrimaryButton("Guardar y ajustar mi rutina", Modifier.fillMaxWidth(), onClick = onDone)
-    } else if (i.active) FollowUpCard(i)
-    SecondaryButton("Compartir informe", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {
+    }
+    SecondaryButton("Compartir con mi kinesiólogo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, InjuryRules.report(i))
         context.startActivity(Intent.createChooser(send, "Compartir informe"))
     }

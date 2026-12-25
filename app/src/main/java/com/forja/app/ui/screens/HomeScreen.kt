@@ -213,6 +213,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             }
 
             Column(Modifier.padding(horizontal = 18.dp).padding(top = if (now.other == null && !now.version) 16.dp else 4.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                PainHome(s.injuries, epoch) { nav.navigate("injury?id=$it") }
                 ForjaCard(onClick = { nav.navigate("diary") }, padding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { marks.forEachIndexed { i, m -> WeekDot(date.plusDays((i + 1 - date.dayOfWeek.value).toLong()), m, i + 1 == date.dayOfWeek.value) } }
                     Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
@@ -323,9 +324,8 @@ private fun Pending(s: Snapshot, nav: NavController) {
     val measures by repo.measures.collectAsState(initial = emptyList())
     val weeks by repo.settings.measureWeeks.collectAsState(initial = 4)
     val now = s.today.toEpochDay()
-    val due = s.injuries.firstOrNull { InjuryRules.due(it, now) }; val last = measures.lastOrNull()
+    val last = measures.lastOrNull()
     when {
-        due != null -> Group { LineRow(Icons.Rounded.Healing, "¿Cómo sigue ${InjuryRules.label(due)}?", "Cuéntame cómo está hoy y lo dejo anotado", Fx.Danger, onClick = { nav.navigate("injury") }) }
         missing > 0 -> Group { LineRow(Icons.Rounded.EditCalendar, if (missing == 1) "Un día sin anotar" else "$missing días sin anotar", "Si entrenaste o comiste sano, márcalo aquí", Fx.Gold, onClick = { nav.navigate("diary") }) }
         last != null && now - last.epochDay >= weeks * 7 -> Group { LineRow(Icons.Rounded.Straighten, "Toca medirte de nuevo", "Pasaron ${(now - last.epochDay) / 7} semanas desde tu última evaluación", Fx.Blue, onClick = { nav.navigate("measures?add=true") }) }
     }

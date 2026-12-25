@@ -27,7 +27,7 @@ data class Totals(val kcal: Float = 0f, val protein: Float = 0f, val carbs: Floa
 
 /** Qué se ve en Comida. kcalGoal 0 = la meta aproximada según tus datos. */
 @Serializable
-data class FoodPrefs(val kcal: Boolean? = null, val protein: Boolean = true, val veg: Boolean = true, val kcalGoal: Int = 0, val consent: Boolean = false) {
+data class FoodPrefs(val kcal: Boolean? = null, val protein: Boolean = true, val veg: Boolean = true, val kcalGoal: Int = 0, val consent: Boolean = false, val autoShot: Boolean = true) {
     /** Bajo los 18 años las calorías parten apagadas. */
     fun showKcal(p: Profile) = kcal ?: (p.currentAge() >= 18)
 }

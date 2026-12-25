@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.navigation.NavController
 import com.forja.app.LocalRepo
 import com.forja.app.data.FoodAi
@@ -63,7 +62,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -78,6 +76,11 @@ data class Draft(val id: Long = 0, val slot: Int, val name: String = "", val lev
     /** La marca sale sola del catálogo, hasta que la cambias a mano. */
     val auto: Boolean = true) {
     fun with(l: List<FoodItem>) = copy(items = l, level = if (auto) MealRules.autoLevel(l) else level)
+    fun entry(day: Long): MealEntry {
+        val on = items.filter { it.count > 0f }
+        val title = name.trim().ifBlank { on.take(3).joinToString(", ") { it.name }.ifBlank { MealRules.slots[slot] } }.take(60)
+        return MealEntry(id, day, slot, title, level, ForjaJson.encodeToString(on), photo, createdAt)
+    }
 }
 
 private sealed interface FoodStep {
@@ -110,7 +113,6 @@ fun FoodScreen(nav: NavController) {
     var step by remember { mutableStateOf<FoodStep?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var askFirst by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var file by rememberSaveable { mutableStateOf("") }
     var slotAsked by rememberSaveable { mutableIntStateOf(0) }
     val p = profile ?: return; val f = prefs ?: return
     // La IA de fotos es solo para mayores de 18, por las condiciones de Google.
@@ -130,23 +132,21 @@ fun FoodScreen(nav: NavController) {
         step = FoodStep.Scan(slot, "")
         job?.cancel()
         job = scope.launch {
-            val shot: FoodShot? = FoodAi.read(context, uri)
-            File(context.cacheDir, "food").listFiles()?.forEach { it.delete() }
+            val shot: FoodShot? = FoodAi.open(context, uri)?.let { FoodAi.shot(it) }
             if (shot == null) step = FoodStep.Failed(slot, "", "No pude abrir esa foto. Prueba con otra.") { step = FoodStep.Add(slot) }
             else if (ai) guess(slot, shot.thumb) { who -> FoodAi.photo(who, shot) }
             else step = FoodStep.Edit(Draft(slot = slot, photo = shot.thumb))
         }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok && file.isNotBlank()) open(slotAsked, Uri.parse(file)) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) open(slotAsked, uri) }
     fun allowed(run: () -> Unit) { if (ai && !f.consent) askFirst = run else run() }
-    fun shoot(slot: Int) = allowed {
-        slotAsked = slot
-        val to = File(File(context.cacheDir, "food").apply { mkdirs() }, "comida-${System.currentTimeMillis()}.jpg")
-        file = FileProvider.getUriForFile(context, "${context.packageName}.files", to).toString()
-        runCatching { camera.launch(Uri.parse(file)) }.onFailure { step = FoodStep.Failed(slot, "", "No encontré una app de cámara en este teléfono.") { step = FoodStep.Add(slot) } }
-    }
+    fun shoot(slot: Int) = allowed { nav.navigate("food_camera/${date.toEpochDay()}/$slot") }
     fun now() = if (date == today) MealRules.slotFor(LocalTime.now().hour) else 1
+    // Lo que dejó la cámara: una comida por corregir, o ganas de escribirla.
+    LaunchedEffect(FoodFlow.draft, FoodFlow.write) {
+        FoodFlow.draft?.let { FoodFlow.draft = null; step = FoodStep.Edit(it) }
+        if (FoodFlow.write >= 0) { step = FoodStep.Write(FoodFlow.write); FoodFlow.write = -1 }
+    }
     LaunchedEffect(SessionFlags.shootFood) { if (SessionFlags.shootFood) { SessionFlags.shootFood = false; date = today; view = 0; shoot(now()) } }
 
     Box(Modifier.fillMaxSize()) {
@@ -224,10 +224,7 @@ fun FoodScreen(nav: NavController) {
                     is FoodStep.Edit -> MealEditor(s.draft, f.showKcal(p), onChange = { step = FoodStep.Edit(it) }, onAdd = { step = FoodStep.Pick(s.draft) }, onDelete = {
                         val d = s.draft; step = null; scope.launch { repo.deleteMeal(MealEntry(d.id, date.toEpochDay(), d.slot, d.name, d.level)) }
                     }) { d ->
-                        val items = d.items.filter { it.count > 0f }
-                        val name = d.name.trim().ifBlank { items.take(3).joinToString(", ") { it.name }.ifBlank { MealRules.slots[d.slot] } }.take(60)
-                        val m = MealEntry(d.id, date.toEpochDay(), d.slot, name, d.level, ForjaJson.encodeToString(items), d.photo, d.createdAt)
-                        step = null; scope.launch { repo.saveMeal(m) }
+                        step = null; scope.launch { repo.saveMeal(d.entry(date.toEpochDay())) }
                     }
                     is FoodStep.Pick -> Picker(f.showKcal(p)) { item -> step = FoodStep.Edit(s.draft.with(s.draft.items + item)) }
                     FoodStep.Options -> Options(p, f, { scope.launch { repo.settings.setFoodPrefs(it) } }) { step = null }
@@ -385,14 +382,19 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
         Row(Modifier.fillMaxWidth().pressable(onAdd).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Add, null, tint = Fx.Ember); Spacer(Modifier.width(10.dp)); Text("Agregar alimento", style = MaterialTheme.typography.titleSmall, color = Fx.Ember) }
     }
     Column { Text(if (d.level == 0) "¿Cómo la marcas?" else "Marcada como", style = MaterialTheme.typography.titleSmall); if (d.level > 0) Text(if (d.auto) "Según lo que hay en el plato. Puedes cambiarla." else "La elegiste tú", style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MealRules.levels.forEachIndexed { i, n ->
-            val on = d.level == i + 1; val c = levelColor[i]
-            Box(Modifier.weight(if (i == 1) 1.35f else 1f).pressable({ onChange(d.copy(level = i + 1, auto = false)) }).semantics { selected = on }.clip(Rx.Round).background(if (on) c.copy(alpha = 0.16f) else Fx.Surface2).border(2.dp, if (on) c else Color.Transparent, Rx.Round).heightIn(min = 50.dp), contentAlignment = Alignment.Center) { Text(n, style = MaterialTheme.typography.labelMedium, color = if (on) c else Fx.Text, maxLines = 1) }
-        }
-    }
+    LevelRow(d.level) { onChange(d.copy(level = it, auto = false)) }
     PrimaryButton(if (d.level == 0) "Marca cómo fue para guardar" else "Guardar ${MealRules.slots[d.slot].lowercase()}", Modifier.fillMaxWidth(), enabled = d.level > 0) { onSave(d) }
     if (d.id > 0) Box(Modifier.fillMaxWidth().pressable(onDelete).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text("Borrar esta comida", style = MaterialTheme.typography.labelLarge, color = Fx.Danger) }
+}
+
+@Composable
+internal fun LevelRow(level: Int, onPick: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MealRules.levels.forEachIndexed { i, n ->
+            val on = level == i + 1; val c = levelColor[i]
+            Box(Modifier.weight(if (i == 1) 1.35f else 1f).pressable({ onPick(i + 1) }).semantics { selected = on }.clip(Rx.Round).background(if (on) c.copy(alpha = 0.16f) else Fx.Surface2).border(2.dp, if (on) c else Color.Transparent, Rx.Round).heightIn(min = 50.dp), contentAlignment = Alignment.Center) { Text(n, style = MaterialTheme.typography.labelMedium, color = if (on) c else Fx.Text, maxLines = 1) }
+        }
+    }
 }
 
 @Composable

@@ -26,8 +26,10 @@ data class Injury(
     val note: String = "",
     val level: Int = 1,                       // 0 leve · 1 bajar carga · 2 pausa y evaluación profesional
     val nextCheck: Long = 0,
-    val history: List<String> = emptyList(),  // "epochDay|dolor|respuesta"
+    val history: List<String> = emptyList(),  // "epochDay|dolor|respuesta|qué sintió|si lo limitó"
     val active: Boolean = true,
+    /** Cuánto dolía el primer día; -1 si no se sabe. */
+    val firstPain: Int = -1,
 ) {
     val title: String get() = names.joinToString(", ").ifBlank { "Molestia" }
 }
@@ -130,14 +132,20 @@ object InjuryRules {
         append(story(i)).append("\n\n")
         if (i.history.isNotEmpty()) {
             append("Seguimiento:\n")
-            i.history.forEach { h ->
-                val p = h.split("|")
-                append("• ${java.time.LocalDate.ofEpochDay(p[0].toLong()).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM"))}: ${p.getOrElse(2) { "" }.lowercase()}, dolor ${p.getOrElse(1) { "-" }} de 10\n")
-            }
+            notes(i).forEach { n -> append("• ${java.time.LocalDate.ofEpochDay(n.day).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM"))}: ${line(n)}\n") }
             append("\n")
         }
         append("Este informe ordena lo que siente la persona. No es un diagnóstico ni reemplaza una evaluación médica.")
     }
+
+    val signOptions = listOf("Rigidez", "Hinchazón", "Pinchazos", "Debilidad", "Tirantez", "Nada nuevo")
+    val limitOptions = listOf("No", "Un poco", "Mucho")
+    /** Una línea del registro diario. */
+    class Note(val day: Long, val pain: Int, val answer: String, val signs: List<String>, val limit: String)
+    fun notes(i: Injury): List<Note> = i.history.mapNotNull { h -> val p = h.split("|"); val d = p[0].toLongOrNull() ?: return@mapNotNull null; Note(d, p.getOrNull(1)?.toIntOrNull() ?: 0, p.getOrElse(2) { "" }, p.getOrElse(3) { "" }.split(",").filter { it.isNotBlank() }, p.getOrElse(4) { "" }) }
+    private fun line(n: Note) = listOf(if (n.answer.isBlank()) "" else n.answer.lowercase(), "dolor ${n.pain} de 10", n.signs.joinToString(" y ") { it.lowercase() }, when (n.limit) { "" -> ""; "No" -> "no lo limitó"; else -> "lo limitó ${n.limit.lowercase()}" }).filter { it.isNotBlank() }.joinToString(", ")
+    /** Hoy conviene que lo vea un profesional: duele mucho, empeora con dolor, o hay hinchazón o debilidad que limita. */
+    fun worrying(answer: String, pain: Int, signs: Collection<String>, limit: String) = pain >= 8 || (answer == "Peor" && pain >= 5) || (limit == "Mucho" && ("Hinchazón" in signs || "Debilidad" in signs))
 
     /** El último día que contaste cómo seguía. */
     fun lastAnswer(i: Injury): Long = i.history.lastOrNull()?.substringBefore("|")?.toLongOrNull() ?: i.day
@@ -145,20 +153,21 @@ object InjuryRules {
     fun due(i: Injury, today: Long): Boolean = i.active && today > lastAnswer(i)
 
     /** Respuesta al seguimiento: ajusta el nivel. Si respondes dos veces el mismo día, vale la última. */
-    fun followUp(i: Injury, answer: String, pain: Int, today: Long): Injury {
+    fun followUp(i: Injury, answer: String, pain: Int, today: Long, signs: List<String> = emptyList(), limit: String = ""): Injury {
         val before = i.history.filter { it.substringBefore("|") != "$today" }
-        val hist = before + "$today|$pain|$answer"
-        if (answer == "Ya no me duele") return i.copy(active = false, pain = 0, history = hist)
+        val hist = before + "$today|$pain|$answer|${signs.joinToString(",")}|$limit"
+        val first = if (i.firstPain >= 0) i.firstPain else if (i.history.isEmpty()) i.pain else -1
+        if (answer == "Ya no me duele") return i.copy(active = false, pain = 0, history = hist, firstPain = first)
         val tooLong = today - i.day >= 14 && answer != "Mejor"
         val level = when {
-            pain >= 8 || tooLong -> 2
+            worrying(answer, pain, signs, limit) || tooLong -> 2
             // Preguntando a diario, un mal día con poco dolor baja la carga; si se repite o duele harto, pide evaluación.
-            answer == "Peor" -> if (pain >= 5 || i.level == 2 || before.lastOrNull()?.endsWith("|Peor") == true) 2 else 1
+            answer == "Peor" -> if (i.level == 2 || before.lastOrNull()?.split("|")?.getOrNull(2) == "Peor") 2 else 1
             i.level == 2 && isUrgent(i.flags) -> 2      // solo un profesional levanta una señal de alerta
             answer == "Mejor" -> level(pain, emptyList())
             else -> maxOf(i.level.coerceAtMost(2), level(pain, emptyList()))
         }
-        return i.copy(pain = pain, level = level, history = hist, nextCheck = today + 1)
+        return i.copy(pain = pain, level = level, history = hist, nextCheck = today + 1, firstPain = first)
     }
 
     private fun hits(ex: Exercise, r: Rule, level: Int): Boolean {

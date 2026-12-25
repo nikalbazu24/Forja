@@ -155,7 +155,10 @@ private fun AppNav() {
         }
         composable("backup") { com.forja.app.ui.screens.BackupScreen(onBack = { nav.popBackStack() }) }
         composable("classes") { com.forja.app.ui.screens.ClassesScreen { nav.popBackStack() } }
-        composable("injury") { com.forja.app.ui.screens.InjuryScreen { nav.popBackStack() } }
+        composable("injury?id={id}", arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { com.forja.app.ui.screens.InjuryScreen(it.arguments?.getLong("id") ?: 0L) { nav.popBackStack() } }
+        composable("food_camera/{day}/{slot}", arguments = listOf(navArgument("day") { type = NavType.LongType }, navArgument("slot") { type = NavType.IntType })) {
+            com.forja.app.ui.screens.FoodCameraScreen(it.arguments!!.getLong("day"), it.arguments!!.getInt("slot")) { nav.popBackStack("tabs", inclusive = false) }
+        }
         composable("health") { com.forja.app.ui.screens.HealthScreen(nav) { nav.popBackStack() } }
         composable("settings") { com.forja.app.ui.screens.SettingsScreen(nav) { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }

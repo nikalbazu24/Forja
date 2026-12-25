@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.compose.rememberNavController
@@ -287,12 +288,62 @@ class AppTest {
         } finally { FoodAi.transport = real }
     }
     @Test fun painDaily() { seed(); runBlocking { repo.saveInjury(Injury(day = today.toEpochDay() - 2, names = listOf("Rodilla derecha"), groups = listOf("rodilla"), pain = 5, nextCheck = today.toEpochDay() + 3)) }; show("dolor_hoy", act = {
-        rule.onNodeWithText("Mejor").performClick(); snap("x"); rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("dolor_respondido")
-        val i = runBlocking { repo.activeInjuries.first() }.single(); assertEquals(1, i.history.size)
+        rule.onNodeWithText("Mejor").performClick(); snap("dolor_hoja"); rule.onNodeWithText("Hinchazón").performScrollTo().performClick(); rule.onNodeWithText("Mucho").performScrollTo().performClick(); snap("x")
+        rule.onNodeWithText("Con esto, mejor que te vea un profesional de salud. Tu rutina deja descansar esa zona.").assertExists(); rule.onNodeWithText("Un poco").performScrollTo().performClick(); snap("x")
+        rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("dolor_respondido"); rule.onNodeWithText("Rodilla derecha").performClick(); snap("dolor_registro")
+        val i = runBlocking { repo.activeInjuries.first() }.single(); assertEquals(1, i.history.size); assertEquals(5, i.firstPain); InjuryRules.notes(i).single().let { assertEquals(listOf("Hinchazón"), it.signs); assertEquals("Un poco", it.limit) }; assertTrue("lo limitó un poco" in InjuryRules.report(i))
+        assertEquals("registros antiguos", "Igual", InjuryRules.notes(i.copy(history = listOf("5|4|Igual"))).single().answer)
         val d = today.toEpochDay(); assertFalse(InjuryRules.due(i, d)); assertTrue(InjuryRules.due(i, d + 1)); assertFalse(InjuryRules.due(i.copy(active = false), d + 1))
         assertEquals("la última respuesta del día es la que vale", 1, InjuryRules.followUp(i, "Igual", 4, d).history.size)
         val bad = InjuryRules.followUp(i, "Peor", 3, d + 1); assertEquals(1, bad.level); assertEquals(2, InjuryRules.followUp(bad, "Peor", 3, d + 2).level); assertEquals(2, InjuryRules.followUp(i, "Peor", 6, d + 1).level)
     }) { InjuryScreen {} } }
+    @Test fun painHome() { seed(); val d = today.toEpochDay(); val id = runBlocking { repo.settings.setWorkout(null); repo.saveInjury(Injury(day = d - 8, names = listOf("Rodilla derecha"), groups = listOf("rodilla"), pain = 4, firstPain = 7,
+        history = listOf("${d - 7}|6|Mejor|Hinchazón|Mucho", "${d - 6}|6|Igual|Rigidez|Un poco", "${d - 4}|5|Mejor|Rigidez|Un poco", "${d - 3}|5|Igual||", "${d - 1}|4|Mejor|Tirantez|No"))) }
+        show("inicio_dolor", act = { rule.onNodeWithText("Igual").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("inicio_dolor2"); assertEquals(6, runBlocking { repo.activeInjuries.first() }.single { it.id == id }.history.size)
+            rule.onNodeWithText("Anotado hoy. Ver mi registro").assertExists() }) { HomeScreen(rememberNavController()) {} } }
+    @Test fun painDark() { seed(); val d = today.toEpochDay(); runBlocking { repo.saveInjury(Injury(day = d - 3, names = listOf("Rodilla derecha"), groups = listOf("rodilla"), pain = 4, firstPain = 7, history = listOf("${d - 2}|6|Igual|Rigidez|Un poco", "$d|4|Mejor|Tirantez|No"))) }
+        show("dolor_noche", dark = true, act = { rule.onNodeWithText("Rodilla derecha").performClick(); snap("dolor_noche2") }) { InjuryScreen {} } }
+
+    /** Una cámara de mentira que muestra un plato dibujado. */
+    private class FakeLens(val b: android.graphics.Bitmap) : Lens {
+        var feed: ((IntArray, Long) -> Unit)? = null
+        @Composable override fun View(modifier: Modifier, onFrame: (IntArray, Long) -> Unit) { feed = onFrame; androidx.compose.foundation.Image(b.asImageBitmap(), null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+        override suspend fun shoot() = b
+    }
+    private fun plate() = android.graphics.Bitmap.createBitmap(900, 1200, android.graphics.Bitmap.Config.ARGB_8888).also { b -> android.graphics.Canvas(b).apply {
+        fun c(x: Float, y: Float, r: Float, k: Long) = drawCircle(x, y, r, android.graphics.Paint(1).apply { color = k.toInt() })
+        drawColor(0xFF8A6A4F.toInt()); c(450f, 540f, 370f, 0xFFFAF9F6); c(330f, 480f, 150f, 0xFFC98A4B); c(600f, 430f, 90f, 0xFFE6AE4E); c(470f, 740f, 120f, 0xFF6FA345) } }
+    private fun spot(n: String, g: Int, x: Double, y: Double) = "{\"item\":" + ForjaJson.encodeToString(FoodItem.serializer(), FoodTable.find(n)!!.let { it.copy(count = g.toFloat()) }) + ",\"x\":$x,\"y\":$y}"
+    private fun camera(lines: suspend (String, suspend (String) -> Unit) -> Int, act: (FakeLens) -> Unit) {
+        seed(); runBlocking { repo.settings.setFoodPrefs(FoodPrefs(consent = true)) }; val lens = FakeLens(plate()); val real = FoodAi.lines; val make = Lenses.make
+        FoodAi.lines = lines; Lenses.make = { lens }; Lenses.needsPermission = false; FoodFlow.draft = null
+        try { act(lens) } finally { FoodAi.lines = real; Lenses.make = make; Lenses.needsPermission = true }
+    }
+    @Test fun camera() { val go = kotlinx.coroutines.CompletableDeferred<Unit>(); var sent = ""; var closed = false
+        camera({ b, on -> sent = b; on(spot("Pollo a la plancha", 1, .37, .4)); on(spot("Papas duquesa", 4, .66, .36)); go.await(); on(spot("Salsa de champiñones", 2, .38, .42)); on(spot("Ensalada mixta", 1, .52, .62)); on("{\"done\":true,\"cut\":false,\"name\":\"Pollo con papas duquesa\",\"left\":8}"); 200 }) { lens ->
+            show("camara", act = {
+                // Quieta: la foto sale sola.
+                val f = IntArray(432) { (it % 24) * 9 }; (0..30).forEach { lens.feed!!(f, 1000L + it * 100) }; snap("camara_leyendo")
+                assertTrue("\"live\":true" in sent); rule.onNodeWithText("Papas duquesa").assertExists(); go.complete(Unit); snap("camara_lista")
+                rule.onNodeWithText("Marcada sola, por lo que hay en el plato").assertExists(); rule.onNodeWithText("Guardar").performClick(); snap("x")
+                val m = runBlocking { repo.meals(today, today).first() }.single(); assertEquals("Pollo con papas duquesa", m.name); assertEquals(1, m.slot); assertEquals(2, m.level); assertEquals(4, MealRules.items(m).size); assertTrue(m.photo.isNotBlank() && closed)
+            }) { FoodCameraScreen(today.toEpochDay(), 1) { closed = true } } } }
+    @Test fun cameraManual() = camera({ _, on -> on("{\"error\":\"person\"}"); 200 }) { lens -> show("camara_manual", act = {
+        rule.onNodeWithText("Automática: sí").performClick(); snap("camara_manual2"); val f = IntArray(432) { (it % 24) * 9 }; (0..30).forEach { lens.feed!!(f, 1000L + it * 100) }; snap("x"); rule.onNodeWithText("Toca el botón para sacarla").assertExists()
+        rule.onNodeWithContentDescription("Sacar la foto").performClick(); snap("camara_error"); rule.onNodeWithText("Anotar a mano").performClick(); snap("x"); assertNotNull(FoodFlow.draft); FoodFlow.draft = null
+    }) { FoodCameraScreen(today.toEpochDay(), 1) { } } }
+    @Test fun cameraRules() = runBlocking {
+        val s = Steady(); val a = IntArray(432) { (it % 24) * 9 }; var t = 0L; fun run(f: (Int) -> IntArray, n: Int): Float { var r = 0f; repeat(n) { t += 100; r = s.feed(f(it), t) }; return r }
+        assertEquals(1f, run({ a }, 30)); assertEquals("si se mueve, vuelve a cero", 0f, run({ i -> IntArray(432) { (it + i * 7) % 24 * 9 } }, 5)); assertTrue(run({ a }, 6) in 0.1f..0.9f)
+        s.reset(); assertEquals("a oscuras no dispara", 0f, run({ IntArray(432) { 5 } }, 40)); s.reset(); assertEquals("una mesa lisa tampoco", 0f, run({ IntArray(432) { 120 } }, 40))
+        val real = FoodAi.lines; val rt = FoodAi.transport; val shot = FoodShot("AA", "BB")
+        try {
+            // Si se corta a medias, queda lo que alcanzó a llegar.
+            FoodAi.lines = { _, on -> on(spot("Huevo", 2, .5, .5)); throw java.io.IOException("corte") }; var n = 0; assertTrue(FoodAi.live("x", shot) { n++ }.cut); assertEquals(1, n)
+            FoodAi.lines = { _, on -> on("{\"error\":\"server\"}"); 200 }; FoodAi.transport = { 200 to "{\"is_food\":true,\"name\":\"Huevo\",\"items\":[{\"name\":\"Huevo\",\"count\":2}]}" }; assertEquals("Huevo", FoodAi.live("x", shot) { n++ }.name); assertEquals(2, n)
+            FoodAi.lines = { _, on -> on("{\"done\":true,\"name\":\"Mesa\"}"); 200 }; assertTrue(runCatching { FoodAi.live("x", shot) { } }.exceptionOrNull()!!.message!!.startsWith("No reconocí"))
+        } finally { FoodAi.lines = real; FoodAi.transport = rt }
+    }
     @Test fun foodRules() {
         assertEquals("½", MealRules.count(0.5f)); assertEquals("1 ½", MealRules.count(1.5f)); assertEquals("2", MealRules.count(2f))
         assertEquals("½ taza, 40 g", FoodTable.search("avena").first().amount); assertTrue(FoodTable.all.none { "½" in it.unit })
