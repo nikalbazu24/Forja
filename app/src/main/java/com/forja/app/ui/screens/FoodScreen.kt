@@ -399,7 +399,7 @@ private fun Picker(kcal: Boolean, onPick: (FoodItem) -> Unit) {
             if (i > 0) Hair()
             Row(Modifier.fillMaxWidth().pressable({ onPick(x) }).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(x.name, style = MaterialTheme.typography.titleSmall); Text(x.amount, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
-                if (kcal) Text("${MealRules.num(x.kcal)} kcal", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+                if (kcal) Text("${MealRules.num(x.kcal * x.count)} kcal", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             }
         }
         if (q.isNotBlank() && found.none { it.name.equals(q.trim(), true) }) {

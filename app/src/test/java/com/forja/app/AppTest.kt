@@ -286,6 +286,7 @@ class AppTest {
     }
     @Test fun foodRules() {
         assertEquals("½", MealRules.count(0.5f)); assertEquals("1 ½", MealRules.count(1.5f)); assertEquals("2", MealRules.count(2f))
+        assertEquals("½ taza, 40 g", FoodTable.search("avena").first().amount); assertTrue(FoodTable.all.none { "½" in it.unit })
         assertEquals(1, FoodTable.search("PLATANO").size); assertEquals(FoodTable.all.size, FoodTable.all.map { it.name }.distinct().size)
         // Los valores de la lista son coherentes: las calorías salen de sus macronutrientes (salvo el alcohol).
         FoodTable.all.filter { it.name !in listOf("Cerveza", "Vino") }.forEach { x -> val c = x.protein * 4 + x.carbs * 4 + x.fat * 9; assertTrue("${x.name} ${x.kcal} $c", kotlin.math.abs(c - x.kcal) <= maxOf(15f, x.kcal * 0.2f)) }
