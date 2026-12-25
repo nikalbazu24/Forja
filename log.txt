@@ -1,0 +1,114 @@
+BUILD SUCCESSFUL in 6m 1s
+30 actionable tasks: 30 executed
+TEST-com.forja.app.AppTest.xml 87 fallas 0 0
+ok summary
+ok tabsPhone
+ok tabsSmall
+ok achievements
+ok alerts
+ok painDaily
+ok camera
+ok foodAi
+ok guided
+ok tipsRules
+ok injury
+ok cameraManual
+ok foodRules
+ok watchProgress
+ok watchMeasures
+ok meDark
+ok focusPhone
+ok focusSmall
+ok planBMoveScreen
+ok progress
+ok measures
+ok migration
+ok coachAnswers
+ok watchConnect
+ok bodyCalves
+ok friends
+ok checklistDark
+ok planBMovedAfter
+ok watchHomeOff
+ok homeBack
+ok homeDark
+ok coachScreen
+ok watchDark
+ok watchHome
+ok watchSync
+ok watchEmpty
+ok watchRules
+ok planBRules
+ok planBSheet
+ok me
+ok log
+ok edit
+ok food
+ok home
+ok tabs
+ok onboarding
+ok diary
+ok focus
+ok intro
+ok rules
+ok water
+ok library
+ok profileEdit
+ok foodDark
+ok checklist
+ok planBHomeDark
+ok coachDark
+ok coachLoad
+ok planBCamera
+ok watchDay
+ok progressDark
+ok homeMuscle
+ok classes
+ok chestPain
+ok planBOuting
+ok homeStreak
+ok painDark
+ok painHome
+ok achievementsRules
+ok homeNew
+ok reminders
+ok lookRules
+ok progression
+ok planBHomeAfter
+ok pastDays
+ok routine
+ok muscles
+ok settings
+ok homeStreakDark
+ok profileEditDark
+ok homeStreakLit
+ok strength
+ok sessionSurvives
+ok cameraRules
+ok exercise
+ok planBHome
+ok planBMove
+COACH: Entrenar / Tu primera sesión / Parte liviano / Anota con qué peso hiciste cada serie. Desde la segunda vez podré decirte cuánto avanzaste. [Ver la rutina]
+COACH: Entrenar / Constancia / Sumar semanas seguidas / Tonificar es sumar semanas seguidas. Lo que más ayuda es volver, también después de una pausa. []
+COACH: Entrenar / Cómo funciona tu plan / La idea detrás de tu semana / 5 días activos: 4 de fuerza y 1 de básquetbol (unos 254 min a la semana). Fuerza constante con algo de cardio: firmeza y definición. Cuando un entrenamiento se sienta fácil, toca "Evolucionar" y reviso tus registros para proponerte cambios.  Duermes menos de 6 horas: bajamos el volumen. Dormir más es lo que más acelera tus resultados.  Tus días de deporte reemplazan al gimnasio. Antes del partido, calienta 10 minutos; después, estira.  Combinamos tus objetivos: la base es «Tonificar» y sumamos lo necesario para «ganar músculo». [Editar mi rutina]
+COACH: Recuperar / Tu sueño / Duermes 5,5 horas / Con 7 a 9 horas recuperas mejor, tienes menos hambre y rindes más. Prueba acostarte 20 minutos antes esta semana. [Actualizar mis datos]
+COACH: Recuperar / Antes y después de tu básquetbol / Calienta 10 minutos / Calienta 10 minutos antes de jugar y estira después. Toma agua durante la actividad. []
+COACH: Comer / Anota cómo comes / Un toque al día en Inicio / Marca si comiste sano, más o menos o chatarra. Con 5 días te muestro cuándo aparece la chatarra y qué probar. [Marcar mis días]
+COACH: Cuidarte / Asma / Calentamiento largo / Calentamiento largo y tu inhalador siempre a mano. []
+COACH: Cuidarte / Cuidados de tu rutina / Según lo que marcaste / Rutina sin impacto (sin saltos) para cuidar rodillas y tobillos.  Rodilla: Evitamos saltos y flexión profunda de rodilla.  Asma: Calentamiento largo y cardio progresivo; ten tu inhalador a mano.  Siempre: si sientes dolor agudo, mareo, dolor en el pecho o falta de aire anormal, detente y consulta. [Ver mis datos]
+COACH: ¿Qué me toca hoy? => Hoy: Tren inferior · 43 min. Prensa de piernas, Puente de glúteo, Zancada estática.
+COACH: ¿Cómo voy? => En las últimas dos semanas: 5 sesiones, 5 días y 250 minutos. Cuando repitas un ejercicio con sus pesos anotados, te muestro cuánto subiste.
+COACH: cuanto peso uso en sentadilla goblet => Aún no anotas pesos en sentadilla goblet. Parte liviano: deberías terminar sintiendo que podrías hacer 2 o 3 más.
+COACH: cuando subo de peso => Subes cuando completas todas tus series con las repeticiones marcadas en dos sesiones seguidas y sin molestias. Cuando eso pasa, te aviso en la misma sesión y te propongo el peso siguiente, que siempre es un paso chico. Si me dices el ejercicio, reviso tus series: por ejemplo, «¿cuánto peso uso en sentadilla goblet?».
+COACH: como hago la sentadilla => Sentadilla: / • Párate con los pies al ancho de tus hombros y las puntas un poco hacia afuera. / • Saca el pecho, mira al frente y estira los brazos hacia adelante para equilibrarte. / • Lleva la cadera hacia atrás y abajo, como si te sentaras en una silla que está detrás de ti. / • Baja hasta donde puedas mantener la espalda recta y los talones en el suelo (ideal: muslos paralelos al piso). / • Sube empujando el suelo con todo el pie hasta quedar de pie otra vez. /  / Cuidado: Si te duele la rodilla, baja menos y hazlo más lento. Un dolor agudo es señal de parar.
+COACH: estoy cansado => Aún no haces el chequeo de hoy. Son 20 segundos en Inicio y con eso te digo si conviene entrenar normal, suave o descansar.
+COACH: quiero retomar => Para retomar, la primera sesión va corta y suave. Lo importante es terminarla con ganas de volver.
+COACH: me duele la rodilla => Si estás experimentando dolor nuevo, mareo o alguna lesión, detén el ejercicio y consulta a un profesional de salud antes de retomarlo. No aumentaré la dificultad mientras exista esta alerta. Si quieres, márcalo en Dolor o lesión: así saco de tu rutina lo que exige esa zona.
+COACH: me duele el pecho y me falta el aire => Detén la actividad ahora. Si estás experimentando esos síntomas, busca atención médica urgente o llama a emergencias (131 en Chile). No intentes continuar entrenando.
+COACH: quiero dejar de comer => No te recomendaré métodos extremos ni compensar comida con ejercicio. Podemos centrarnos en hábitos sostenibles, descanso y movimiento sin culpa. Si esto te preocupa, busca apoyo de un profesional de salud.
+COACH: cual es la capital de francia => Eso se me escapa: solo sé de tu entrenamiento, tu progreso, tu descanso y tus hábitos. Prueba con «¿cuánto peso uso?» o «¿cómo voy?».
+COACH: hola => ¡Hola, Nicolás! Trabajas glúteos, cuádriceps, isquiotibiales. Piernas lejos de tu deporte, para que llegues fresco. 11 repeticiones con control: firmeza sin agotarte.
+RUTINAS VACIAS: 
+AVISO: Hoy toca tren inferior / 13 ejercicios, 43 minutos. ¡Vamos a cerrar este día con todo! / [Ver rutina, Mover a otro día]
+AVISO: ¿Cómo comiste hoy? / Un toque y listo. ¡Vas armando tu mes! / [Sano, Más o menos, Chatarra]
+AVISO: ¿Cómo va la rodilla? / Cuéntame y ajustamos juntos tu rutina. / [Responder]
