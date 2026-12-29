@@ -88,7 +88,7 @@ private fun SurveyWindow(s: Survey) {
             }
             Text(if (sport) "¿Y el partido, cómo estuvo?" else if (s.type == SessionType.ROUTINE) "¿Y el entreno, cómo estuvo?" else "¿Y cómo estuvo?", style = MaterialTheme.typography.titleSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                levels.forEachIndexed { i, l -> Choice(l.first, level == i, Modifier.weight(1f)) { level = if (level == i) -1 else i } }
+                levels.forEachIndexed { i, l -> SurveyChoice(l.first, level == i, Modifier.weight(1f)) { level = if (level == i) -1 else i } }
             }
             Text(if (level < 0) "Con esto ajusto tus próximas semanas." else levels[level].second, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             OutlinedTextField(note, { note = it.take(200) }, placeholder = { Text("¿Algo que recordar de hoy? (opcional)") }, modifier = Modifier.fillMaxWidth(), shape = Rx.Control)
@@ -99,7 +99,7 @@ private fun SurveyWindow(s: Survey) {
             AnimatedVisibility(hurt, enter = expandVertically() + fadeIn()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        painZones.keys.forEach { z -> Choice(z, zone == z, Modifier) { zone = if (zone == z) null else z } }
+                        painZones.keys.forEach { z -> SurveyChoice(z, zone == z, Modifier) { zone = if (zone == z) null else z } }
                     }
                     Text("Queda en tu registro de dolor. Esto no reemplaza una evaluación médica.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
@@ -113,7 +113,7 @@ private fun SurveyWindow(s: Survey) {
 }
 
 @Composable
-internal fun Choice(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun SurveyChoice(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).clip(Rx.Round).background(if (on) Fx.Ink else Fx.Surface2).selectable(on, role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Fx.OnInk else Fx.Text, maxLines = 1)
     }
