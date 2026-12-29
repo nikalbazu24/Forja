@@ -721,4 +721,20 @@ class AppTest {
     @Test fun planBMovedAfter() { seed(); runBlocking {
         val idx = repo.resolvedToday().index; repo.moveTodayTo(repo.moveDays().first { !it.fixed }.date, idx, true, "")
     }; show("planb_inicio_movida", act = { rule.onNodeWithText("Hoy descansas").assertExists(); rule.onNodeWithText("Deshacer el cambio").performScrollTo().performClick(); snap("planb_inicio_deshecha") }) { HomeScreen(rememberNavController()) {} } }
+
+    @Test fun surveyAnswers() { seed(); runBlocking {
+        repo.logSession(SessionType.CARDIO, "Trote", 30, 6, "")
+        repo.answerSurvey(repo.survey.value!!, "Bien", 2, "Me costó la subida", "Rodilla")
+        assertNull(repo.survey.value)
+        val s = repo.sessionsBetween(today, today).single { it.title == "Trote" }
+        assertEquals(9, s.effort); assertEquals("Bien,Con molestias", s.feel); assertEquals("Me costó la subida", s.notes)
+        assertTrue(repo.activeInjuries.first().any { "rodilla" in it.groups })
+        repo.logSession(SessionType.CARDIO, "Bici", 20, 6, "", today.minusDays(1)); assertNull(repo.survey.value)
+    } }
+
+    @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun survey() { seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 43, 7, "") }
+        show("encuesta", act = {
+            rule.onNodeWithText("Me costó").performClick(); rule.onNodeWithText("Me dolió algo").performScrollTo().performClick(); rule.onNodeWithText("Rodilla").performScrollTo().performClick(); snap("encuesta_dolor")
+            rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("encuesta_cerrada"); assertNull(repo.survey.value)
+        }) { SurveyHost { HomeScreen(rememberNavController()) {} } } }
 }

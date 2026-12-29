@@ -20,6 +20,12 @@ import kotlinx.serialization.encodeToString
 import java.time.LocalDate
 
 /** Punto único de acceso a los datos de la app. */
+/** Lo que se acaba de marcar y sobre lo que se pregunta cómo te fue. */
+data class Survey(val ids: List<Long>, val title: String, val minutes: Int, val type: SessionType)
+
+/** Zonas de la encuesta y su grupo en el registro de dolor. */
+val painZones = linkedMapOf("Rodilla" to "rodilla", "Espalda baja" to "lumbar", "Hombro" to "hombro", "Muñeca" to "muneca", "Tobillo" to "tobillo", "Otra parte" to null)
+
 class ForjaRepository(
     private val context: Context,
     private val db: ForjaDatabase,
@@ -108,6 +114,7 @@ class ForjaRepository(
         var d = dayOrNew(LocalDate.ofEpochDay(day)).copy(trained = true)
         if (d.shieldUsedTrain) { d = d.copy(shieldUsedTrain = false); settings.setShields(settings.shieldsNow() + 1) }
         dao.upsertDay(d); afterChange()
+        if (day == today().toEpochDay()) ask(listOf(id), w.kind.title, w.minutes, w.kind.type)
     }
     suspend fun undoWorkout(day: Long, w: com.forja.app.domain.HealthWorkout) {
         health.answer(day, w.id, 0)
@@ -144,22 +151,24 @@ class ForjaRepository(
     suspend fun setWaterPrefs(w: com.forja.app.domain.WaterPrefs) { settings.setWater(w); WidgetUpdater.updateAll(context) }
 
     suspend fun logSession(type: SessionType, title: String, minutes: Int, effort: Int, notes: String, date: LocalDate = today(), feel: List<String> = emptyList()) {
-        dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes, feel = feel.joinToString(",")))
+        val id = dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes, feel = feel.joinToString(",")))
         dao.upsertDay(dayOrNew(date).copy(trained = true))
         afterChange()
+        if (date == today()) ask(listOf(id), title, minutes, type)
     }
 
     /** Guarda todo lo que hiciste en un día. Si una actividad ya estaba anotada, no la repite. */
     suspend fun logActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate = today()) {
         if (list.isEmpty()) return
-        insertActivities(list, effort, notes, date)
+        val ids = insertActivities(list, effort, notes, date)
         dao.upsertDay(dayOrNew(date).copy(trained = true))
         afterChange()
+        if (date == today()) ask(ids, list.joinToString(" y ") { it.title }, list.sumOf { it.minutes }, list.first().type)
     }
 
-    private suspend fun insertActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate) {
+    private suspend fun insertActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate): List<Long> {
         val there = dao.sessionsBetween(date.toEpochDay(), date.toEpochDay()).map { it.type to it.title }.toSet()
-        list.distinctBy { it.type to it.title }.filter { (it.type.name to it.title) !in there }.forEach {
+        return list.distinctBy { it.type to it.title }.filter { (it.type.name to it.title) !in there }.map {
             dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = it.type.name, title = it.title, minutes = it.minutes, effort = effort, notes = notes))
         }
     }
@@ -336,6 +345,40 @@ class ForjaRepository(
             d = d.plusDays(1)
         }
         afterChange()
+    }
+
+    // ───────── Encuesta al terminar ─────────
+
+    private val _survey = kotlinx.coroutines.flow.MutableStateFlow<Survey?>(null)
+    /** La encuesta pendiente de lo último que marcaste hoy. */
+    val survey: kotlinx.coroutines.flow.StateFlow<Survey?> = _survey
+    private fun ask(ids: List<Long>, title: String, minutes: Int, type: SessionType) {
+        if (ids.isNotEmpty()) _survey.value = Survey(ids, title, minutes, type)
+    }
+    fun closeSurvey() { _survey.value = null }
+
+    /** Guarda lo que respondiste. [level]: 0 fácil, 1 justo, 2 me costó; -1 sin responder. */
+    suspend fun answerSurvey(s: Survey, mood: String?, level: Int, note: String, pain: String?) {
+        closeSurvey()
+        s.ids.forEach { id ->
+            val e = dao.session(id) ?: return@forEach
+            val feel = (e.feel.split(",") + listOfNotNull(mood, pain?.let { "Con molestias" })).filter { it.isNotBlank() }.distinct()
+            dao.updateSession(e.copy(
+                effort = if (level in 0..2) listOf(4, 7, 9)[level] else e.effort,
+                feel = feel.joinToString(","),
+                notes = listOf(e.notes, note.trim()).filter { it.isNotBlank() }.distinct().joinToString(". "),
+            ))
+        }
+        if (pain != null) notePain(pain)
+        afterChange()
+    }
+
+    /** Deja la molestia en tu registro. Si ya tenías una abierta en esa zona, no la repite. */
+    private suspend fun notePain(zone: String) {
+        val group = painZones[zone]
+        if (activeInjuries.first().any { if (group == null) zone in it.names else group in it.groups }) return
+        val day = today().toEpochDay()
+        saveInjury(com.forja.app.domain.Injury(day = day, names = listOf(zone), groups = listOfNotNull(group), how = "Entrenando", since = "Hoy", pain = 4, level = 1, nextCheck = day + 1, firstPain = 4))
     }
 
     // ───────── Plan B: cambiar lo de hoy ─────────

@@ -189,6 +189,9 @@ interface ForjaDao {
     @Insert
     suspend fun insertSession(s: SessionEntry): Long
 
+    @Query("SELECT * FROM sessions WHERE id = :id") suspend fun session(id: Long): SessionEntry?
+    @Upsert suspend fun updateSession(s: SessionEntry)
+
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 

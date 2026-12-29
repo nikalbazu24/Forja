@@ -2,7 +2,6 @@
 
 package com.forja.app.ui.screens
 
-import kotlinx.coroutines.flow.map
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -104,6 +103,7 @@ import com.forja.app.ui.components.pressable
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -742,9 +742,6 @@ private fun RestView(until: Long, total: Int, nextLabel: String, onMore: () -> U
 
 @Composable
 internal fun FinishView(day: RoutineDay, minutes: Int, reading: (Int) -> String, extra: @Composable () -> Unit = {}, onSave: (minutes: Int, effort: Int, notes: String, feel: List<String>) -> Unit) {
-    var effort by remember { mutableFloatStateOf(7f) }
-    var notes by remember { mutableStateOf("") }
-    var feel by remember { mutableStateOf(setOf<String>()) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -753,35 +750,9 @@ internal fun FinishView(day: RoutineDay, minutes: Int, reading: (Int) -> String,
         Medal(true, 104.dp)
         Text("Sesión terminada", style = MaterialTheme.typography.headlineMedium)
         Text("${day.title}, $minutes ${if (minutes == 1) "minuto" else "minutos"}", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
-        CoachNote("Tu coach", reading(effort.toInt()))
+        CoachNote("Tu coach", reading(7))
         extra()
-        ForjaCard(Modifier.fillMaxWidth()) {
-            Text("¿Qué tan duro se sintió? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
-            Text(effortLabel(effort.toInt()), style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
-            Text("Con esto decido cuándo proponerte subir o bajar la exigencia.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-        }
-        ForjaCard(Modifier.fillMaxWidth()) {
-            Text("¿Cómo te sentiste? (opcional)", style = MaterialTheme.typography.titleSmall)
-            Text("Con esto armo tu resumen del día y tu gráfico de avance.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                feelOptions.forEach { f ->
-                    val on = f in feel
-                    Text(f, style = MaterialTheme.typography.labelLarge, color = if (on) Fx.Bg else Fx.Soft,
-                        modifier = Modifier.heightIn(min = 40.dp).clip(Rx.Control).background(if (on) Fx.Ember else Fx.Surface2)
-                            .pressable({ feel = if (on) feel - f else feel + f }).padding(horizontal = 14.dp, vertical = 10.dp))
-                }
-            }
-        }
-        OutlinedTextField(notes, { notes = it }, label = { Text("Notas (molestias, pesos usados…)") }, modifier = Modifier.fillMaxWidth())
-        PrimaryButton("Guardar sesión", Modifier.fillMaxWidth()) { onSave(minutes, effort.toInt(), notes, feel.toList()) }
+        // Cómo te fue se pregunta en la ventana que aparece al guardar.
+        PrimaryButton("Guardar sesión", Modifier.fillMaxWidth()) { onSave(minutes, 7, "", emptyList()) }
     }
-}
-
-private fun effortLabel(e: Int) = when (e) {
-    in 1..3 -> "Muy fácil: podrías haber hecho mucho más."
-    in 4..6 -> "Moderado: cómodo, con algo de esfuerzo."
-    in 7..8 -> "Duro: las últimas repeticiones costaron. ¡Ideal!"
-    else -> "Al límite: casi no pudiste terminar."
 }

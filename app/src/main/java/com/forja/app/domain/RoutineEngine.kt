@@ -197,11 +197,13 @@ class LocalRoutineEngine : RoutineEngine {
                     else -> pe
                 }
                 short && pe.seconds == 0 -> pe.copy(reps = last.map { it.reps }.average().toInt().coerceIn(6, pe.reps))
+                // Dijiste que costó en tus entrenamientos: una serie menos.
+                effort >= 8.5 && ex.kind != ExKind.CARDIO && pe.sets > 2 -> pe.copy(sets = pe.sets - 1)
                 else -> pe
             }
             if (n != pe) {
                 fun d(x: PlannedExercise) = if (x.seconds >= 120) "${x.seconds / 60} min" else if (x.seconds > 0) "${x.sets} × ${x.seconds} s" else "${x.sets} × ${x.reps}"
-                if (d(pe) != d(n)) reasons += "${ex.name}: de ${d(pe)} a ${d(n)}. ${if (full) "La última vez completaste todo." else "La última vez quedaste corto; así lo haces completo y con buena técnica."}"
+                if (d(pe) != d(n)) reasons += "${ex.name}: de ${d(pe)} a ${d(n)}. ${if (effort >= 8.5 && !short) "Te viene costando; aflojamos un poco." else if (full) "La última vez completaste todo." else "La última vez quedaste corto; así lo haces completo y con buena técnica."}"
             }
             return n
         }

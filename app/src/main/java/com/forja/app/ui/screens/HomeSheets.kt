@@ -194,15 +194,12 @@ internal fun QuickLogSheet(profile: Profile, initial: List<String>, onDismiss: (
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val pick = remember { ActivityPick(profile, repo.today(), initial) }
-    var effort by remember { mutableFloatStateOf(6f) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("¿Qué hiciste hoy?", style = MaterialTheme.typography.headlineMedium)
             ActivityPicker(pick)
-            Text("¿Qué tan duro fue? ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
-            Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
             PrimaryButton("Guardar y sumar a mi racha", Modifier.fillMaxWidth(), enabled = pick.valid) {
-                scope.launch { repo.logActivities(pick.list, effort.toInt(), ""); onDismiss() }
+                scope.launch { repo.logActivities(pick.list, 6, ""); onDismiss() }
             }
             SecondaryButton("Registro completo (notas, otros días, historial)", Modifier.fillMaxWidth(), onClick = onOpenFull)
         }

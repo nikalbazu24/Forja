@@ -145,8 +145,11 @@ fun LogScreen(onBack: () -> Unit) {
                     OutlinedTextField(title, { title = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = colors, label = { Text("Nombre (opcional)") })
                     Spacer(Modifier.height(10.dp))
                 }
-                Text("Esfuerzo: ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
-                Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
+                // Lo de hoy se pregunta en la ventana de después; para días pasados, aquí.
+                if (daysAgo > 0) {
+                    Text("Esfuerzo: ${effort.toInt()}/10", style = MaterialTheme.typography.titleSmall)
+                    Slider(effort, { effort = it }, valueRange = 1f..10f, steps = 8, colors = sliderColors())
+                }
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), colors = colors)
                 Spacer(Modifier.height(10.dp))
                 PrimaryButton("Guardar", Modifier.fillMaxWidth(), enabled = pick.valid) {
