@@ -1,5 +1,6 @@
 package com.forja.app.ui.screens
 
+import com.forja.app.ui.components.pressable
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Row
