@@ -754,10 +754,11 @@ class AppTest {
         fun gymShare(equipment: Set<Equipment>): Pair<Int, Int> {
             val p = profile.copy(goal = Goal.MUSCLE, trainingDays = listOf(1, 3, 5), sportPlans = emptyList(), equipment = equipment, level = Level.BEGINNER)
             val main = runBlocking { LocalRoutineEngine().generate(p) }.days.filter { it.title.startsWith("Cuerpo completo") }.flatMap { it.main }
-            return main.count { ExerciseLibrary.get(it.exerciseId)!!.equipment == Equipment.GYM } to main.size
+            val strength = main.map { ExerciseLibrary.get(it.exerciseId)!! }.filter { it.pattern !in listOf(Pattern.CORE, Pattern.CALF) }
+            return strength.count { it.equipment == Equipment.GYM || it.equipment == Equipment.DUMBBELLS } to strength.size
         }
         val (gym, total) = gymShare(setOf(Equipment.GYM))
-        assertTrue("$gym de $total", total > 0 && gym * 3 >= total * 2)
+        assertEquals(total, gym); assertTrue(total > 0)
         assertEquals(0, gymShare(setOf(Equipment.NONE)).first)
     }
 

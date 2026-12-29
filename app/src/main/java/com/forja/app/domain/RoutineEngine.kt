@@ -304,7 +304,8 @@ class LocalRoutineEngine : RoutineEngine {
 
     private fun pick(pool: List<Exercise>, pattern: Pattern, level: Level, seed: Int, exclude: List<String>, gymFirst: Boolean = false): Exercise? {
         val all = pool.filter { it.pattern == pattern && it.id !in exclude && it.difficulty <= level.rank + 1 }
-        val candidates = (if (gymFirst) all.filter { it.equipment == com.forja.app.data.Equipment.GYM }.ifEmpty { all } else all)
+        // En el gimnasio: máquina o barra; si no hay para ese movimiento, mancuernas.
+        val candidates = (if (gymFirst) all.filter { it.equipment == com.forja.app.data.Equipment.GYM }.ifEmpty { all.filter { it.equipment == com.forja.app.data.Equipment.DUMBBELLS } }.ifEmpty { all } else all)
             .sortedWith(compareBy<Exercise> { kotlin.math.abs(it.difficulty - level.rank) }.thenBy { it.id })
         if (candidates.isEmpty()) {
             // Patrón alternativo para que nunca quede un hueco
