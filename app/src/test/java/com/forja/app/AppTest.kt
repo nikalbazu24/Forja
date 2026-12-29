@@ -220,7 +220,9 @@ class AppTest {
     @Test fun homeStreakDark() { seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 45, 7, "") }; show("inicio_racha_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeDark() { seed(); show("inicio_noche", dark = true) { HomeScreen(rememberNavController()) {} } }
     @Test fun homeMuscle() { seed(); runBlocking { repo.settings.setWorkout(null) }; show("inicio_musculo", act = {
-        rule.onNodeWithText("Glúteos").performClick(); snap("inicio_gluteos"); rule.onNodeWithContentDescription("Ver de frente").performClick(); snap("x"); rule.onNodeWithContentDescription("Ver de espalda").assertExists()
+        // Los músculos cambian según el día de la semana: se toca uno de espalda que esté hoy.
+        val chip = listOf("Glúteos", "Espalda").first { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(chip).performClick(); snap("inicio_gluteos"); rule.onNodeWithContentDescription("Ver de frente").performClick(); snap("x"); rule.onNodeWithContentDescription("Ver de espalda").assertExists()
     }) { HomeScreen(rememberNavController()) {} } }
     @Test fun bodyCalves() { show("inicio_gemelos") { com.forja.app.ui.components.BodyRelief(listOf(Muscle.CALVES), listOf(Muscle.QUADS), true, true, androidx.compose.ui.Modifier.fillMaxSize()) } }
     @Test fun homeNew() { runBlocking { repo.settings.saveProfile(profile); repo.settings.setTourDone(); repo.generateRoutine() }; show("inicio_nuevo") { HomeScreen(rememberNavController()) {} } }
