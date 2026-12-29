@@ -739,4 +739,29 @@ class AppTest {
             rule.onNodeWithText("Me costó").performClick(); rule.onNodeWithText("Me dolió algo").performScrollTo().performClick(); rule.onNodeWithText("Rodilla").performScrollTo().performClick(); snap("encuesta_dolor")
             rule.onNodeWithText("Guardar").performScrollTo().performClick(); snap("encuesta_cerrada"); assertNull(repo.survey.value)
         }) { SurveyHost { HomeScreen(rememberNavController()) {} } } }
+
+    // ───────── Animaciones y máquinas ─────────
+
+    @Test fun everyExerciseHasDrawing() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val files = ctx.assets.list("anim")!!.toSet()
+        val missing = ExerciseLibrary.all.filter { "${it.id}_0.webp" !in files }.map { it.id }
+        assertEquals(emptyList<String>(), missing)
+        assertEquals(ExerciseLibrary.all.size, ExerciseLibrary.all.map { it.id }.distinct().size)
+    }
+
+    @Test fun fullBodyUsesMachinesFirst() {
+        fun gymShare(equipment: Set<Equipment>): Pair<Int, Int> {
+            val p = profile.copy(goal = Goal.MUSCLE, trainingDays = listOf(1, 3, 5), sportPlans = emptyList(), equipment = equipment, level = Level.BEGINNER)
+            val main = runBlocking { LocalRoutineEngine().generate(p) }.days.filter { it.title.startsWith("Cuerpo completo") }.flatMap { it.main }
+            return main.count { ExerciseLibrary.get(it.exerciseId)!!.equipment == Equipment.GYM } to main.size
+        }
+        val (gym, total) = gymShare(setOf(Equipment.GYM))
+        assertTrue("$gym de $total", total > 0 && gym * 3 >= total * 2)
+        assertEquals(0, gymShare(setOf(Equipment.NONE)).first)
+    }
+
+    @Test fun machinesScreens() {
+        show("ejercicio_maquina") { ExerciseDetailScreen("leg_extension") {} }
+    }
 }

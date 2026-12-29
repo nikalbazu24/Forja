@@ -236,6 +236,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
             }
 
+            // La rutina de hoy usa máquinas: si no hay, se arma con lo propio.
+            if (homeDay == null && routineIndex >= 0 && !trained && now.version && resolved.day?.main.orEmpty().any { ExerciseLibrary.get(it.exerciseId)?.equipment == com.forja.app.data.Equipment.GYM })
+                Text("¿No tienes máquinas?", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().pressable({ nav.navigate("planb/casa") }).heightIn(min = 48.dp).wrapContentHeight())
             Column(Modifier.padding(horizontal = 18.dp).padding(top = if (now.other == null && !now.version) 16.dp else 4.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 PainHome(s.injuries, epoch) { nav.navigate("injury?id=$it") }
                 ForjaCard(onClick = { nav.navigate("diary") }, padding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)) {

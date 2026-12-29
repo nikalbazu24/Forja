@@ -53,7 +53,8 @@ class LocalRoutineEngine : RoutineEngine {
         val gymPlanned = assigned.mapIndexed { i, (t, weekday) ->
             val main = mutableListOf<PlannedExercise>()
             t.slots.forEachIndexed { slotIndex, pattern ->
-                pick(pool, pattern, profile.level, seed = i * 7 + slotIndex, exclude = main.map { it.exerciseId })?.let { ex ->
+                val machines = t.title.startsWith("Cuerpo completo") && com.forja.app.data.Equipment.GYM in profile.equipment
+                pick(pool, pattern, profile.level, seed = i * 7 + slotIndex, exclude = main.map { it.exerciseId }, gymFirst = machines)?.let { ex ->
                     main += planFor(ex, dose, profile)
                 }
             }
@@ -301,8 +302,9 @@ class LocalRoutineEngine : RoutineEngine {
         return options.getOrNull(seed % options.size.coerceAtLeast(1))
     }
 
-    private fun pick(pool: List<Exercise>, pattern: Pattern, level: Level, seed: Int, exclude: List<String>): Exercise? {
-        val candidates = pool.filter { it.pattern == pattern && it.id !in exclude && it.difficulty <= level.rank + 1 }
+    private fun pick(pool: List<Exercise>, pattern: Pattern, level: Level, seed: Int, exclude: List<String>, gymFirst: Boolean = false): Exercise? {
+        val all = pool.filter { it.pattern == pattern && it.id !in exclude && it.difficulty <= level.rank + 1 }
+        val candidates = (if (gymFirst) all.filter { it.equipment == com.forja.app.data.Equipment.GYM }.ifEmpty { all } else all)
             .sortedWith(compareBy<Exercise> { kotlin.math.abs(it.difficulty - level.rank) }.thenBy { it.id })
         if (candidates.isEmpty()) {
             // Patrón alternativo para que nunca quede un hueco
@@ -314,7 +316,7 @@ class LocalRoutineEngine : RoutineEngine {
                 Pattern.PUSH -> Pattern.PULL
                 else -> null
             } ?: return null
-            return pick(pool, fallback, level, seed, exclude)
+            return pick(pool, fallback, level, seed, exclude, gymFirst)
         }
         return candidates[seed % candidates.size]
     }

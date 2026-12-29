@@ -77,7 +77,7 @@ internal fun sessionDay(day: RoutineDay, w: WorkoutState?): RoutineDay {
  * Cada serie se guarda al instante; el reloj y el descanso viven fuera de la pantalla.
  */
 @Composable
-internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGuided: () -> Unit, onExercise: (String) -> Unit, onExit: () -> Unit) {
+internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGuided: () -> Unit, onExercise: (String) -> Unit, onExit: () -> Unit, onNoMachines: (() -> Unit)? = null) {
     val repo = LocalRepo.current
     val context = LocalContext.current
     val app = context.applicationContext as ForjaApp
@@ -200,6 +200,9 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Fx.Track)) { Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(if (i.key == open && !finishing) Fx.Ring else Fx.Ink)) }
             }
         }
+
+        if (onNoMachines != null && ready && !any && !finishing && items.any { it.ex.equipment == com.forja.app.data.Equipment.GYM })
+            TextButton({ scope.launch { repo.settings.setWorkout(null) }; onNoMachines() }, Modifier.align(Alignment.CenterHorizontally)) { Text("¿No tienes máquinas?", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) }
 
         val prs = items.mapNotNull { prOf(it) }
         when {
@@ -366,6 +369,7 @@ private fun Focus(
     onTip: (Suggestion) -> Unit, onMoreRest: () -> Unit, onEndRest: () -> Unit,
 ) {
     val glow = Fx.Coach
+    var muscles by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Fx.Bg, glow[1].copy(alpha = if (Fx.dark) 0.45f else 0.5f), Fx.Bg)))) {
         val ring = minOf(maxHeight * 0.56f, 290.dp).coerceAtLeast(190.dp)
         Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
@@ -377,6 +381,7 @@ private fun Focus(
                 }
                 RoundButton(Icons.Rounded.ChevronRight, "Ejercicio siguiente", enabled = at < total - 1, onClick = onNext)
             }
+            Segmented(listOf("Cómo se hace", "Músculos"), if (muscles) 1 else 0) { muscles = it == 1 }
             val done = sets.count { it.done }
             SegRing(sets.size, done, ring, 11.dp, "$done de ${sets.size} series hechas", disc = Fx.Surface, discGap = 9.dp) {
                 val resting = ws?.takeIf { it.restUntil > 0 }
@@ -387,7 +392,8 @@ private fun Focus(
                         Text(formatTime(left), style = MaterialTheme.typography.displayLarge)
                         Row { TextButton(onMoreRest) { Text("+15 s", style = MaterialTheme.typography.labelLarge, color = Fx.Text) }; TextButton(onEndRest) { Text("Saltar", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) } }
                     }
-                } else BodyFigure(i.ex.primary, i.ex.secondary, seenFromBack(i.ex.primary), ring * 0.8f, Modifier.pressable(onTechnique))
+                } else if (muscles) BodyFigure(i.ex.primary, i.ex.secondary, seenFromBack(i.ex.primary), ring * 0.8f, Modifier.pressable(onTechnique))
+                else com.forja.app.ui.components.ExerciseAnim(i.ex.id, i.ex.name, Modifier.size(ring - 46.dp).clip(CircleShape).pressable(onTechnique), inset = 14.dp)
             }
             Text(i.ex.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Text(

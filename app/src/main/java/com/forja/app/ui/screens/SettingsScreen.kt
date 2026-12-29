@@ -81,6 +81,8 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             }
         }
+        Text("Dibujos de ejercicios: Exercise data by RepDB (repdb.co)", style = MaterialTheme.typography.bodySmall, color = Fx.Sub,
+            modifier = Modifier.pressable({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://repdb.co"))) } }).padding(vertical = 10.dp))
         update?.let { UpdateDialog(it) { update = null } }
     }
 }

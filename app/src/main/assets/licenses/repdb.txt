@@ -1,0 +1,4 @@
+Exercise data by RepDB (repdb.co)
+Ilustraciones de ejercicios (app/src/main/assets/anim): RepDB Free Tier License v1.0.
+https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md
+Se permiten dentro de la aplicación con atribución. No se pueden redistribuir como colección o base de datos.

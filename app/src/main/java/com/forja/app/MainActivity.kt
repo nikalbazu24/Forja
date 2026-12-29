@@ -148,7 +148,7 @@ private fun AppNav() {
         ) {
             val adapt = runCatching { com.forja.app.domain.Adaptation.valueOf(it.arguments?.getString("adapt") ?: "NORMAL") }
                 .getOrDefault(com.forja.app.domain.Adaptation.NORMAL)
-            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExercise = { e -> nav.navigate("exercise/$e") }, onExit = { nav.popBackStack() })
+            WorkoutScreen(dayIndex = it.arguments?.getInt("day") ?: 0, adaptation = adapt, onExercise = { e -> nav.navigate("exercise/$e") }, onNoMachines = { nav.popBackStack(); nav.navigate("planb/casa") }, onExit = { nav.popBackStack() })
         }
         // Plan B del día: reagendar, entrenar en casa (con foto a tus implementos) o salir.
         composable("planb/mover") { com.forja.app.ui.screens.MoveScreen(onDone = { nav.popBackStack("tabs", inclusive = false) }) { nav.popBackStack() } }

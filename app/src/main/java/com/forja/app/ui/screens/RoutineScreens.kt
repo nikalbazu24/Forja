@@ -536,7 +536,7 @@ private fun ExerciseTabs(d: RoutineDay, onOpen: (block: Int, pos: Int) -> Unit) 
             val ex = ExerciseLibrary.get(pe.exerciseId) ?: return@forEachIndexed
             ForjaCard(onClick = { onOpen(tab, pos) }, padding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.forja.app.ui.components.BodyThumb(ex.primary, ex.secondary, 72.dp); Spacer(Modifier.width(14.dp))
+                    com.forja.app.ui.components.ExerciseAnim(ex.id, ex.name, Modifier.size(72.dp).clip(Rx.Control)); Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(ex.name, style = MaterialTheme.typography.titleMedium)
                         Text(ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
@@ -553,6 +553,7 @@ private fun ExerciseSheet(pe: PlannedExercise, ex: Exercise, onTechnique: () -> 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(ex.name, style = MaterialTheme.typography.headlineSmall)
         Text(ex.primary.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        com.forja.app.ui.components.ExerciseAnim(ex.id, ex.name, Modifier.fillMaxWidth().height(200.dp).clip(Rx.Card))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatBox("${pe.sets}", if (pe.sets == 1) "serie" else "series", Fx.Gold, Modifier.weight(1f))
             if (pe.seconds > 0) StatBox(if (pe.seconds >= 120) "${pe.seconds / 60} min" else "${pe.seconds} s", "tiempo", Fx.Gold, Modifier.weight(1f))
@@ -576,7 +577,7 @@ private data class Step(val pe: PlannedExercise, val ex: Exercise, val block: St
 private enum class Phase { WORK, REST, DONE }
 
 @Composable
-fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExercise: (String) -> Unit = {}, onExit: () -> Unit) {
+fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = com.forja.app.domain.Adaptation.NORMAL, onExercise: (String) -> Unit = {}, onNoMachines: () -> Unit = {}, onExit: () -> Unit) {
     val repo = LocalRepo.current
     val plan by repo.activeRoutine.collectAsState(initial = null)
     val profile by repo.profile.collectAsState(initial = null)
@@ -596,7 +597,13 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     }
     val state by repo.workout.collectAsState(initial = null)
     if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(sessionDay(day, state), onList = { guided = false }, onExit)
-    else ChecklistWorkout(day, dayIndex, adaptation.name, onGuided = { guided = true }, onExercise = onExercise, onExit = onExit)
+    else {
+        // El plan en casa solo existe para el día de hoy.
+        var todayIndex by remember { mutableIntStateOf(-1) }
+        LaunchedEffect(Unit) { todayIndex = repo.resolvedToday().index }
+        ChecklistWorkout(day, dayIndex, adaptation.name, onGuided = { guided = true }, onExercise = onExercise, onExit = onExit,
+            onNoMachines = if (home == null && todayIndex == dayIndex) onNoMachines else null)
+    }
 }
 
 private val noPlanB = com.forja.app.domain.PlanB(day = -1, kind = "")
@@ -676,6 +683,7 @@ private fun WorkView(step: Step, set: Int, place: String, weight: Float, onWeigh
             Text(step.ex.name, style = MaterialTheme.typography.displayMedium)
             Text(if (step.pe.sets > 1) "Serie $set de ${step.pe.sets}" else "Una sola vez", style = MaterialTheme.typography.titleLarge, color = Fx.Soft)
             if (step.pe.note.isNotBlank()) Text(step.pe.note, style = MaterialTheme.typography.bodyLarge, color = Fx.Gold)
+            com.forja.app.ui.components.ExerciseAnim(step.ex.id, step.ex.name, Modifier.fillMaxWidth().height(240.dp).clip(Rx.Card))
             if (step.pe.seconds > 0) TimerBlock(step.pe.seconds, "${step.key}$set", onDone)
             else ForjaCard {
                 Text("${step.pe.reps}", style = MaterialTheme.typography.displayLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

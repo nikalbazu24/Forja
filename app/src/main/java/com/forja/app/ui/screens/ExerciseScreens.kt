@@ -146,6 +146,7 @@ private fun ExerciseRow(ex: Exercise, fav: Boolean, onClick: () -> Unit) {
 fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () -> Unit) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val ex = ExerciseLibrary.get(id)
     val profile by repo.profile.collectAsState(initial = Profile())
     val favs by repo.settings.favorites.collectAsState(initial = emptySet())
@@ -159,6 +160,13 @@ fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () 
         }
         if (ex == null) { Empty(Icons.Rounded.SearchOff, "Ese ejercicio ya no está", "Vuelve a la lista para elegir otro."); return@Column }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            var paused by remember(ex.id) { mutableStateOf(false) }
+            var slow by remember(ex.id) { mutableStateOf(false) }
+            com.forja.app.ui.components.ExerciseAnim(ex.id, ex.name, Modifier.fillMaxWidth().aspectRatio(1f).clip(Rx.Card), paused, slow)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(if (paused) "Seguir" else "Pausar", Modifier.weight(1f)) { paused = !paused }
+                SecondaryButton(if (slow) "Velocidad normal" else "Más lento", Modifier.weight(1f)) { slow = !slow }
+            }
             Text(ex.description, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Tag(difficultyNames[ex.difficulty - 1], Fx.Ember); Tag(gearName(ex.equipment), Fx.Blue); Tag(ex.kind.label, Fx.Gold)
@@ -188,6 +196,7 @@ fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () 
                 Column(Modifier.padding(vertical = 12.dp)) { Text("Más difícil", style = MaterialTheme.typography.titleSmall, color = Fx.Ember); Text(ex.harder, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }
             }
             val mine = remember(logs) { logs.filter { it.exerciseId == ex.id }.groupBy { it.epochDay }.toSortedMap(compareByDescending { it }).entries.take(5) }
+            Text("Dibujos: Exercise data by RepDB (repdb.co)", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.pressable({ runCatching { uri.openUri("https://repdb.co") } }).padding(vertical = 8.dp))
             Text("Tu historial", style = MaterialTheme.typography.titleLarge)
             if (mine.isEmpty()) Text("Aún no lo registras. Cuando lo hagas en una sesión, tus marcas quedan aquí.", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
             else Group { mine.forEachIndexed { i, (d, s) -> if (i > 0) Hair(); Row(Modifier.padding(vertical = 13.dp)) { Text(java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale("es", "CL"))), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f)); Text("${s.size} ${if (s.size == 1) "serie" else "series"}, ${Stats.mark(ex, s.maxWith(Stats.order))}", style = MaterialTheme.typography.titleSmall) } } }
