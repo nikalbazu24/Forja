@@ -216,7 +216,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
     val style by repo.settings.widgetStyle.collectAsState(initial = WidgetStyle())
     val streak by repo.streaks.collectAsState(initial = StreakState())
     val theme = com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)]
-    val mood by produceState(com.forja.app.domain.PudoMood.READY) { value = repo.pudoNow() }
+    val mood by androidx.compose.runtime.produceState(com.forja.app.domain.PudoMood.READY) { value = repo.pudoNow() }
     fun save(w: WidgetStyle) = scope.launch {
         repo.settings.setWidgetStyle(w)
         com.forja.app.widget.WidgetUpdater.updateAll(context)

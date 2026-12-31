@@ -58,7 +58,7 @@ fun ProgressScreen(nav: NavController) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 28.dp + com.forja.app.ui.theme.LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tu progreso", style = MaterialTheme.typography.headlineLarge)
         if (s.sessions.isEmpty()) {
-            Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", pudo = com.forja.app.domain.PudoMood.READY, text = "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
+            Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", pudo = com.forja.app.domain.PudoMood.READY, text = "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", action = "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
             return@Column
         }
         val w = weeks[pick]
