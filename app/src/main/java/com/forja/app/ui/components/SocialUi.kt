@@ -182,7 +182,7 @@ fun ProfileCard(p: FriendProfile, header: (@Composable () -> Unit)? = null) {
                     )
                 }
                 Text(p.name, style = MaterialTheme.typography.headlineLarge)
-                if (p.motto.isNotBlank()) Text("“${p.motto}”", style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic), color = Color(0xFFFFE3C8), textAlign = TextAlign.Center)
+                if (p.motto.isNotBlank()) Text("“${p.motto}”", style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic), color = Fx.Soft, textAlign = TextAlign.Center)
                 if (p.sports.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     p.sports.forEach { Tag(it, accent) }
                 }

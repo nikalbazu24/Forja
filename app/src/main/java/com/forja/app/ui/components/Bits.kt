@@ -72,7 +72,7 @@ fun Chips(options: List<String>, selected: Collection<String>, color: Color = Fx
 @Composable
 fun SwitchRow(text: String, on: Boolean, sub: String? = null, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
             Text(text, style = MaterialTheme.typography.bodyLarge)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }

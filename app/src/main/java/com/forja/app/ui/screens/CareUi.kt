@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Handshake
@@ -27,11 +27,12 @@ import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,7 +78,6 @@ object Pages {
 
 private fun app(context: Context) = context.applicationContext as ForjaApp
 private val phone get() = "Forja ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
-private val field @Composable get() = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line)
 
 // ─────────────────────────── Privacidad y mis datos ───────────────────────────
 
@@ -121,9 +121,10 @@ fun PrivacyScreen(nav: NavController, onBack: () -> Unit) {
         }
         Text("Borrar mis datos", style = MaterialTheme.typography.titleLarge)
         Group {
-            if (hasTeam) { SwitchRow("Mi perfil del equipo", team, "Con tus amistades, tu actividad y tus reacciones") { team = it }; Hair() }
-            if (hasCloud) { SwitchRow("Mi respaldo de Google", cloud, "La copia guardada con ${backup.email}") { cloud = it }; Hair() }
-            SwitchRow("Todo lo de este teléfono", here, "Rutina, rachas, comidas y medidas. La app queda como nueva") { here = it }
+            val air = Modifier.padding(vertical = 8.dp)
+            if (hasTeam) { Column(air) { SwitchRow("Mi perfil del equipo", team, "Con tus amistades, tu actividad y tus reacciones") { team = it } }; Hair() }
+            if (hasCloud) { Column(air) { SwitchRow("Mi respaldo de Google", cloud, "La copia guardada con ${backup.email}") { cloud = it } }; Hair() }
+            Column(air) { SwitchRow("Todo lo de este teléfono", here, "Rutina, rachas, comidas y medidas. La app queda como nueva") { here = it } }
         }
         PrimaryButton(if (busy) "Borrando…" else "Borrar lo elegido", Modifier.fillMaxWidth(), enabled = !busy && picked.isNotEmpty(), ink = true) { ask = true }
         note?.let { (t, ok) -> InfoBox(t, color = if (ok) Fx.Lime else Fx.Danger) }
@@ -219,12 +220,13 @@ internal fun FriendCare(f: FriendProfile, onRemove: () -> Unit, onGone: () -> Un
         confirmButton = { TextButton({ block = false; scope.launch { runCatching { app(context).social.block(f.id, true) }.onSuccess { onGone() }.onFailure { error = it.message } } }) { Text("Bloquear", color = Fx.Danger) } },
         dismissButton = { TextButton({ block = false }) { Text("Cancelar", color = Fx.Sub) } },
     )
-    if (report) ReportDialog("perfil", "Reportar a ${f.name}", "Lo revisa una persona. ${f.name} no sabrá que fuiste tú.", listOf("Foto inapropiada", "Nombre o frase ofensiva", "Se hace pasar por otra persona", "Otra cosa"), about = f.id) { report = false }
+    if (report) ReportSheet("perfil", "Reportar a ${f.name}", "Lo revisa una persona. ${f.name} no sabrá que fuiste tú.", listOf("Foto inapropiada", "Nombre o frase ofensiva", "Se hace pasar por otra persona", "Otra cosa"), about = f.id) { report = false }
 }
 
-/** Una ventana para escribir y enviar un reporte. */
+/** Una hoja para escribir y enviar un reporte. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportDialog(kind: String, title: String, text: String, reasons: List<String> = emptyList(), extra: String = "", about: String? = null, askContact: Boolean = false, onClose: () -> Unit) {
+internal fun ReportSheet(kind: String, title: String, text: String, reasons: List<String> = emptyList(), extra: String = "", about: String? = null, askContact: Boolean = false, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reason by remember { mutableStateOf("") }
@@ -233,34 +235,29 @@ internal fun ReportDialog(kind: String, title: String, text: String, reasons: Li
     var busy by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onClose() }, containerColor = Fx.Surface,
-        title = { Text(if (sent) "Recibido, gracias" else title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (sent) Text(if (kind == "perfil") "Lo vamos a revisar. Si no quieres seguir viendo a esta persona, también puedes bloquearla." else "Lo vamos a revisar para arreglarlo.")
-                else {
-                    Text(text)
-                    if (reasons.isNotEmpty()) Chips(reasons, listOf(reason)) { reason = it }
-                    OutlinedTextField(body, { body = it.take(1200) }, Modifier.fillMaxWidth(), minLines = 3, label = { Text(if (reasons.isEmpty()) "Cuéntame qué pasó" else "Detalles (opcional)") }, colors = field)
-                    if (askContact) OutlinedTextField(contact, { contact = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tu correo, si quieres respuesta") }, colors = field)
-                    error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Fx.Danger) }
+    ModalBottomSheet(onDismissRequest = { if (!busy) onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(if (sent) "Recibido, gracias" else title, style = MaterialTheme.typography.headlineSmall)
+            if (sent) {
+                Text(if (kind == "perfil") "Lo vamos a revisar. Si no quieres seguir viendo a esta persona, también puedes bloquearla." else "Lo vamos a revisar para arreglarlo.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                PrimaryButton("Cerrar", Modifier.fillMaxWidth(), onClick = onClose)
+            } else {
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                if (reasons.isNotEmpty()) Chips(reasons, listOf(reason)) { reason = it }
+                SoftField(body, if (reasons.isEmpty()) "Cuéntame qué pasó" else "Detalles (opcional)", "Detalles del reporte", 5) { body = it.take(1200) }
+                if (askContact) SoftField(contact, "Tu correo, si quieres respuesta", "Tu correo") { contact = it.take(120) }
+                error?.let { InfoBox(it, color = Fx.Danger) }
+                PrimaryButton(if (busy) "Enviando…" else "Enviar", Modifier.fillMaxWidth(), enabled = !busy && (reason.isNotBlank() || body.isNotBlank())) {
+                    busy = true; error = null
+                    scope.launch {
+                        runCatching { app(context).social.report(kind, listOf(reason, body.trim()).filter { it.isNotBlank() }.joinToString(": "), listOf(extra, phone).filter { it.isNotBlank() }.joinToString("\n"), contact, about) }
+                            .onSuccess { sent = true }.onFailure { error = it.message }
+                        busy = false
+                    }
                 }
             }
-        },
-        confirmButton = {
-            if (sent) TextButton(onClose) { Text("Cerrar", color = Fx.Ember) }
-            else TextButton(enabled = !busy && (reason.isNotBlank() || body.isNotBlank()), onClick = {
-                busy = true; error = null
-                scope.launch {
-                    runCatching { app(context).social.report(kind, listOf(reason, body.trim()).filter { it.isNotBlank() }.joinToString(": "), listOf(extra, phone).filter { it.isNotBlank() }.joinToString("\n"), contact, about) }
-                        .onSuccess { sent = true }.onFailure { error = it.message }
-                    busy = false
-                }
-            }) { Text(if (busy) "Enviando…" else "Enviar", color = if (busy || (reason.isBlank() && body.isBlank())) Fx.Sub else Fx.Ember) }
-        },
-        dismissButton = { if (!sent) TextButton({ if (!busy) onClose() }) { Text("Cancelar", color = Fx.Sub) } },
-    )
+        }
+    }
 }
 
 // ─────────────────────────── Reportes recibidos (solo quien administra) ───────────────────────────

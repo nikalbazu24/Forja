@@ -335,7 +335,7 @@ private fun Way(icon: ImageVector, title: String, sub: String, onClick: () -> Un
 }
 
 @Composable
-private fun SoftField(value: String, hint: String, label: String, lines: Int = 1, onChange: (String) -> Unit) = BasicTextField(
+internal fun SoftField(value: String, hint: String, label: String, lines: Int = 1, onChange: (String) -> Unit) = BasicTextField(
     value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label }, singleLine = lines == 1, maxLines = lines, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Fx.Text), cursorBrush = SolidColor(Fx.Ember),
     decorationBox = { inner -> Box(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface2).heightIn(min = if (lines == 1) 54.dp else 96.dp).padding(16.dp)) { if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = Fx.Sub); inner() } },
 )
@@ -390,7 +390,7 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
     if (d.read && d.items.isNotEmpty()) {
         var report by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxWidth().pressable({ report = true }).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text("¿La lectura salió mal? Reportar", style = MaterialTheme.typography.labelLarge, color = Fx.Sub) }
-        if (report) ReportDialog("comida", "Reportar esta lectura", "Se envía lo que dice la lista, sin tu foto.", listOf("Identificó otra cosa", "Cantidad equivocada", "Texto ofensivo"), extra = d.items.joinToString { "${it.name} (${it.amount})" }) { report = false }
+        if (report) ReportSheet("comida", "Reportar esta lectura", "Se envía lo que dice la lista, sin tu foto.", listOf("Identificó otra cosa", "Cantidad equivocada", "Texto ofensivo"), extra = d.items.joinToString { "${it.name} (${it.amount})" }) { report = false }
     }
     if (d.id > 0) Box(Modifier.fillMaxWidth().pressable(onDelete).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text("Borrar esta comida", style = MaterialTheme.typography.labelLarge, color = Fx.Danger) }
 }

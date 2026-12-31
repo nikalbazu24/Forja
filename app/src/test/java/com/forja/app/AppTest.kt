@@ -227,6 +227,7 @@ class AppTest {
         fun sent(fn: String) = synchronized(calls) { calls.lastOrNull { it.first == fn }?.second }
         try {
             val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() != null) social.deleteAccount() }  // de otra prueba
             assertEquals(false, runBlocking { social.terms.first() })
             runBlocking { social.register("Nico", "#FF6A2B"); social.refreshAll() }
             var page by mutableStateOf(0)
@@ -262,6 +263,8 @@ class AppTest {
         seed(); val calls = mutableListOf<String>()
         com.forja.app.data.SocialApi.transport = { fn, _ -> synchronized(calls) { calls.add(fn) }; if (fn == "forja_register") """{"id":"a","secret":"s","code":"FORJA-AAAA"}""" else if (fn == "forja_me") """{"id":"a","code":"FORJA-AAAA","name":"Nico"}""" else "[]" }
         try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() != null) social.deleteAccount() }
             show("equipo_crear", c = { com.forja.app.ui.screens.TeamScreen(rememberNavController()) {} })
             rule.onNodeWithText("Crear mi perfil").performScrollTo().performClick(); snap("x"); assert("forja_register" !in calls)
             rule.onNodeWithText("Acepto las condiciones", substring = true).performScrollTo().performClick()

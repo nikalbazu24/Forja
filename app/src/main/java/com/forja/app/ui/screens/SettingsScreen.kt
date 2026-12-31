@@ -84,6 +84,6 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
         Group { Entry(Icons.Rounded.Shield, "Privacidad y mis datos", "Política, bloqueados y borrar mi cuenta", Fx.Blue) { nav.navigate("privacy") } }
         Text("Dibujos de ejercicios: Exercise data by RepDB (repdb.co)", style = MaterialTheme.typography.bodySmall, color = Fx.Sub,
             modifier = Modifier.pressable({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://repdb.co"))) } }).padding(vertical = 10.dp))
-        if (problem) ReportDialog("problema", "Reportar un problema", "Escribe qué estabas haciendo y qué pasó.", askContact = true) { problem = false }
+        if (problem) ReportSheet("problema", "Reportar un problema", "Escribe qué estabas haciendo y qué pasó.", askContact = true) { problem = false }
     }
 }
