@@ -37,8 +37,10 @@ jobs:
               if so is not None and so.text: print('\n'.join(l for l in so.text.split('\n') if 'AVISO' in l or 'COACH' in l or 'VACIAS' in l)[:6000])
           PY
           cd out && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm shots
-<<<<<<< HEAD
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:refs/heads/${{ github.ref_name == 'ia-forja' && 'ci-pruebas-ia' || 'ci-pruebas' }}"
+      - name: En rojo si algo falló (el detalle está en log.txt)
+        run: |
+          if grep -qE "^e: |BUILD FAILED" out/log.txt; then grep -E "^e: |FALLA|BUILD" -A3 out/log.txt; exit 1; fi
 
   # Forja IA: APK de prueba con el motor local, que se instala al lado de Forja. Se descarga desde esta corrida, en Artifacts.
   forja-ia:
@@ -55,9 +57,3 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump badging out/*.apk | grep -E "^package|application-label:|native-code"
       - uses: actions/upload-artifact@v4
         with: { name: Forja-IA, path: out/*.apk, retention-days: 30 }
-=======
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-pruebas
-      - name: En rojo si algo falló (el detalle está en log.txt)
-        run: |
-          if grep -qE "^e: |BUILD FAILED" out/log.txt; then grep -E "^e: |FALLA|BUILD" -A3 out/log.txt; exit 1; fi
->>>>>>> rediseno
