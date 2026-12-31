@@ -1,7 +1,7 @@
 name: Pruebas
 on:
   push:
-    branches: [pruebas, rediseno]
+    branches: [pruebas, rediseno, ia-forja]
 permissions:
   contents: write
 jobs:
@@ -37,4 +37,20 @@ jobs:
               if so is not None and so.text: print('\n'.join(l for l in so.text.split('\n') if 'AVISO' in l or 'COACH' in l or 'VACIAS' in l)[:6000])
           PY
           cd out && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm shots
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-pruebas
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "HEAD:refs/heads/${{ github.ref_name == 'ia-forja' && 'ci-pruebas-ia' || 'ci-pruebas' }}"
+
+  # Forja IA: APK de prueba con el motor local, que se instala al lado de Forja. Se descarga desde esta corrida, en Artifacts.
+  forja-ia:
+    if: github.ref_name == 'ia-forja'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          chmod +x gradlew && ./gradlew -PforjaIa=true assembleGithubRelease --no-daemon --stacktrace
+          mkdir -p out && cp app/build/outputs/apk/github/release/app-github-release.apk "out/Forja-IA-${GITHUB_RUN_NUMBER}.apk" && ls -la out
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump badging out/*.apk | grep -E "^package|application-label:|native-code"
+      - uses: actions/upload-artifact@v4
+        with: { name: Forja-IA, path: out/*.apk, retention-days: 30 }

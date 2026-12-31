@@ -8,6 +8,8 @@ plugins {
 
 // Motor local opcional del coach (llama.cpp). Sin NDK: -PforjaNativeAi=false; el coach sigue funcionando con sus reglas.
 val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("true").get().toBoolean()
+// Versión de prueba de la IA: se instala al lado de Forja, con otro nombre, y no toca sus datos.
+val iaTest = providers.gradleProperty("forjaIa").orElse("false").get().toBoolean()
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
@@ -60,9 +62,11 @@ android {
     // github: el APK de siempre, que se actualiza solo. play: el paquete para Google Play, sin instalador propio.
     flavorDimensions += "tienda"
     productFlavors {
-        create("github") { dimension = "tienda"; isDefault = true; signingConfig = signingConfigs.getByName("forja") }
+        create("github") { dimension = "tienda"; isDefault = true; signingConfig = signingConfigs.getByName("forja"); if (iaTest) applicationIdSuffix = ".ia" }
         create("play") { dimension = "tienda"; applicationId = "com.forja.pudo"; signingConfig = signingConfigs.findByName("play") }
     }
+
+    if (iaTest) sourceSets.getByName("github").res.srcDir("src/ia/res")
 
     buildTypes {
         release {
