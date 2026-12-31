@@ -26,7 +26,9 @@ Si en nuestras conversaciones ya acordamos algo distinto a este documento, resp�
 - **No toques** `main`, `rediseno` ni `gh-pages`. Cada cambio en `main` se publica solo a quienes usan la app.
 - **Al terminar**, abre un pull request de `ia-forja` hacia `rediseno`. No lo unas.
 
-Cada envío a `ia-forja` corre las pruebas (resultado y capturas en la rama `ci-pruebas-ia`) y arma un APK llamado **Forja IA**, que se instala al lado de la app normal. Queda en la pestaña Actions, dentro de la corrida, en Artifacts.
+Cada envío a `ia-forja` corre las pruebas (resultado y capturas en la rama `ci-pruebas-ia`) y arma un APK llamado **Forja IA**, que se instala al lado de la app normal. Queda en la pestaña Actions, dentro de la corrida, en Artifacts. «Forja IA» parte vacía, no se actualiza sola y en ella no funciona el inicio con Google.
+
+Si no tienes permiso para escribir en el repositorio, dímelo en el plan. Si `rediseno` avanza mientras trabajas, Claude traerá esos cambios a `ia-forja`.
 
 ## 3. Qué cambió desde tu última entrega
 
@@ -101,7 +103,7 @@ Se muestra antes y después, y solo se guarda con `repo.applyPlan` cuando la per
 
 **Respaldo.** Si el modelo falta, falla, demora demasiado o no hay memoria, responde `LocalCoach` como hoy. La app nunca queda esperando ni se cierra.
 
-**Google Play.** Nada de descargar código ejecutable. Los pesos del modelo sí se pueden bajar, si son opcionales, con aviso del tamaño, por HTTPS y con SHA-256 fijo. Las bibliotecas nativas deben admitir páginas de memoria de 16 KB. Bajo cada respuesta generada va un botón para reportarla: usa `ReportSheet` con el tipo `problema`.
+**Google Play.** Nada de descargar código ejecutable. Los pesos del modelo sí se pueden bajar, si son opcionales, con aviso del tamaño, por HTTPS y con SHA-256 fijo. Las bibliotecas nativas deben admitir páginas de memoria de 16 KB. Google exige que una respuesta generada por IA se pueda reportar sin salir de la app: pon un botón bajo cada una, con `ReportSheet` y el tipo `problema`. El reporte solo envía el texto que la persona ve y acepta enviar. Indica también en la pantalla que esas respuestas las escribe una IA y pueden fallar.
 
 **Claves.** Ninguna clave ni contraseña en el código, en los mensajes ni en el historial.
 

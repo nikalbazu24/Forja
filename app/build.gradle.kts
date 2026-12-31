@@ -34,6 +34,7 @@ android {
         buildConfigField("boolean", "FORJA_NATIVE_AI", nativeAi.toString())
         // Solo limita el motor: en teléfonos de 32 bits la app instala igual y el coach usa sus reglas.
         if (nativeAi) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared"; abiFilters += "arm64-v8a" } }
+        buildConfigField("boolean", "IA_TEST", iaTest.toString())
         buildConfigField("String", "REPO", "\"nikalbazu24/Forja\"")
         // Servidor de Amigos (Supabase). La clave pública "anon" es segura en la app: las tablas solo se usan vía funciones protegidas.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"200829008659-hbio851s0f41sag3g7spd9acliq2rnpm.apps.googleusercontent.com\"")

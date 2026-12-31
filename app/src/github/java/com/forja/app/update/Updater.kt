@@ -44,6 +44,7 @@ object Updater {
     private fun buildOf(tag: String): Int = tag.substringAfterLast('.').toIntOrNull() ?: 0
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+        if (BuildConfig.IA_TEST) return@withContext null   // «Forja IA» no debe ofrecer la Forja normal como actualización
         runCatching {
             val conn = (URL(API).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000; readTimeout = 10_000
