@@ -26,7 +26,7 @@ small{color:#6E6A64;font-size:13px}
 <p>Agrégame como amigo y cargamos la barra juntos cada día.</p>
 <div class="code" id="code">FORJA-····</div>
 <a class="btn main" id="open" href="#">Abrir en Forja</a>
-<a class="btn sec" href="https://github.com/nikalbazu24/Forja/releases/latest">Descargar Forja (Android)</a>
+<a class="btn sec" id="get" href="https://github.com/nikalbazu24/Forja/releases/latest">Descargar Forja (Android)</a>
 <small id="hint">Si ya tienes la app, se abrirá sola y te pedirá confirmar.</small>
 </div>
 <script>
@@ -35,8 +35,10 @@ small{color:#6E6A64;font-size:13px}
   if(c && c.indexOf('FORJA-')!==0) c='FORJA-'+c;
   var ok=/^FORJA-[A-Z0-9]{4,8}$/.test(c);
   document.getElementById('code').textContent = ok ? c : 'Código no válido';
-  var fallback = location.origin+location.pathname+'?nf=1&c='+encodeURIComponent(c);
-  var intent = 'intent://amigo/'+c+'#Intent;scheme=forja;package=com.forja.app;S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+  var play = q.get('t')==='play';
+  if(play){ var g=document.getElementById('get'); g.href='https://play.google.com/store/apps/details?id=com.forja.pudo'; g.textContent='Descargar Forja en Google Play'; }
+  var fallback = location.origin+location.pathname+'?nf=1&c='+encodeURIComponent(c)+(play?'&t=play':'');
+  var intent = 'intent://amigo/'+c+'#Intent;scheme=forja;S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
   var deep = 'forja://amigo/'+c;
   var android=/Android/i.test(navigator.userAgent);
   var btn=document.getElementById('open');

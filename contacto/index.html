@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contacto · Forja</title>
+<meta name="description" content="Escríbenos sobre tus datos, tu cuenta o un problema en Forja.">
+<link rel="stylesheet" href="../estilo/forja.css">
+</head>
+<body>
+<header><img src="../estilo/pudo-listo.webp" alt=""><div><h1>Contacto</h1><p>Lo lee una persona. Si dejas tu correo, te responde.</p></div></header>
+<main>
+<section>
+<form id="f">
+<label for="tema">¿Sobre qué es?</label>
+<select id="tema"><option value="datos">Mis datos o mi cuenta</option><option value="problema">Un problema con la app</option><option value="datos">Denunciar un contenido o un perfil</option></select>
+<label for="texto">Mensaje</label>
+<textarea id="texto" maxlength="1400" required></textarea>
+<label for="correo">Tu correo, si quieres respuesta</label>
+<input id="correo" type="email" maxlength="120" autocomplete="email">
+<button>Enviar</button>
+<p class="msg" id="m" role="status"></p>
+</form>
+</section>
+<section><p>No escribas contraseñas ni tu código de recuperación.</p></section>
+</main>
+<footer><a href="../privacidad/">Privacidad</a><a href="../condiciones/">Condiciones de uso</a><a href="../borrar-cuenta/">Borrar mi cuenta</a><a href="../contacto/">Contacto</a></footer>
+<script src="../estilo/servidor.js"></script>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const b = e.target.querySelector('button'), s = document.getElementById('tema'); b.disabled = true;
+  try {
+    await llamar('/rest/v1/rpc/forja_report', { p_kind: s.value, p_text: s.selectedOptions[0].text + ': ' + document.getElementById('texto').value, p_contact: document.getElementById('correo').value, p_extra: 'Desde la página web' });
+    e.target.reset(); decir('m', 'Recibido, gracias.', true);
+  } catch (x) { decir('m', x.message, false); }
+  b.disabled = false;
+});
+</script>
+</body>
+</html>
