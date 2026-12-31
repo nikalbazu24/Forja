@@ -226,7 +226,7 @@ internal fun FriendCare(f: FriendProfile, onRemove: () -> Unit, onGone: () -> Un
 /** Una hoja para escribir y enviar un reporte. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReportSheet(kind: String, title: String, text: String, reasons: List<String> = emptyList(), extra: String = "", about: String? = null, askContact: Boolean = false, onClose: () -> Unit) {
+internal fun ReportSheet(kind: String, title: String, text: String, reasons: List<String> = emptyList(), extra: String = "", about: String? = null, askContact: Boolean = false, includeDevice: Boolean = true, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reason by remember { mutableStateOf("") }
@@ -250,7 +250,7 @@ internal fun ReportSheet(kind: String, title: String, text: String, reasons: Lis
                 PrimaryButton(if (busy) "Enviando…" else "Enviar", Modifier.fillMaxWidth(), enabled = !busy && (reason.isNotBlank() || body.isNotBlank())) {
                     busy = true; error = null
                     scope.launch {
-                        runCatching { app(context).social.report(kind, listOf(reason, body.trim()).filter { it.isNotBlank() }.joinToString(": "), listOf(extra, phone).filter { it.isNotBlank() }.joinToString("\n"), contact, about) }
+                        runCatching { app(context).social.report(kind, listOf(reason, body.trim()).filter { it.isNotBlank() }.joinToString(": "), listOf(extra, if (includeDevice) phone else "").filter { it.isNotBlank() }.joinToString("\n"), contact, about) }
                             .onSuccess { sent = true }.onFailure { error = it.message }
                         busy = false
                     }
