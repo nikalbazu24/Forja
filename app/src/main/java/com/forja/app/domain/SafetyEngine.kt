@@ -22,6 +22,9 @@ object SafetyEngine {
             "desmay\\w*|me voy a desmayar|no puedo respirar|falta de aire (intensa|anormal)|" +
             "palpitaciones (intensas|fuertes)|perdida de (conocimiento|conciencia))\\b"
     )
+    private val emergency = Regex(
+        """\b(?:pech[oa] (?:me )?(?:duele|apretado|con dolor)|(?:dol[o0]r|duele|duele mucho|aprieta|presion|puntada|dolorcito|molestia|opresion) (?:\w+ ){0,4}(?:pech[o0]|pexo|torax)|desma[yi]\w*|me fui a negro|perdi (?:el conocimiento|la conciencia)|(?:me )?falt[ao] (?:el |mucho |de )?aire|me quede sin aire|sin aire|me ahogo|no (?:puedo|puedo ni|puedo bien|logro) (?:respirar|respir ar)|falta de aire|me cuesta respirar)\b"""
+    )
     private val symptom = Regex("\\b(dolor\\w*|duele\\w*|mareo\\w*|maread\\w*|lesion\\w*|hinchazon|torcedura\\w*)\\b")
     private val restrictive = Regex(
         "\\b(ayuno extremo|dejar de comer|no comer nada|vomitar para|purgar\\w*|" +
@@ -30,12 +33,15 @@ object SafetyEngine {
     )
 
     fun assessMessage(message: String): SafetyDecision {
-        val m = normalize(message)
+        val m = normalize(message).replace(Regex("[^a-z0-9]+"), " ").trim()
         return when {
-            urgent.containsMatchIn(m) -> SafetyDecision(
+            urgent.containsMatchIn(m) || emergency.containsMatchIn(m) -> SafetyDecision(
                 SafetyLevel.URGENT,
                 "Detén la actividad ahora. Si estás experimentando esos síntomas, busca atención médica urgente o llama a emergencias (131 en Chile). No intentes continuar entrenando."
             )
+            Regex("""\b(medicamento\w*|pastilla\w*|ibuprofeno|paracetamol|diagnostic\w*|dosis|farmaco\w*|remedio\w*|tratamiento\w*)\b""").containsMatchIn(m) ->
+                SafetyDecision(SafetyLevel.REVIEW, "No puedo diagnosticar ni indicar tratamientos. Consulta a un profesional de salud.")
+            Regex("""\b(peso (ideal|objetivo|meta)|cuanto (debo|deberia) pesar|dieta restrictiva|bajar \d+ (kg|kilos)|meta de peso)\b""").containsMatchIn(m) ||
             restrictive.containsMatchIn(m) -> SafetyDecision(
                 SafetyLevel.RESTRICTIVE_REQUEST,
                 "No te recomendaré métodos extremos ni compensar comida con ejercicio. Podemos centrarnos en hábitos sostenibles, descanso y movimiento sin culpa. Si esto te preocupa, busca apoyo de un profesional de salud."

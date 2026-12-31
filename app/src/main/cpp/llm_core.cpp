@@ -43,7 +43,8 @@ std::string sanitize_user(std::string s) {
 
 std::string forja::classify(const std::string & model_path, const std::string & system,
                             const std::string & message, int threads, int timeout_ms,
-                            const std::atomic<bool> * cancelled) {
+                            const std::atomic<bool> * cancelled, const std::string & schema) {
+    const int limit = schema.empty() ? OUTPUT_TOKENS : 100;
     if (model_path.empty() || system.empty() || system.size() > 6000 ||
         message.empty() || message.size() > 4000) return {};
     Request req{Clock::now() + std::chrono::milliseconds(std::clamp(timeout_ms, 1000, 60000)), cancelled};
@@ -78,7 +79,7 @@ std::string forja::classify(const std::string & model_path, const std::string & 
     std::vector<llama_token> tokens(CONTEXT_TOKENS);
     const int count = llama_tokenize(vocab, formatted.data(), n, tokens.data(),
                                      static_cast<int32_t>(tokens.size()), true, true);
-    if (count <= 0 || count + OUTPUT_TOKENS >= CONTEXT_TOKENS) return {};
+    if (count <= 0 || count + limit >= CONTEXT_TOKENS) return {};
     tokens.resize(count);
 
     auto cp = llama_context_default_params();
@@ -96,17 +97,17 @@ std::string forja::classify(const std::string & model_path, const std::string & 
     std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
         llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
     if (!sampler) return {};
-    auto * guard = llama_sampler_init_grammar(vocab, grammar, "root");
+    auto * guard = llama_sampler_init_grammar(vocab, schema.empty() ? grammar : schema.c_str(), "root");
     if (!guard) return {};
     llama_sampler_chain_add(sampler.get(), guard);
     auto * greedy = llama_sampler_init_greedy();
     if (!greedy) return {};
     llama_sampler_chain_add(sampler.get(), greedy);
 
-    // Greedy generation constrained by the exact list of permissible intents.
+    // Only app-owned grammars reach the sampler.
     auto batch = llama_batch_get_one(tokens.data(), count);
     std::string out;
-    for (int i = 0; i < OUTPUT_TOKENS && !aborted(&req); ++i) {
+    for (int i = 0; i < limit && !aborted(&req); ++i) {
         if (llama_decode(ctx.get(), batch) != 0 || aborted(&req)) return {};
         llama_token token = llama_sampler_sample(sampler.get(), ctx.get(), -1);
         if (llama_vocab_is_eog(vocab, token)) break;
@@ -115,8 +116,12 @@ std::string forja::classify(const std::string & model_path, const std::string & 
         const int32_t length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
         if (length <= 0 || length > static_cast<int32_t>(sizeof(piece))) return {};
         out.append(piece, length);
-        if (std::find(labels.begin(), labels.end(), out) != labels.end()) return out;
-        if (out.size() > 40) return {};
+        if (!schema.empty()) {
+            if (out.size() > 512) return {};
+            if (out.size() >= 2 && (out.compare(out.size()-2, 2, "}}") == 0 ||
+                (out.size() >= 5 && out.compare(out.size()-5, 5, "null}") == 0))) return out;
+        } else if (std::find(labels.begin(), labels.end(), out) != labels.end()) return out;
+        if (schema.empty() && out.size() > 40) return {};
         // batch points into the token: keep storage alive for the next decode.
         tokens[0] = token;
         batch = llama_batch_get_one(tokens.data(), 1);
