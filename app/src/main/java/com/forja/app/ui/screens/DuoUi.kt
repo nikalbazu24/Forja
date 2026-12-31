@@ -153,7 +153,7 @@ internal fun DuoInviteCard(onStart: () -> Unit) {
     }
     ForjaCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text("${i.from} te invita a entrenar", style = MaterialTheme.typography.titleLarge)
-        Text("${i.title}, ${i.plan.main.size} ejercicios", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+        Text("${i.title}, ${i.plan.main.size} ${if (i.plan.main.size == 1) "ejercicio" else "ejercicios"}", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         Spacer(Modifier.height(10.dp))
         PrimaryButton("Entrenar juntos", Modifier.fillMaxWidth()) { answer(true) }
         TextButton({ answer(false) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Ahora no", color = Fx.Sub) }
