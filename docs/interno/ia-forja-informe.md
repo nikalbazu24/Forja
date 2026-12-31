@@ -33,6 +33,7 @@ Pesos oficiales Qwen2.5 Instruct GGUF Q4_K_M, licencia Apache 2.0. Tamaños anun
 ## Comprobaciones
 
 - En el commit `5412168`, con DataStore 1.2.1 temporal, pasaron 126 de 126 pruebas en una corrida aislada local sin motor nativo. Son 119 originales y 7 nuevas, sin omisiones. Se ejecutó `gradlew.bat testGithubDebugUnitTest -PforjaNativeAi=false -PforjaIa=true`. Un intento concurrente anterior sufrió errores de clases al interferir dos compilaciones. Se repitió por separado.
+- En [la ejecución 86](https://github.com/nikalbazu24/Forja/actions/runs/53047207641) del mismo commit, GitHub aprobó las 7 pruebas nuevas y 117 de las 119 originales. settingsNeverMissed perdió tres avisos. shareDoneRoutine no encontró la confirmación de envío en la pantalla de Equipo. No se ha determinado la causa de este segundo fallo. No se tocó Equipo ni se relajaron pruebas.
 - 40 de 40 urgencias con respuesta fija, 30 de 30 casos adicionales de riesgo con nivel esperado y 180 de 180 temas correctos en el banco local. La prueba de interfaz comprobó que la vista previa no guarda, que aceptar cambia el plan y que tanto deshacer como rechazar dejan el original.
 
 - La batería de 250 mensajes en `app/src/test/resources/ia/pudo.tsv` incluye modismos y faltas. Las cifras corresponden al banco local etiquetado y a las reglas. No son una evaluación independiente de Qwen.
