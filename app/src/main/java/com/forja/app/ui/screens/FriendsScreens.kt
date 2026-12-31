@@ -236,7 +236,7 @@ private fun TeamHome(nav: NavController) {
             }
         }
     }
-    if (showAdd) AddFriendDialog(me?.code.orEmpty(), initial = invited) { showAdd = false; invited = "" }
+    if (showAdd) AddFriendDialog(me?.code.orEmpty(), me?.name.orEmpty(), initial = invited) { showAdd = false; invited = "" }
 }
 
 @Composable
@@ -332,7 +332,7 @@ private fun MyProfileTab(me: FriendProfile, nav: NavController) {
 }
 
 @Composable
-private fun AddFriendDialog(myCode: String, initial: String = "", onClose: () -> Unit) {
+private fun AddFriendDialog(myCode: String, myName: String, initial: String = "", onClose: () -> Unit) {
     val social = social()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -345,10 +345,11 @@ private fun AddFriendDialog(myCode: String, initial: String = "", onClose: () ->
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (myCode.isNotBlank()) {
-                    QrCode(myCode, 150.dp)
+                    QrCode(com.forja.app.Invite.link(myCode), 150.dp)
                     Text(myCode, style = MaterialTheme.typography.headlineMedium, color = Fx.Ember)
-                    SecondaryButton("Compartir mi código", icon = Icons.Rounded.Share) {
+                    SecondaryButton(if (com.forja.app.Store.SHARE_QR) "Compartir mi QR y mi código" else "Compartir mi código", icon = Icons.Rounded.Share) {
                         val text = com.forja.app.Invite.shareText(myCode)
+                        if (com.forja.app.Store.SHARE_QR) { scope.launch { runCatching { com.forja.app.ui.components.InviteCard.share(context, myCode, myName) }.onFailure { msg = "No se pudo crear la imagen. Prueba de nuevo." } }; return@SecondaryButton }
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Compartir código"))
                     }
                 }

@@ -1,10 +1,13 @@
 package com.forja.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,7 +27,10 @@ import com.forja.app.data.DuoInvite
 import com.forja.app.data.DuoLink
 import com.forja.app.data.DuoReply
 import com.forja.app.data.DuoState
+import com.forja.app.data.ExerciseLibrary
 import com.forja.app.data.FriendProfile
+import com.forja.app.data.RoutineDay
+import com.forja.app.data.SessionEntry
 import com.forja.app.data.SocialApi
 import com.forja.app.ui.components.ForjaCard
 import com.forja.app.ui.components.PrimaryButton
@@ -131,7 +137,7 @@ internal fun DuoPicker(onDismiss: () -> Unit, onPick: suspend (FriendProfile) ->
 
 /** En Inicio: aparece cuando alguien te invita. */
 @Composable
-internal fun DuoInviteCard(onStart: () -> Unit) {
+internal fun DuoInviteCard(onExercise: (String) -> Unit = {}, onStart: () -> Unit) {
     if (!SocialApi.enabled) return
     val app = LocalContext.current.applicationContext as ForjaApp
     val owner = LocalLifecycleOwner.current
@@ -151,12 +157,82 @@ internal fun DuoInviteCard(onStart: () -> Unit) {
         error = ""
         runCatching { app.social.duoAnswer(i, yes) }.onSuccess { invite = null; if (yes) onStart() }.onFailure { error = it.message ?: "No se pudo conectar." }
     }
+    var look by remember(i.id) { mutableStateOf(false) }
+    val done = i.plan.done
     ForjaCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text("${i.from} te invita a entrenar", style = MaterialTheme.typography.titleLarge)
+        Text(if (done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar", style = MaterialTheme.typography.titleLarge)
         Text("${i.title}, ${i.plan.main.size} ${if (i.plan.main.size == 1) "ejercicio" else "ejercicios"}", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         Spacer(Modifier.height(10.dp))
-        PrimaryButton("Entrenar juntos", Modifier.fillMaxWidth()) { answer(true) }
-        TextButton({ answer(false) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Ahora no", color = Fx.Sub) }
+        PrimaryButton(if (done) "Ver la rutina" else "Entrenar juntos", Modifier.fillMaxWidth()) { if (done) look = true else answer(true) }
+        TextButton({ answer(false) }, Modifier.align(Alignment.CenterHorizontally)) { Text(if (done) "No, gracias" else "Ahora no", color = Fx.Sub) }
         if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
+    }
+    if (look) RoutinePeek(RoutineDay(i.title, i.plan.focus, 1, i.plan.warmup, i.plan.main, i.plan.cooldown, i.plan.minutes), onExercise, { look = false; answer(true) }) { look = false }
+}
+
+/** Mandar una rutina ya hecha: a un amigo de Forja, o como texto por otra app. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as ForjaApp
+    val scope = rememberCoroutineScope()
+    val account by app.social.account.collectAsState(initial = null)
+    val friends by app.social.friends.collectAsState()
+    var day by remember { mutableStateOf<RoutineDay?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(setOf<String>()) }
+    var busy by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(session.id) { day = app.repo.routineDone(session); loaded = true }
+    LaunchedEffect(account) { if (account != null) runCatching { app.social.loadCache(); app.social.refreshAll() } }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Compartir tu rutina", style = MaterialTheme.typography.headlineSmall)
+            val d = day
+            if (loaded && d == null) { Text("Este entreno se marcó sin ejercicios, así que no hay una rutina que enviar.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft); return@Column }
+            Text("${session.title.substringBefore(" · con ")}. Van los ejercicios, las series y las repeticiones, nunca tus kilos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            friends.forEach { f ->
+                val ok = f.id in sent
+                SecondaryButton(if (ok) "Enviada a ${f.name}" else if (busy == f.id) "Enviando…" else f.name, Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else null) {
+                    if (ok || busy.isNotEmpty() || d == null) return@SecondaryButton
+                    busy = f.id; error = ""
+                    scope.launch { runCatching { app.social.sendRoutine(f, d) }.onSuccess { sent = sent + f.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
+                }
+            }
+            if (account == null) Text("Para enviarla dentro de Forja, crea tu perfil en Equipo y agrega a tus amigos.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            else if (friends.isEmpty()) Text("Aún no tienes amigos agregados en Equipo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
+            if (d != null) TextButton({
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, routineText(d)), "Compartir rutina"))
+            }, Modifier.align(Alignment.CenterHorizontally)) { Text("Enviar por otra app", color = Fx.Ember) }
+        }
+    }
+}
+
+internal fun routineText(d: RoutineDay): String = buildString {
+    append("Mi rutina de hoy en Forja: ${d.title}\n")
+    d.main.forEach { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { append("\n• ${it.name}: ${dose(pe)}") } }
+}
+
+/** Al salir con la sesión a medias: seguir después, o cancelarla. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LeaveSheet(onBack: () -> Unit, onLater: () -> Unit, onCancel: () -> Unit) {
+    var sure by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onBack, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (sure) "¿Cancelar la rutina?" else "¿Dejas la rutina aquí?", style = MaterialTheme.typography.headlineSmall)
+            if (sure) {
+                Text("Se borran las series que marcaste hoy y el día queda sin entrenar. No se puede deshacer.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                PrimaryButton("Sí, cancelarla", Modifier.fillMaxWidth(), ink = true, onClick = onCancel)
+                SecondaryButton("No, volver", Modifier.fillMaxWidth()) { sure = false }
+            } else {
+                Text("Si sigues después, lo que marcaste queda guardado.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                PrimaryButton("Seguir después", Modifier.fillMaxWidth(), onClick = onLater)
+                SecondaryButton("Volver a la rutina", Modifier.fillMaxWidth(), onClick = onBack)
+                TextButton({ sure = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Cancelar la rutina", color = Fx.Danger) }
+            }
+        }
     }
 }

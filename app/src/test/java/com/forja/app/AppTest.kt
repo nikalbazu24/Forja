@@ -258,6 +258,128 @@ class AppTest {
         } finally { com.forja.app.data.SocialApi.transport = null }
     }
 
+    // ───────── Capturas para la ficha de Google Play (con datos inventados) ─────────
+
+    private fun storeSeed() { seed(); runBlocking {
+        repo.settings.saveProfile(repo.profile.first().copy(name = "Cami")); seedMeals(); repo.settings.setMoodAsked(today.toEpochDay())
+    } }
+    @Config(qualifiers = "w384dp-h810dp-xxhdpi") @Test fun storeTabs() { storeSeed(); show("tienda_inicio", act = {
+        listOf("Comida", "Progreso", "Coach").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("tienda_" + l.lowercase()) }
+    }) { MainTabs(rememberNavController()) } }
+    @Config(qualifiers = "w384dp-h810dp-xxhdpi") @Test fun storeWorkout() { storeSeed(); val idx = runBlocking { repo.resolvedToday().index }; show("tienda_x", act = {
+        rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("tienda_sesion") }) { WorkoutScreen(idx) {} } }
+    @Config(qualifiers = "w384dp-h810dp-xxhdpi") @Test fun storeTeam() {
+        storeSeed()
+        fun p(id: String, n: String, c: String, s: Int, on: Boolean, st: String, m: String) = """{"id":"$id","code":"FORJA-$n","name":"$n","motto":"$m","color":"$c","streak":$s,"best":${s + 9},"food":${s / 2},"active_total":${s * 3},"perfect_total":12,"week":[true,true,false,$on],"trained_today":$on,"station":"${if (on) st else ""}","sports":["Básquetbol"]}"""
+        com.forja.app.data.SocialApi.transport = { fn, _ -> when (fn) {
+            "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+            "forja_me" -> p("a", "Cami", "#FF6A2B", 23, true, "rack", "Una más")
+            "forja_friends" -> "[" + listOf(p("b", "Pipe", "#5DA9FF", 14, true, "court", "Hoy se juega"), p("c", "Javi", "#9BE15D", 31, true, "cardio", "Paso a paso"), p("d", "Vale", "#E0307A", 8, false, "", "Mañana voy")).joinToString(",") + "]"
+            "forja_feed" -> """[{"id":1,"profile_id":"c","kind":"train","text":"completó Trote suave · 35 min.","created_at":"2026-12-31T12:00:00Z","vamos":2,"punos":1,"fuego":3}]"""
+            "forja_duels", "forja_inbox" -> "[]"
+            else -> "null" } }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() == null) social.register("Cami", "#FF6A2B"); social.acceptTerms(); social.refreshAll() }
+            show("tienda_equipo") { com.forja.app.ui.screens.TeamScreen(rememberNavController()) {} }
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
+    /** A medias: seguir después la guarda; cancelarla borra lo marcado y deja el día sin entrenar. */
+    @Test fun cancelRoutine() {
+        seed(); val idx = runBlocking { repo.resolvedToday().index }; var outs = 0
+        show("x", c = { WorkoutScreen(idx) { outs++ } })
+        rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("x")
+        rule.onNodeWithText("Serie lista").performClick(); snap("x")
+        assertTrue(runBlocking { repo.setsToday() }.isNotEmpty())
+        rule.onNodeWithContentDescription("Salir y guardar").performClick(); snap("cancelar_salir")
+        rule.onNodeWithText("Seguir después").performClick(); snap("x")
+        assertEquals(1, outs); assertNotNull(runBlocking { repo.workout.first() }); assertTrue(runBlocking { repo.setsToday() }.isNotEmpty())
+        rule.onNodeWithContentDescription("Salir y guardar").performClick(); snap("x")
+        rule.onNodeWithText("Cancelar la rutina").performClick(); snap("cancelar_seguro")
+        rule.onNodeWithText("Sí, cancelarla").performClick(); snap("x")
+        assertEquals(2, outs); assertNull(runBlocking { repo.workout.first() }); assertTrue(runBlocking { repo.setsToday() }.isEmpty())
+        assertTrue(runBlocking { repo.dayFlow().first() }?.trained != true)
+    }
+
+    /** Un entreno marcado por error se elimina desde el registro, con sus series. */
+    @Test fun deleteTraining() {
+        seed(); val ex = runBlocking { repo.resolvedToday().day!!.main.first().exerciseId }
+        runBlocking { repo.markSet(ex, 0, 20f, 10); repo.finishRoutine("Tren inferior", 40, 7, "", emptyList()) }
+        show("registro_eliminar", c = { DiaryScreen {} })
+        rule.onAllNodesWithText("${today.dayOfMonth}").onLast().performClick(); snap("registro_hoy")
+        rule.onNodeWithContentDescription("Eliminar Tren inferior").performScrollTo().performClick(); snap("registro_confirmar")
+        rule.onNodeWithText("Eliminar").performClick(); snap("registro_eliminado")
+        assertTrue(runBlocking { repo.dayFlow().first() }!!.trained.not()); assertTrue(runBlocking { repo.setsToday() }.isEmpty())
+        assertTrue(runBlocking { repo.sessionsBetween(today, today) }.isEmpty())
+    }
+
+    /** La rutina ya hecha se manda a un amigo sin kilos, y quien la recibe la ve y la puede hacer sola. */
+    @Test fun shareDoneRoutine() {
+        seed(); val day = runBlocking { repo.resolvedToday().day!! }; val ex = day.main.first()
+        val calls = mutableListOf<Pair<String, String>>()
+        com.forja.app.data.SocialApi.transport = { fn, body ->
+            synchronized(calls) { calls.add(fn to body.toString()) }
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_friends" -> """[{"id":"b","code":"FORJA-BBBB","name":"Cami"}]"""
+                "forja_feed", "forja_duels", "forja_inbox" -> "[]"
+                "forja_duo_invite" -> "7"
+                "forja_duo_inbox" -> """{"id":9,"from":"Pipe","title":"Empuje","plan":{"done":true,"main":[{"exerciseId":"${ex.exerciseId}","sets":3,"reps":10}]}}"""
+                else -> "null"
+            }
+        }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking {
+                if (social.account.first() == null) social.register("Nico", "#FF6A2B")
+                (0..2).forEach { repo.markSet(ex.exerciseId, it, 35f, 11) }; repo.finishRoutine(day.title, 40, 7, "", emptyList())
+                val done = repo.routineDone(repo.sessionsBetween(today, today).first())!!
+                assertEquals(1, done.main.size); assertEquals(3, done.main[0].sets)
+            }
+            show("compartir_inicio", c = { HomeScreen(rememberNavController()) {} })
+            rule.onNodeWithText("Compartir mi rutina de hoy").performScrollTo().performClick(); snap("compartir_hoja")
+            rule.onNodeWithText("Cami").performClick(); snap("compartir_enviada"); rule.onNodeWithText("Enviada a Cami").assertExists()
+            val sent = synchronized(calls) { calls.last { it.first == "forja_duo_invite" }.second }
+            assertTrue(sent, "\"done\":true" in sent && ex.exerciseId in sent && "35" !in sent && "weight" !in sent)
+            assertTrue(com.forja.app.ui.screens.routineText(day).contains("• "))
+            // Quien la recibe: la acepta y no queda esperando a nadie.
+            runBlocking { val i = social.duoInbox()!!; assertTrue(i.plan.done); social.duoAnswer(i, true); val l = social.duo.first()!!; assertTrue(l.over && !l.joined && l.index == -1) }
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+    @Test fun receiveDoneRoutine() {
+        seed(); val ids = com.forja.app.data.ExerciseLibrary.all.filter { it.kind == ExKind.STRENGTH }.take(3)
+        com.forja.app.data.SocialApi.transport = { fn, _ ->
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_duo_inbox" -> """{"id":9,"from":"Pipe","title":"Empuje","plan":{"done":true,"main":[${ids.joinToString(",") { "{\"exerciseId\":\"${it.id}\",\"sets\":3,\"reps\":10}" }}]}}"""
+                else -> "[]"
+            }
+        }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() == null) social.register("Nico", "#FF6A2B") }
+            var started = false
+            show("recibir_rutina", c = { Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard { started = true } } })
+            rule.onNodeWithText("Ver la rutina").performClick(); snap("recibir_rutina_ver")
+            rule.onNodeWithText("Empezar").performScrollTo().performClick(); snap("x"); assertTrue(started)
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
+    /** La imagen de invitación lleva un QR que de verdad se lee y abre el enlace con el código. */
+    @Test fun inviteCard() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val b = com.forja.app.ui.components.InviteCard.draw(ctx, "FORJA-7K2P", "Nico")
+        java.io.File("shots").mkdirs(); java.io.File("shots/invitacion_qr.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        java.io.File("shots/invitacion_qr_largo.png").outputStream().use { com.forja.app.ui.components.InviteCard.draw(ctx, "FORJA-WWWW", "Maximiliano Alejandro del Carmen").compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        val read = com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(b.width, b.height, px))))
+        assertEquals("https://nikalbazu24.github.io/Forja/amigo/?c=FORJA-7K2P", read.text)
+        assertEquals("FORJA-7K2P", com.forja.app.Invite.parse(android.net.Uri.parse(read.text + "&t=play")))
+    }
+
     /** Sin aceptar las condiciones no se puede crear el perfil. */
     @Test fun joinTerms() {
         seed(); val calls = mutableListOf<String>()

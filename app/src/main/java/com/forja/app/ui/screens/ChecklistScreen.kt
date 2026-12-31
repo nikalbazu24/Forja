@@ -181,10 +181,24 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
 
     val doneCount = items.count { allDone(it.key) }
     val any = sets.values.any { l -> l.any { it.done } }
-    val leave = {
+    var leaving by remember { mutableStateOf(false) }
+    // Si esta rutina ya se había guardado hoy, no hay nada a medias que cancelar.
+    var savedToday by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { savedToday = repo.sessionsBetween(repo.today(), repo.today()).any { it.type == com.forja.app.data.SessionType.ROUTINE.name && it.title.substringBefore(" · con ") == plan.title } }
+    val exit = { RestNotice.cancel(context); onExit() }
+    val leave: () -> Unit = {
         // Mirar la sesión sin marcar nada no la deja abierta.
         if (!any) scope.launch { repo.settings.setWorkout(null) }
-        RestNotice.cancel(context); onExit()
+        if (any && !savedToday) leaving = true else exit()
+    }
+    if (leaving) LeaveSheet({ leaving = false }, { leaving = false; exit() }) {
+        leaving = false
+        val d = duo; val keys = items.map { it.key }
+        app.appScope.launch {
+            repo.cancelWorkout(keys)
+            if (d != null && !d.over) { runCatching { app.social.duoSync(d.id, null, end = true) }; app.social.duoUpdate { it.copy(over = true) } }
+        }
+        exit()
     }
     BackHandler { if (finishing) finishing = false else leave() }
 
@@ -240,10 +254,14 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
         when {
             finishing -> {
                 var share by remember { mutableStateOf(false) }
+                var sending by remember { mutableStateOf(false) }
                 val vol = volume(sets, items)
                 FinishView(day, ((ws?.elapsedMs() ?: 0L) / 60000L).toInt().coerceAtLeast(1), { e -> Insights.afterWorkout(doneCount, items.size, prs.size, vol, e) }, extra = {
                     FinishExtras(doneCount, items.size, vol, prs)
                     duo?.takeIf { it.joined }?.let { InfoBox("Solo tus series y tus kilos quedan en tu historial. ${it.partner} no ve tus pesos.", title = "Hecha con ${it.partner}") }
+                    // Si no la hicieron juntos, igual se la puedes mandar.
+                    if (canShare && duo?.joined != true) SecondaryButton("Enviar esta rutina a un amigo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) { sending = true }
+                    if (sending) SendRoutineSheet(com.forja.app.data.SessionEntry(epochDay = repo.today().toEpochDay(), type = com.forja.app.data.SessionType.ROUTINE.name, title = plan.title, minutes = day.estimatedMinutes, effort = 7)) { sending = false }
                     if (canShare) ForjaCard(Modifier.fillMaxWidth()) {
                         SwitchRow("Compartir con mi equipo", share, "Verán: ${shareText(prs, doneCount, items.size, day.title, showKilos)}") { share = it }
                         if (share && prs.any { it.to.weight > 0 }) SwitchRow("Mostrar los kilos", showKilos) { showKilos = it }

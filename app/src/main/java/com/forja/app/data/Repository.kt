@@ -180,6 +180,8 @@ class ForjaRepository(
 
     suspend fun deleteSession(s: SessionEntry) {
         dao.deleteSession(s.id)
+        // Sin ninguna rutina ese día, sus series tampoco se hicieron: no deben contar en tus marcas.
+        if (s.type == SessionType.ROUTINE.name && !routineOnDay(s.epochDay)) dao.deleteSetsOn(s.epochDay)
         if (dao.sessionCount(s.epochDay) == 0) {
             dao.day(s.epochDay)?.let { dao.upsertDay(it.copy(trained = false)) }
         }
@@ -603,6 +605,33 @@ class ForjaRepository(
     suspend fun markSet(ex: String, index: Int, weight: Float, reps: Int) = dao.upsertSet(SetLog(today().toEpochDay(), ex, index, weight, reps))
     suspend fun unmarkSet(ex: String, index: Int) = dao.deleteSet(today().toEpochDay(), ex, index)
     val allSets: Flow<List<SetLog>> = dao.allSetsFlow()
+
+    private suspend fun routineOnDay(day: Long) = dao.sessionsBetween(day, day).any { it.type == SessionType.ROUTINE.name }
+
+    /** Cancela la sesión abierta: borra las series que marcaste. Si hoy ya habías terminado una rutina, esa no se toca. */
+    suspend fun cancelWorkout(keys: List<String> = emptyList()) {
+        val day = today().toEpochDay()
+        if (!routineOnDay(day)) { if (keys.isEmpty()) dao.deleteSetsOn(day) else dao.deleteSetsOf(day, keys) }
+        settings.setWorkout(null)
+        WidgetUpdater.updateAll(context)
+    }
+
+    /** La rutina que hiciste un día, tal como la hiciste: tus ejercicios, series y repeticiones, sin los kilos. */
+    suspend fun routineDone(s: SessionEntry): RoutineDay? {
+        val title = s.title.substringBefore(" · con ")
+        val plan = activeRoutine.first()?.days?.firstOrNull { it.title.equals(title, ignoreCase = true) }
+        val sets = dao.setsOn(s.epochDay)
+        fun block(prefix: String, from: List<PlannedExercise>) = sets.filter { if (prefix.isEmpty()) ':' !in it.exerciseId else it.exerciseId.startsWith(prefix) }.groupBy { it.exerciseId.removePrefix(prefix) }.mapNotNull { (id, l) ->
+            val ex = ExerciseLibrary.get(id) ?: return@mapNotNull null
+            val p = from.firstOrNull { it.exerciseId == id }; val amount = l.maxOf { it.reps }; val timed = p?.let { it.seconds > 0 } ?: (ex.timed || ex.kind == ExKind.CARDIO)
+            PlannedExercise(id, l.size, if (timed) 0 else amount, if (timed) amount else 0, p?.restSeconds ?: if (prefix.isEmpty()) 60 else 0)
+        }.sortedBy { pe -> from.indexOfFirst { it.exerciseId == pe.exerciseId }.let { if (it < 0) Int.MAX_VALUE else it } }
+        val main = block("", plan?.main.orEmpty())
+        val day = java.time.LocalDate.ofEpochDay(s.epochDay).dayOfWeek.value
+        // Marcada sin detalle: se comparte la de tu plan que lleva ese nombre, si existe.
+        if (main.isEmpty()) return plan?.takeIf { it.main.isNotEmpty() }?.copy(weekday = day)
+        return RoutineDay(title, plan?.focus.orEmpty(), day, block("cal:", plan?.warmup.orEmpty()), main, block("cool:", plan?.cooldown.orEmpty()), s.minutes)
+    }
 
     /** Guarda la rutina de hoy; si ya la habías terminado, la actualiza en vez de duplicarla. */
     suspend fun finishRoutine(title: String, minutes: Int, effort: Int, notes: String, feel: List<String>) {

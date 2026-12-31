@@ -10,6 +10,8 @@ data class DuoPlan(
     val main: List<PlannedExercise> = emptyList(),
     val cooldown: List<PlannedExercise> = emptyList(),
     val minutes: Int = 45,
+    /** Ya la hizo quien la envía: no es para entrenar al mismo tiempo, sino para hacerla cuando quieras. */
+    val done: Boolean = false,
 )
 
 @Serializable

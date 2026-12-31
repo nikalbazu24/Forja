@@ -184,6 +184,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val terms = stringPreferencesKey("terms")
         val admin = stringPreferencesKey("admin")
         val seenReport = stringPreferencesKey("seen_report")
+        val seenInvite = stringPreferencesKey("seen_invite")
     }
 
     // ───────── Cuidar el equipo: condiciones, bloquear, reportar y borrar ─────────
@@ -253,10 +254,17 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
 
     suspend fun duoUpdate(change: (DuoLink) -> DuoLink) { duo.first()?.let { saveDuo(change(it)) } }
 
-    suspend fun duoInvite(friend: FriendProfile, index: Int, day: RoutineDay) {
+    private suspend fun sendPlan(friend: FriendProfile, day: RoutineDay, done: Boolean): String {
         fun clean(l: List<PlannedExercise>) = l.map { it.copy(note = "", reason = "") }
-        val plan = DuoPlan(day.focus, clean(day.warmup), clean(day.main), clean(day.cooldown), day.estimatedMinutes)
-        val res = SocialApi.rpc("forja_duo_invite", auth(acc()).withArgs("p_friend" to JsonPrimitive(friend.id), "p_title" to JsonPrimitive(day.title), "p_plan" to ForjaJson.encodeToJsonElement(DuoPlan.serializer(), plan)))
+        val plan = DuoPlan(day.focus, clean(day.warmup), clean(day.main), clean(day.cooldown), day.estimatedMinutes, done)
+        return SocialApi.rpc("forja_duo_invite", auth(acc()).withArgs("p_friend" to JsonPrimitive(friend.id), "p_title" to JsonPrimitive(day.title), "p_plan" to ForjaJson.encodeToJsonElement(DuoPlan.serializer(), plan)))
+    }
+
+    /** Le manda a un amigo una rutina que ya hiciste. Le aparece en Inicio hasta 7 días. */
+    suspend fun sendRoutine(friend: FriendProfile, day: RoutineDay) { sendPlan(friend, day, done = true) }
+
+    suspend fun duoInvite(friend: FriendProfile, index: Int, day: RoutineDay) {
+        val res = sendPlan(friend, day, done = false)
         saveDuo(DuoLink(res.trim().toLong(), friend.name, repo.today().toEpochDay(), index))
     }
 
@@ -267,13 +275,16 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         return if (res.isEmpty() || res == "null") null else ForjaJson.decodeFromString(DuoInvite.serializer(), res)
     }
 
+    /** La invitación, solo la primera vez que se ve: para avisar una sola vez. */
+    suspend fun freshInvite(): DuoInvite? = duoInbox()?.takeIf { it.id.toString() != context.socialStore.data.first()[K.seenInvite] }?.also { i -> context.socialStore.edit { it[K.seenInvite] = i.id.toString() } }
+
     suspend fun duoAnswer(invite: DuoInvite, accept: Boolean) {
         SocialApi.rpc("forja_duo_answer", auth(acc()).withArgs("p_duo" to JsonPrimitive(invite.id), "p_accept" to JsonPrimitive(accept)))
         if (!accept) return
         val p = invite.plan
         val day = RoutineDay(invite.title, p.focus, repo.today().dayOfWeek.value, p.warmup, p.main, p.cooldown, p.minutes)
         if (repo.settings.workout.first()?.index == -1) repo.settings.setWorkout(null)
-        saveDuo(DuoLink(invite.id, invite.from, repo.today().toEpochDay(), -1, day, joined = true))
+        saveDuo(DuoLink(invite.id, invite.from, repo.today().toEpochDay(), -1, day, joined = !p.done, over = p.done))
     }
 
     /** Sube mi avance y trae el del otro. */
@@ -507,6 +518,18 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         private const val TERMS = "2026-12"
         private const val CHANNEL = "forja_amigos"
 
+        fun notifyInvite(context: Context, i: DuoInvite) {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
+            val pi = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
+                .setContentTitle(if (i.plan.done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar")
+                .setContentText("${i.title}. Ábrela en Inicio.")
+                .setLargeIcon(com.forja.app.ui.components.PudoArt.portrait(context, com.forja.app.domain.PudoMood.STRONG))
+                .setContentIntent(pi).setAutoCancel(true).build()
+            runCatching { NotificationManagerCompat.from(context).notify(98, n) }
+        }
+
         fun notifyReports(context: Context, reports: List<Report>) {
             if (reports.isEmpty()) return
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -558,6 +581,7 @@ class SocialWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val social = (applicationContext as ForjaApp).social
         runCatching { social.pushStats() }
         runCatching { SocialRepository.notifyNudges(applicationContext, social.inbox()) }
+        runCatching { social.freshInvite()?.let { SocialRepository.notifyInvite(applicationContext, it) } }
         runCatching { SocialRepository.notifyReports(applicationContext, social.freshReports()) }
         return Result.success()
     }

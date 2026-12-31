@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -132,6 +134,18 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
     var food by remember { mutableIntStateOf(levelOf(entry)) }
     var what by remember { mutableStateOf(entry?.foodWhat.orEmpty().split(",").filter { it.isNotBlank() }.toSet()) }
     var why by remember { mutableStateOf(entry?.foodWhy.orEmpty().split(",").filter { it.isNotBlank() }.toSet()) }
+    var drop by remember { mutableStateOf<SessionEntry?>(null) }
+    var send by remember { mutableStateOf<SessionEntry?>(null) }
+    send?.let { x -> SendRoutineSheet(x) { send = null } }
+    drop?.let { x ->
+        AlertDialog(
+            onDismissRequest = { drop = null }, containerColor = Fx.Surface,
+            title = { Text("¿Eliminar ${x.title}?") },
+            text = { Text("Se borra de ${if (date == today) "hoy" else "ese día"}" + (if (x.type == SessionType.ROUTINE.name) ", con sus series" else "") + ". Tu racha y tus marcas se recalculan.") },
+            confirmButton = { TextButton({ drop = null; scope.launch { repo.deleteSession(x); sessions = repo.sessionsBetween(date, date); if (sessions!!.isEmpty()) { none = true; pick.clear() } } }) { Text("Eliminar", color = Fx.Danger) } },
+            dismissButton = { TextButton({ drop = null }) { Text("Cancelar", color = Fx.Sub) } },
+        )
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (date == today) "Hoy" else date.format(dayFmt).cap(), style = MaterialTheme.typography.headlineSmall)
@@ -139,8 +153,13 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
             val done = sessions.orEmpty()
             if (done.isNotEmpty()) {
                 Text("Entrenaste", style = MaterialTheme.typography.titleSmall)
-                done.forEach { Text("${it.title} · ${it.minutes} min", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
-                Text("Para borrar una actividad, entra a Progreso y abre Historial.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                done.forEach { x ->
+                    Row(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface2).heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(x.title, style = MaterialTheme.typography.titleSmall); Text("${x.minutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
+                        if (x.type == SessionType.ROUTINE.name) IconButton({ send = x }) { Icon(Icons.Rounded.Share, "Compartir ${x.title}", tint = Fx.Text) }
+                        IconButton({ drop = x }) { Icon(Icons.Rounded.DeleteOutline, "Eliminar ${x.title}", tint = Fx.Danger) }
+                    }
+                }
             }
             if (editable && sessions != null) {
                 Text(if (done.isEmpty()) "¿Entrenaste?" else "¿Hiciste algo más?", style = MaterialTheme.typography.titleSmall)

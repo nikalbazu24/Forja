@@ -93,6 +93,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     var showAdapt by remember { mutableStateOf(false) }
     var peek by rememberSaveable { mutableStateOf(false) }
     val daySwaps by repo.daySwaps.collectAsState(initial = null)
+    var cancel by remember { mutableStateOf(false) }
+    var sendMine by remember { mutableStateOf<com.forja.app.data.SessionEntry?>(null) }
     var crash by remember { mutableStateOf(CrashReporter.pending(context)) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -127,7 +129,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val undo = { scope.launch { repo.undoPlanB() }; Unit }
     val now: Today = when {
         InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi registro", { nav.navigate("injury") })
-        w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Descartar esta sesión", { scope.launch { repo.settings.setWorkout(null) } })
+        w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Cancelar la rutina", { cancel = true })
         plan == null && profile.gymDays.isNotEmpty() -> Today("Armemos tu rutina", "Con tus objetivos, tus días y lo que tengas para entrenar. Toma un minuto.", "Crear mi rutina", { goToTab(1) }, "Registrar otra actividad", { showLog = true })
         trained && nextClass == null -> Today("Día cumplido", s.sessions.filter { it.epochDay == epoch }.let { l -> if (l.isEmpty()) "Ya marcaste tu entrenamiento de hoy." else l.joinToString(" y ") { it.title } + ", ${l.sumOf { it.minutes }} minutos." }, "Ver cómo voy", { goToTab(3) }, "Registrar otra actividad", { showLog = true })
         nextClass != null -> Today(nextClass.name, "Tu clase es a las ${nextClass.time}. ${GymClasses.get(nextClass.name).focus}." + if (routineIndex >= 0 && !trained) " También te toca ${resolved.day!!.title.lowercase()}." else "",
@@ -195,7 +197,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     Wordmark(25, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.CenterEnd).size(52.dp).pressable({ goToTab(5) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 46.dp, lit = false) }
                 }
-                DuoInviteCard { nav.navigate("workout/-1?adapt=NORMAL") }
+                DuoInviteCard({ nav.navigate("exercise/$it") }) { nav.navigate("workout/-1?adapt=NORMAL") }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
                 if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
@@ -252,6 +254,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 }
             }
 
+            // Terminaste solo: igual se la puedes mandar a un amigo.
+            val mine = s.sessions.firstOrNull { it.epochDay == epoch && it.type == SessionType.ROUTINE.name && " · con " !in it.title }
+            if (trained && mine != null) Text("Compartir mi rutina de hoy", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().pressable({ sendMine = mine }).heightIn(min = 48.dp).wrapContentHeight())
             // La rutina de hoy usa máquinas: si no hay, se arma con lo propio.
             if (homeDay == null && routineIndex >= 0 && !trained && now.version && resolved.day?.main.orEmpty().any { ExerciseLibrary.get(it.exerciseId)?.equipment == com.forja.app.data.Equipment.GYM })
                 Text("¿No tienes máquinas?", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center,
@@ -321,6 +327,15 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     if (showCheckin) CheckinSheet(today) { showCheckin = false }
     if (showChange) ChangeTodaySheet(routineIndex, { showChange = false }, { showChange = false; showLog = true }) { showChange = false; nav.navigate("planb/$it") }
     if (showAdapt) AdaptSheet(today, personality, profile.name, version, { showAdapt = false }) { a -> scope.launch { repo.setAdaptation(a) } }
+
+    sendMine?.let { x -> SendRoutineSheet(x) { sendMine = null } }
+    if (cancel) AlertDialog(
+        onDismissRequest = { cancel = false }, containerColor = Fx.Surface,
+        title = { Text("¿Cancelar la rutina?") },
+        text = { Text("Se borran las series que marcaste hoy y el día queda sin entrenar. No se puede deshacer.") },
+        confirmButton = { TextButton({ cancel = false; scope.launch { repo.cancelWorkout() } }) { Text("Sí, cancelarla", color = Fx.Danger) } },
+        dismissButton = { TextButton({ cancel = false }) { Text("No, volver", color = Fx.Sub) } },
+    )
 
     crash?.let { report ->
         var note by remember { mutableStateOf("") }

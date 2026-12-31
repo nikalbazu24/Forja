@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 /** Lo que cambia según de dónde se instala Forja. Esta es la versión de GitHub: se actualiza sola. */
 object Store {
     const val MIN_AGE = 0
+    /** En esta versión se comparte solo el texto con el enlace. */
+    const val SHARE_QR = false
+    /** Se agrega al enlace de invitación, para que la página ofrezca la tienda correcta. */
+    const val LINK = ""
     const val DOWNLOAD = "https://github.com/nikalbazu24/Forja/releases/latest"
 
     fun start(context: Context) = Updater.schedule(context)

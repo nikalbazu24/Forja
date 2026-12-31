@@ -13,7 +13,7 @@ object Invite {
     /** Código pendiente de agregar; la pestaña Amigos lo toma y lo limpia. */
     var code by mutableStateOf<String?>(null)
 
-    fun link(code: String) = "$PAGE?c=$code"
+    fun link(code: String) = "$PAGE?c=$code${Store.LINK}"
 
     fun shareText(code: String) =
         "¡Entrena conmigo en Forja! 🔥\nMi código de amigo: $code\n\n" +

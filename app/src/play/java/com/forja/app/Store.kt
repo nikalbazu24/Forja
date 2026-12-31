@@ -13,6 +13,10 @@ import com.forja.app.ui.theme.Fx
 /** Lo que cambia según de dónde se instala Forja. Esta es la versión de Google Play: la actualiza la tienda. */
 object Store {
     const val MIN_AGE = 18
+    /** Al invitar amigos se comparte una imagen con el QR, más el código escrito. */
+    const val SHARE_QR = true
+    /** Se agrega al enlace de invitación, para que la página ofrezca la tienda correcta. */
+    const val LINK = "&t=play"
     const val DOWNLOAD = "https://play.google.com/store/apps/details?id=com.forja.pudo"
 
     fun start(context: Context) = Unit

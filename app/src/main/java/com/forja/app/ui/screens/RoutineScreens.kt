@@ -643,8 +643,13 @@ private fun GuidedWorkout(day: RoutineDay, onList: () -> Unit, onExit: () -> Uni
         val i = steps.indexOfFirst { (done[it.key]?.size ?: 0) < it.pe.sets }
         if (i < 0) { index = steps.lastIndex; phase = Phase.DONE } else { index = i; set = (done[steps[i].key]?.size ?: 0) + 1 }
     }
-    val leave = { com.forja.app.work.RestNotice.cancel(context); onExit() }
+    val exit = { com.forja.app.work.RestNotice.cancel(context); onExit() }
+    var leaving by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { scope.launch { if (repo.setsToday().isNotEmpty() && repo.workout.first() != null && repo.sessionsBetween(repo.today(), repo.today()).none { it.type == com.forja.app.data.SessionType.ROUTINE.name }) leaving = true else exit() } }
     BackHandler { leave() }
+    if (leaving) LeaveSheet({ leaving = false }, { leaving = false; exit() }) {
+        leaving = false; (context.applicationContext as com.forja.app.ForjaApp).appScope.launch { repo.cancelWorkout(steps.map { it.key }) }; exit()
+    }
     if (index < 0) { Box(Modifier.fillMaxSize().background(Fx.Bg)); return }
 
     fun advance(skipRest: Boolean) {
@@ -673,7 +678,7 @@ private fun GuidedWorkout(day: RoutineDay, onList: () -> Unit, onExit: () -> Uni
         ) { (i, ph, st) ->
             when (ph) {
                 Phase.DONE -> FinishView(day, ((ws?.elapsedMs() ?: 0L) / 60000L).toInt().coerceAtLeast(1), { e -> com.forja.app.domain.Insights.afterWorkout(steps.size, steps.size, 0, 0, e) }) { minutes, effort, notes, feel ->
-                    scope.launch { repo.finishRoutine(day.title, minutes, effort, notes, feel); leave() }
+                    scope.launch { repo.finishRoutine(day.title, minutes, effort, notes, feel); exit() }
                 }
                 Phase.REST -> RestView(restUntil, steps[i].pe.restSeconds, "${steps[i].ex.name}, serie ${st + 1} de ${steps[i].pe.sets}", { restUntil += 15_000; com.forja.app.work.RestNotice.show(context, restUntil) }) {
                     com.forja.app.work.RestNotice.cancel(context); set = st + 1; phase = Phase.WORK

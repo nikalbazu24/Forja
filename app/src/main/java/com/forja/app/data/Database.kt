@@ -192,6 +192,9 @@ interface ForjaDao {
     @Query("SELECT * FROM sessions WHERE id = :id") suspend fun session(id: Long): SessionEntry?
     @Upsert suspend fun updateSession(s: SessionEntry)
 
+    @Query("DELETE FROM set_logs WHERE epochDay = :day") suspend fun deleteSetsOn(day: Long)
+    @Query("DELETE FROM set_logs WHERE epochDay = :day AND exerciseId IN (:keys)") suspend fun deleteSetsOf(day: Long, keys: List<String>)
+
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 

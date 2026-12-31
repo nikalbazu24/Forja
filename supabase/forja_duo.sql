@@ -38,7 +38,9 @@ begin
   return (
     select json_build_object('id', d.id, 'from', p.name, 'title', d.title, 'plan', d.plan)
     from duos d join profiles p on p.id = d.host
-    where d.guest = p_id and d.status = 'invited' and d.day = forja_today() and forja_is_friend(p_id, d.host)
+    where d.guest = p_id and d.status = 'invited' and forja_is_friend(p_id, d.host)
+      -- Una rutina ya hecha y compartida espera hasta 7 días; una invitación a entrenar juntos, solo hoy.
+      and (d.day = forja_today() or (d.day > forja_today() - 7 and d.plan->>'done' = 'true'))
     order by d.created_at desc limit 1
   );
 end $$;
