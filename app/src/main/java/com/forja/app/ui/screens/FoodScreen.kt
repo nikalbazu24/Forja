@@ -451,7 +451,7 @@ internal fun FoodHomeCard(meals: List<MealEntry>, level: Int, kcal: Boolean, onO
             Text("Comida", style = MaterialTheme.typography.titleLarge)
             Text(if (meals.isEmpty()) "Aún no anotas comidas hoy" else "${meals.size} ${if (meals.size == 1) "comida" else "comidas"}" + if (kcal) ", ${MealRules.kcal(MealRules.totalOf(meals).kcal)} kcal" else "", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         }
-        if (meals.isEmpty()) com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.FOOD, Modifier.size(92.dp), moving = true) else Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
+        if (meals.isEmpty()) com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.FOOD, Modifier.size(92.dp)) else Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
     }
     Row(Modifier.padding(top = if (meals.isEmpty()) 4.dp else 12.dp).fillMaxWidth().pressable(onShoot).clip(Rx.Round).background(Fx.Ink).heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PhotoCamera, null, tint = Fx.OnInk, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(9.dp)); Text("Sacar foto", style = MaterialTheme.typography.titleSmall, color = Fx.OnInk) }
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

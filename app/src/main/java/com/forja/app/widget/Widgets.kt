@@ -179,11 +179,11 @@ private fun MainPill(d: WData, p: Pal, modifier: GlanceModifier) {
 @Composable
 private fun WeekRow(d: WData, p: Pal, dot: Dp = 28.dp) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        d.streak.week.forEach { x ->
+        d.streak.week.forEachIndexed { i, x ->
             Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
                 val done = x.trained || x.shield
                 Box(GlanceModifier.size(dot).background(if (done) p.act else if (x.isToday) p.fg else p.inner).cornerRadius(dot / 2), contentAlignment = Alignment.Center) {
-                    Label(x.label, if (done) p.onAct else if (x.isToday) p.bgText else p.fg, 12, bold = true)
+                    Label("LMXJVSD"[i % 7].toString(), if (done) p.onAct else if (x.isToday) p.bgText else p.fg, 12, bold = true)
                 }
             }
         }
@@ -203,7 +203,7 @@ class StreakWidget : GlanceAppWidget() {
         provideContent {
             val p = Pal(LocalContext.current, d.style); val s = LocalSize.current; val side = minOf(s.width.value, s.height.value)
             Box(GlanceModifier.fillMaxSize().background(ImageProvider(p.warm(d.pudo)), ContentScale.FillBounds).cornerRadius(26.dp).clickable(openApp), contentAlignment = Alignment.BottomEnd) {
-                PudoImg(d.pudo, (side * 0.72f).dp)
+                PudoImg(d.pudo, (side * 0.64f).dp)
                 Column(GlanceModifier.fillMaxSize().padding(start = 14.dp, top = 12.dp)) {
                     Num("${d.streak.train}", (side * 0.27f).coerceIn(30f, 56f), ink)
                     Label(if (d.streak.train == 1) "día de racha" else "días de racha", ink, 12, bold = true)

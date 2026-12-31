@@ -179,7 +179,7 @@ object Reminders {
             Alert.MEASURE -> Phrases.measure; Alert.INJURY -> Phrases.injury; Alert.MONTH -> Phrases.month
         }
         val s = bank[tone.coerceIn(0, 3)].first()
-        val v = mapOf("t" to if (kind == Alert.CLASS) "Body Pump" else "piernas y glúteos", "d" to "7 ejercicios, 50 minutos", "h" to "19:00", "s" to "12 días", "w" to "4", "z" to "la rodilla", "n" to name.ifBlank { "Vamos" })
+        val v = mapOf("t" to if (kind == Alert.CLASS) "Body Pump" else "piernas y glúteos", "d" to "7 ejercicios, 50 minutos", "h" to if (kind == Alert.CLASS) "19:00" else "20:00", "s" to "12 días", "w" to "4", "z" to "la rodilla", "n" to name.ifBlank { "Vamos" })
         return fill(s.substringBefore("|"), v) to fill(s.substringAfter("|"), v)
     }
 
