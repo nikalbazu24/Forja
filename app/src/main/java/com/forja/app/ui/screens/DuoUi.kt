@@ -184,8 +184,9 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
     var sent by remember { mutableStateOf(setOf<String>()) }
     var busy by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var looking by remember { mutableStateOf(true) }
     LaunchedEffect(session.id) { day = app.repo.routineDone(session); loaded = true }
-    LaunchedEffect(account) { if (account != null) runCatching { app.social.loadCache(); app.social.refreshAll() } }
+    LaunchedEffect(account) { if (account != null) { runCatching { app.social.loadCache() }; runCatching { app.social.refreshAll() }; looking = false } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Compartir tu rutina", style = MaterialTheme.typography.headlineSmall)
@@ -201,7 +202,7 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
                 }
             }
             if (account == null) Text("Para enviarla dentro de Forja, crea tu perfil en Equipo y agrega a tus amigos.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            else if (friends.isEmpty()) Text("Aún no tienes amigos agregados en Equipo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            else if (friends.isEmpty()) Text(if (looking) "Buscando a tus amigos…" else "Aún no tienes amigos agregados en Equipo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
             if (d != null) TextButton({
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, routineText(d)), "Compartir rutina"))
