@@ -8,6 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -279,17 +280,27 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 )
                 AnimatedVisibility(banner != null) { banner?.let { pr -> RecordRow(pr, canShare && pr.item.key !in shared, { shared = shared + pr.item.key; banner = null; val text = shareText(listOf(pr), 0, 0, day.title, showKilos); app.appScope.launch { runCatching { app.social.shareProgress("marca:${pr.item.key}", text) } } }) { banner = null } } }
                 val n = l.indexOfFirst { !it.done }
+                // Una serie ya marcada que estás corrigiendo.
+                var fixing by remember(i.key) { mutableStateOf<Int?>(null) }
+                val edit = fixing?.takeIf { it in l.indices && l[it].done }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(Fx.Surface).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (l.any { it.done }) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        l.forEachIndexed { k, s -> if (s.done) Chip("${k + 1}: ${markText(i.ex, s.weight, s.reps)}", edit == k, onClick = { fixing = if (edit == k) null else k }) }
+                    }
+                    val at2 = edit ?: n
                     when {
-                        n >= 0 -> {
-                            val x = l[n]; val timed = i.pe.seconds > 0; val step = if (timed) (if (i.pe.seconds >= 120) 60 else 5) else 1
+                        at2 >= 0 -> {
+                            val x = l[at2]; val timed = i.pe.seconds > 0; val step = if (timed) (if (i.pe.seconds >= 120) 60 else 5) else 1
                             // Cambiar el peso de esta serie también cambia el de las que faltan.
-                            fun put(v: SetUi) = update(i) { all -> all.mapIndexed { k, y -> if (k == n) v else if (k > n && !y.done && v.weight != x.weight) y.copy(weight = v.weight) else y } }
+                            fun put(v: SetUi) = update(i) { all -> all.mapIndexed { k, y -> if (k == at2) v else if (k > at2 && !y.done && v.weight != x.weight) y.copy(weight = v.weight) else y } }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (usesWeight(i.ex)) BigStepper(null, x.weight, "kg", "peso", Modifier.weight(1f), { put(x.copy(weight = it)) }, { put(x.copy(weight = (x.weight - Progression.step(i.ex)).coerceAtLeast(0f))) }) { put(x.copy(weight = x.weight + Progression.step(i.ex))) }
                                 BigStepper(if (timed) formatTime(x.reps) else "${x.reps}", 0f, if (timed) "tiempo" else "reps", if (timed) "tiempo" else "repeticiones", Modifier.weight(1f), {}, { put(x.copy(reps = (x.reps - step).coerceAtLeast(step))) }) { put(x.copy(reps = x.reps + step)) }
                             }
-                            PrimaryButton(if (l.size > 1) "Serie lista" else "Listo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Check, ink = true) { update(i) { all -> all.mapIndexed { k, y -> if (k == n) y.copy(done = true) else y } } }
+                            if (edit != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SecondaryButton("Desmarcar", Modifier.weight(1f)) { fixing = null; update(i) { all -> all.mapIndexed { k, y -> if (k == edit) y.copy(done = false) else y } } }
+                                PrimaryButton("Guardar", Modifier.weight(1f), ink = true) { fixing = null }
+                            } else PrimaryButton(if (l.size > 1) "Serie lista" else "Listo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Check, ink = true) { update(i) { all -> all.mapIndexed { k, y -> if (k == n) y.copy(done = true) else y } } }
                         }
                         doneCount == items.size -> PrimaryButton("Terminar la sesión", Modifier.fillMaxWidth()) { finishing = true }
                         else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

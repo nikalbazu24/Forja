@@ -91,6 +91,21 @@ class AppTest {
     }
     private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
 
+    @Test fun fixDoneSets() {
+        seed()
+        val index = runBlocking { repo.resolvedToday().index }
+        show("corregir", c = { WorkoutScreen(index) {} })
+        rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("x")
+        var n = 0
+        while (rule.onAllNodesWithText("Serie lista").fetchSemanticsNodes().isNotEmpty() && n < 1) { rule.onNodeWithText("Serie lista").performClick(); snap("x"); n++ }
+        val first = runBlocking { repo.setsToday().first() }
+        snap("corregir_marcada")
+        rule.onNodeWithText("1: ", substring = true).performClick(); snap("corregir_editando")
+        rule.onNodeWithContentDescription("Más repeticiones").performClick(); snap("x")
+        rule.onNodeWithText("Guardar").performClick(); snap("x")
+        assertEquals(first.reps + 1, runBlocking { repo.setsToday().first { it.setIndex == first.setIndex }.reps })
+    }
+
     @Test fun together() {
         seed()
         val calls = mutableListOf<Pair<String, String>>()
