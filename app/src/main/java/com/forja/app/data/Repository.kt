@@ -1,6 +1,10 @@
 package com.forja.app.data
 
 import android.content.Context
+import com.forja.app.domain.ai.*
+import com.forja.app.domain.SafetyEngine
+import com.forja.app.domain.SafetyLevel
+import kotlinx.coroutines.withTimeoutOrNull
 import com.forja.app.domain.CoachEngine
 import com.forja.app.domain.LocalCoach
 import com.forja.app.domain.LocalRoutineEngine
@@ -307,20 +311,57 @@ class ForjaRepository(
         return com.forja.app.domain.Progression.suggest(pe, s.sets, s.injuries, s.entry, s.today.toEpochDay())
     }
 
-    suspend fun coachReply(message: String, personality: Personality): String {
+    suspend fun coachReply(
+        message: String, personality: Personality, history: List<String> = emptyList(), model: CoachModel? = null,
+        onGenerated: (PudoReply) -> Unit = {},
+    ): String {
+        val risk = SafetyEngine.assessMessage(message)
+        if (risk.level != SafetyLevel.NONE) {
+            resetCoach()
+            return if (risk.level == SafetyLevel.REVIEW && risk.message.startsWith("Si estás"))
+                risk.message + " Si quieres, márcalo en Molestias: así saco de tu rutina lo que exige esa zona."
+            else risk.message
+        }
         val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay()
         val recent = s.sessions.filter { it.epochDay in now - 13..now }
-        val safe = com.forja.app.domain.SafetyEngine.assessMessage(message).level == com.forja.app.domain.SafetyLevel.NONE
-        val topic = if (!safe) null else com.forja.app.domain.LocalCoach.contextualTopic(message, previousTopic)
-            ?: com.forja.app.domain.LocalCoach.fallbackTopic(message).takeIf { it != com.forja.app.domain.CoachTopic.OUT_OF_SCOPE }
-            ?: runCatching { localModels.topic(message) }.getOrNull()
+        val check = SafetyEngine.assessCheckin(s.entry)
+        if (check.level != SafetyLevel.NONE) return check.message
+        val enabled = model != null || localModels.state.value.active != null
+        val m = if (enabled) CoachContextBuilder.contextualMessage(message, history) else message
+        val change = enabled && CoachContextBuilder.wantsChange(m)
+        val topic = if (change) com.forja.app.domain.CoachTopic.ROUTINE
+            else if (enabled && CoachContextBuilder.daily(m, s) != null) com.forja.app.domain.CoachTopic.RECOVERY
+            else CoachContextBuilder.topic(m, previousTopic)
+                ?: if (enabled) withTimeoutOrNull(7500) { localModels.topic(message) } else null
         previousTopic = topic
-        return coach.reply(message, personality, com.forja.app.domain.CoachContext(
+        val context = com.forja.app.domain.CoachContext(
             profile = s.profile, streak = currentStreaks().train, plan = activeRoutine.first(), checkin = s.entry, topic = topic,
             todayTitle = info.title, todayDetail = info.detail, sessions14 = recent.size,
             sports14 = recent.count { it.type.startsWith("SPORT") }, minutes14 = recent.sumOf { it.minutes }, days14 = recent.map { it.epochDay }.distinct().size,
             daysSinceLast = s.daysSinceLast, sets = s.sets, injuries = s.injuries, insights = com.forja.app.domain.Insights.all(s),
-        ))
+        )
+        if ((s.entry?.pain == true || s.injuries.any { it.active }) &&
+            (change || listOf("peso", "kilos", "carga", "subir").any { it in LocalCoach.plain(m) }))
+            return "Hay una molestia registrada. No voy a aumentar la carga ni a cambiar tu rutina."
+        val basic = coach.reply(message, personality, context)
+        if (!enabled || topic == null) return basic
+        val options = if (change) RoutineValidator.options(context.plan, s, routineEngine, message) else emptyList()
+        val fact = if (change) {
+            if (workout.first() != null) return "Termina tu sesión antes de ajustar la rutina."
+            if (context.plan == null) return "Primero crea una rutina en Entrenar."
+            if (context.plan.days.any { it.sport == null && it.estimatedMinutes > s.profile.minutesPerSession })
+                return "Hay días que superan el tiempo de tu perfil. Revisa la duración en Entrenar antes de cambiar series."
+            if (options.isEmpty()) return "No encuentro un cambio seguro en tu rutina. Revisa tu plan y los días de entrenamiento."
+            "Te propongo quitar una serie de tu rutina semanal. El resto queda igual."
+        } else CoachContextBuilder.fact(topic, m, context, s, basic.removePrefix("Al punto. ").removePrefix("Con calma. ").removePrefix("Miremos tus datos. ")) ?: return basic
+        val thread = history.takeLast(4).joinToString("\n") { it.take(100) }
+        val result = withTimeoutOrNull(7500) {
+            CoachContract(personality, fact, options).reply(model ?: CoachModel { system, prompt, grammar ->
+                localModels.infer(system, "Historial reciente: $thread\nPregunta: $prompt".take(980), grammar)
+            }, message)
+        } ?: return basic
+        onGenerated(result)
+        return result.text
     }
 
     /** Genera un plan sin guardarlo, para mostrarlo y que el usuario lo apruebe. */
