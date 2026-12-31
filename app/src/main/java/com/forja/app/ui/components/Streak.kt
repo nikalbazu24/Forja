@@ -1,5 +1,6 @@
 package com.forja.app.ui.components
 
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -117,4 +118,35 @@ fun StreakLine(text: String, mood: StreakMood, modifier: Modifier = Modifier) {
         else -> Fx.Surface2 to Fx.Soft
     }
     Text(text, style = MaterialTheme.typography.labelMedium, color = fg, modifier = modifier.clip(Rx.Round).background(bg).padding(horizontal = 14.dp, vertical = 8.dp))
+}
+
+private val Apple: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Manzana", 24.dp, 24.dp, 24f, 24f)
+        .addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12,7.6C10.6,6.3 7.9,5.9 6,7.4C3.6,9.3 3.6,13.3 5.2,16.6C6.6,19.5 8.6,21.6 10.4,20.9C11.5,20.4 12.5,20.4 13.6,20.9C15.4,21.6 17.4,19.5 18.8,16.6C20.4,13.3 20.4,9.3 18,7.4C16.1,5.9 13.4,6.3 12,7.6Z").toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black))
+        .addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12.2,6.2C12,3.6 13.8,1.8 16.6,1.8C16.7,4.4 14.9,6.3 12.2,6.2Z").toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black))
+        .build()
+}
+
+/** Tres datos bajo el anillo: racha, días de la semana y comida sana. */
+@Composable
+fun StatsBar(streak: Int, mood: StreakMood, active: Int, goal: Int, food: Int, modifier: Modifier = Modifier, onStreak: () -> Unit, onWeek: () -> Unit, onFood: () -> Unit) {
+    Row(modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).height(IntrinsicSize.Min)) {
+        val say = (if (streak == 1) "1 día" else "$streak días") + " de racha" + when (mood) { StreakMood.LIT -> ", encendida hoy"; StreakMood.WAITING -> ", entrena hoy para seguirla"; else -> "" }
+        Stat("$streak", "de racha", say, if (mood == StreakMood.LIT) Fx.Ember else Fx.Text, Modifier.weight(1f), onStreak) { StreakFlame(mood != StreakMood.WAITING, height = 28.dp, still = mood != StreakMood.LIT) }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Fx.Surface2))
+        Stat("$active/$goal", "días", "$active de $goal días esta semana", Fx.Text, Modifier.weight(1f), onWeek) { Icon(Icons.Rounded.CalendarMonth, null, tint = Fx.Ring, modifier = Modifier.size(24.dp)) }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Fx.Surface2))
+        Stat("$food", "comida sana", "Comida sana: ${if (food == 1) "1 día" else "$food días"} seguidos", Fx.Lime, Modifier.weight(1f), onFood) { Icon(Apple, null, tint = Fx.Lime, modifier = Modifier.size(26.dp)) }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, say: String, color: Color, modifier: Modifier, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Column(modifier.clearAndSetSemantics { contentDescription = say }.pressable(onClick).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            icon()
+            Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+    }
 }

@@ -91,6 +91,23 @@ class AppTest {
     }
     private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
 
+    @Test fun peekRoutine() {
+        seed()
+        show("inicio_boton", c = { HomeScreen(rememberNavController()) {} })
+        rule.onNodeWithText("Ver rutina").performScrollTo().performClick(); snap("ver_rutina")
+        rule.onNodeWithText("Solo para mirar", substring = true).assertExists()
+        assert(runBlocking { repo.workout.first() } == null)
+    }
+
+    @Test fun moodPopup() {
+        seed()
+        show("animo_ventana", c = { com.forja.app.ui.screens.MoodHost { HomeScreen(rememberNavController()) {} } })
+        rule.onNodeWithContentDescription("Me siento: Bajón").performClick(); snap("animo_propuesta")
+        rule.onNodeWithText("Usar esta").performClick(); snap("animo_listo")
+        assertEquals(2, runBlocking { repo.dayFlow(today).first() }!!.mood)
+        assertEquals(today.toEpochDay(), runBlocking { repo.settings.moodAsked.first() })
+    }
+
     @Test fun fixDoneSets() {
         seed()
         val index = runBlocking { repo.resolvedToday().index }

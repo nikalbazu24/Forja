@@ -2,6 +2,8 @@
 
 package com.forja.app.ui.screens
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -89,6 +91,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     var showCheckin by remember { mutableStateOf(false) }
     var showChange by remember { mutableStateOf(false) }
     var showAdapt by remember { mutableStateOf(false) }
+    var peek by rememberSaveable { mutableStateOf(false) }
+    val daySwaps by repo.daySwaps.collectAsState(initial = null)
     var crash by remember { mutableStateOf(CrashReporter.pending(context)) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -187,9 +191,9 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     .statusBarsPadding().padding(horizontal = 18.dp).padding(top = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Wordmark(25); Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(52.dp).pressable({ goToTab(5) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 50.dp, lit = false) }
+                Box(Modifier.fillMaxWidth().height(52.dp)) {
+                    Wordmark(25, Modifier.align(Alignment.Center))
+                    Box(Modifier.align(Alignment.CenterEnd).size(52.dp).pressable({ goToTab(5) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 46.dp, lit = false) }
                 }
                 DuoInviteCard { nav.navigate("workout/-1?adapt=NORMAL") }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
@@ -202,17 +206,16 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     restDay || today?.swappedRest == true -> StreakMood.RESTING
                     else -> StreakMood.WAITING
                 }
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(432.dp)) {
-                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 124.dp), disc = Fx.Surface)
-                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.padding(top = 80.dp).fillMaxSize())
-                    StreakBadge(streak.train, flame, Modifier.align(Alignment.TopCenter)) { goToTab(3) }
-                    Column(Modifier.align(Alignment.TopStart).offset(y = 80.dp).pressable({ goToTab(3) })) {
-                        Text("$active/$goal", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, letterSpacing = (-0.8).sp)); Text("días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                    }
-                    RoundButton(Icons.Rounded.SwapHoriz, if (back) "Ver de frente" else "Ver de espalda", Modifier.align(Alignment.TopEnd).offset(y = 80.dp)) { back = !back; picked = null }
-                    if (streak.food > 0) FoodStreakChip(streak.food, Modifier.align(Alignment.TopEnd).offset(y = 138.dp)) { goToTab(2) }
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(352.dp)) {
+                    SegRing(goal, active.coerceAtMost(goal), 303.dp, 11.dp, "$active de $goal días esta semana", Modifier.align(Alignment.TopCenter).offset(y = 44.dp), disc = Fx.Surface)
+                    BodyRelief(if (picked == null) muscles else listOf(picked!!), if (picked == null) help else muscles - picked!!, back, close = picked == Muscle.CALVES, Modifier.fillMaxSize())
                 }
-                StreakLine(streakLine(streak, flame), flame, Modifier.padding(top = 2.dp))
+                val turn = if (back) "Ver de frente" else "Ver de espalda"
+                Row(Modifier.clearAndSetSemantics { contentDescription = turn; onClick { back = !back; picked = null; true } }.pressable({ back = !back; picked = null }).clip(Rx.Round).background(Fx.Surface).heightIn(min = 40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(18.dp)); Text(turn, style = MaterialTheme.typography.labelMedium)
+                }
+                StatsBar(streak.train, flame, active, goal, streak.food, Modifier.padding(top = 10.dp), { goToTab(3) }, { goToTab(3) }) { goToTab(2) }
+                StreakLine(streakLine(streak, flame), flame, Modifier.padding(top = 8.dp))
                 if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     muscles.forEach { m ->
                         val on = picked == m
@@ -222,13 +225,23 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                // Lo de hoy, con los cambios que hiciste, para mirarlo antes de partir.
+                val look = if (now.version && routineIndex >= 0) (homeDay ?: resolved.day)?.let { d ->
+                    MoodRules.apply(d, version).let { x -> daySwaps?.takeIf { it.first == routineIndex }?.let { applySwaps(x, it.second) } ?: x }
+                } else null
                 now.action?.let { a ->
-                    Row(Modifier.fillMaxWidth().pressable(now.run).clip(Rx.Round).background(Fx.Action).heightIn(min = 68.dp).padding(start = 26.dp, end = 9.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(a, style = MaterialTheme.typography.titleLarge, color = Fx.OnAction, modifier = Modifier.weight(1f))
-                        if (now.note.isNotBlank()) Text(now.note, style = MaterialTheme.typography.titleSmall, color = Fx.OnAction, modifier = Modifier.padding(end = 12.dp))
-                        Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon(if (now.version || w != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color(0xFF18181B)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.weight(1.35f).pressable(now.run).clip(Rx.Round).background(Fx.Action).heightIn(min = 68.dp).padding(start = 24.dp, end = 9.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(a, style = MaterialTheme.typography.titleLarge, color = Fx.OnAction, modifier = Modifier.weight(1f))
+                            if (look == null && now.note.isNotBlank()) Text(now.note, style = MaterialTheme.typography.titleSmall, color = Fx.OnAction, modifier = Modifier.padding(end = 12.dp))
+                            Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon(if (now.version || w != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color(0xFF18181B)) }
+                        }
+                        if (look != null) Box(Modifier.weight(1f).pressable({ peek = true }).clip(Rx.Round).background(Fx.Ink).heightIn(min = 68.dp), contentAlignment = Alignment.Center) {
+                            Text("Ver rutina", style = MaterialTheme.typography.titleMedium, color = Fx.OnInk)
+                        }
                     }
                 }
+                if (peek && look != null) RoutinePeek(look, { peek = false; nav.navigate("exercise/$it") }, { peek = false; startRoutine() }) { peek = false }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     if (now.version) Row(Modifier.pressable({ showAdapt = true }).heightIn(min = 50.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (version == Adaptation.NORMAL) "Versión completa" else version.label, style = MaterialTheme.typography.labelLarge); Icon(Icons.Rounded.ExpandMore, "Cambiar versión")

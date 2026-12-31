@@ -97,7 +97,7 @@ private fun ForjaRoot() {
             Stage.WAIT -> Box(Modifier.fillMaxSize())
             Stage.INTRO -> com.forja.app.ui.screens.IntroScreen { flags.pending = false }
             Stage.SETUP -> OnboardingScreen()
-            Stage.APP -> com.forja.app.ui.screens.SurveyHost { AppNav() }
+            Stage.APP -> com.forja.app.ui.screens.SurveyHost { com.forja.app.ui.screens.MoodHost { AppNav() } }
         }
     }
     if (flags.replay) com.forja.app.ui.screens.IntroScreen { flags.replay = false }

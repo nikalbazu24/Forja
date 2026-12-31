@@ -36,6 +36,7 @@ class Settings(private val context: Context) {
         val tourDone = booleanPreferencesKey("tour_done")
         val swipeSwap = booleanPreferencesKey("swap_swipe")
         val duoBubble = booleanPreferencesKey("duo_bubble")
+        val moodAsked = androidx.datastore.preferences.core.longPreferencesKey("mood_asked")
         val daySwaps = stringPreferencesKey("day_swaps")
         val photo = stringPreferencesKey("photo")
         val gym = stringPreferencesKey("gym_schedule")
@@ -82,6 +83,8 @@ class Settings(private val context: Context) {
     /** Cambiar ejercicios deslizando (en vez de la cuadrícula de opciones). */
     val swipeSwap: Flow<Boolean> = ds.data.map { it[K.swipeSwap] ?: false }
     suspend fun setSwipeSwap(v: Boolean) = ds.edit { it[K.swipeSwap] = v }
+    val moodAsked: Flow<Long> = ds.data.map { it[K.moodAsked] ?: 0L }
+    suspend fun setMoodAsked(day: Long) = ds.edit { it[K.moodAsked] = day }
     val duoBubble: Flow<Boolean> = ds.data.map { it[K.duoBubble] ?: false }
     suspend fun setDuoBubble(v: Boolean) = ds.edit { it[K.duoBubble] = v }
     /** Cambios "solo por hoy" hechos desde la rutina: "día;índice;viejo>nuevo;…". */
