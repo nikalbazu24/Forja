@@ -70,6 +70,9 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
             Hair()
             Entry(Icons.Rounded.PlayArrow, "Verla ahora", "Dura 3 segundos y se salta con un toque", Fx.Ember) { IntroState.replay = true }
         }
+        Text("Cambiar ejercicios", style = MaterialTheme.typography.titleLarge)
+        val swipe by repo.settings.swipeSwap.collectAsState(initial = false)
+        Group { com.forja.app.ui.components.SwitchRow("Deslizar para cambiar", swipe, "Apagado, ves las opciones todas juntas") { v -> scope.launch { repo.settings.setSwipeSwap(v) } } }
         Text("Versión y ayuda", style = MaterialTheme.typography.titleLarge)
         Group {
             Entry(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión ${BuildConfig.VERSION_NAME}", Fx.Lime) {

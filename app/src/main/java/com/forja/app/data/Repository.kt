@@ -207,14 +207,61 @@ class ForjaRepository(
         applyPlan(plan.copy(days = plan.days.mapIndexed { i, d -> if (i == index) change(d).let { it.copy(estimatedMinutes = routineEngine.estimateMinutes(it)) } else d }))
     }
 
-    /** Ejercicios parecidos que puedes hacer con tu equipamiento y sin exigir una zona lesionada. */
+    /** Ejercicios de la misma familia que puedes hacer con tu equipamiento y sin exigir una zona lesionada. */
     suspend fun alternatives(id: String, exclude: Set<String>): List<Exercise> {
         val cur = ExerciseLibrary.get(id) ?: return emptyList()
         val hurt = activeInjuries.first()
-        return ExerciseLibrary.available(settings.profile.first())
-            .filter { it.id != id && it.id !in exclude && it.kind == cur.kind && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
-            .sortedByDescending { (if (it.pattern == cur.pattern) 2 else 0) + it.primary.count { m -> m in cur.primary } }
-            .filter { it.pattern == cur.pattern || it.primary.any { m -> m in cur.primary } }.take(8)
+        val p = settings.profile.first()
+        val cat = ExerciseCatalog.category(id)
+        // Con corazón o embarazo solo se ofrecen los ejercicios revisados a mano.
+        val strict = com.forja.app.data.Condition.HEART in p.conditions || com.forja.app.data.Condition.PREGNANCY in p.conditions
+        val gym = com.forja.app.data.Equipment.GYM in p.equipment && cur.equipment == com.forja.app.data.Equipment.GYM
+        return ExerciseLibrary.available(p, if (strict) ExerciseLibrary.all else ExerciseLibrary.everything)
+            .filter { it.id != id && it.id !in exclude && it.kind == cur.kind && it.difficulty <= maxOf(p.level.rank + 1, cur.difficulty) && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
+            .filter { (ExerciseCatalog.category(it.id) == cat || it.pattern == cur.pattern) && it.primary.any { m -> m in cur.primary } }
+            .sortedByDescending {
+                (if (ExerciseCatalog.category(it.id) == cat) 8 else 0) + (if (it.primary.first() == cur.primary.first()) 4 else 0) +
+                    (if (gym && it.equipment == com.forja.app.data.Equipment.GYM) 3 else 0) + (if (ExerciseCatalog.gear(it) == "Otros") -6 else 0) +
+                    (if (ExerciseCatalog.gear(it) == "Máquina" && gym) 2 else 0) + (if (ExerciseCatalog.get(it.id) == null) 2 else 0) - it.difficulty
+            }
+            .distinctBy { it.name.lowercase() }.take(9)
+    }
+
+    private fun parseSwaps(raw: String): Pair<Int, Map<String, String>> {
+        val l = raw.split(";")
+        if (l.size < 2 || l[0].toLongOrNull() != today().toEpochDay()) return -1 to emptyMap()
+        return (l[1].toIntOrNull() ?: -1) to l.drop(2).mapNotNull { x -> x.split(">").takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+    }
+
+    /** (día de la rutina, cambios) que valen solo por hoy. */
+    val daySwaps: Flow<Pair<Int, Map<String, String>>> get() = settings.daySwaps.map(::parseSwaps)
+
+    private suspend fun saveSwaps(index: Int, m: Map<String, String>) =
+        settings.setDaySwaps((listOf(today().toEpochDay().toString(), index.toString()) + m.map { "${it.key}>${it.value}" }).joinToString(";"))
+
+    suspend fun swapForToday(index: Int, shown: String, to: String) {
+        val (i, m) = parseSwaps(settings.daySwaps.first())
+        val mine = if (i == index) m else emptyMap()
+        val original = mine.entries.firstOrNull { it.value == shown }?.key ?: shown
+        saveSwaps(index, mine + (original to to))
+    }
+
+    /** Cambia el ejercicio en tu rutina para siempre. Falso si ese ejercicio no está en el plan (por ejemplo, un reemplazo por lesión). */
+    suspend fun swapAlways(index: Int, shown: String, to: String): Boolean {
+        val plan = activeRoutine.first() ?: return false
+        val day = plan.days.getOrNull(index) ?: return false
+        val alt = ExerciseLibrary.get(to) ?: return false
+        val (i, m) = parseSwaps(settings.daySwaps.first())
+        val original = if (i == index) m.entries.firstOrNull { it.value == shown }?.key ?: shown else shown
+        if ((day.warmup + day.main + day.cooldown).none { it.exerciseId == original }) return false
+        fun rep(l: List<PlannedExercise>) = l.map { pe ->
+            if (pe.exerciseId != original) pe else pe.copy(exerciseId = alt.id, reps = if (alt.timed) 0 else pe.reps.takeIf { it > 0 } ?: 12,
+                seconds = if (alt.timed) pe.seconds.takeIf { it > 0 } ?: 30 else 0, note = "", reason = "")
+        }
+        val nd = day.copy(warmup = rep(day.warmup), main = rep(day.main), cooldown = rep(day.cooldown))
+        saveRoutine(plan.copy(days = plan.days.mapIndexed { n, d -> if (n == index) nd else d }))
+        if (i == index) saveSwaps(index, m - original)
+        return true
     }
 
     // ───────── Sesión en curso ─────────
@@ -282,29 +329,6 @@ class ForjaRepository(
     fun weekFlow(): Flow<List<DayEntry>> {
         val t = today(); val mon = t.minusDays((t.dayOfWeek.value - 1).toLong())
         return dao.daysFlow(mon.toEpochDay(), mon.plusDays(6).toEpochDay())
-    }
-
-    /** Cambia un ejercicio por otro parecido que puedas hacer. Devuelve el nombre del nuevo, o null si no hay alternativa. */
-    suspend fun swapExercise(dayIndex: Int, block: Int, pos: Int): String? {
-        val plan = activeRoutine.first() ?: return null
-        val p = settings.profile.first()
-        val day = plan.days.getOrNull(dayIndex) ?: return null
-        val blocks = listOf(day.warmup, day.main, day.cooldown)
-        val pe = blocks.getOrNull(block)?.getOrNull(pos) ?: return null
-        val cur = ExerciseLibrary.get(pe.exerciseId) ?: return null
-        val used = blocks.flatten().map { it.exerciseId }.toSet()
-        val hurt = activeInjuries.first()
-        val pool = ExerciseLibrary.available(p).filter { it.id !in used && it.kind == cur.kind && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
-        val alt = (pool.filter { it.pattern == cur.pattern }.ifEmpty { pool.filter { e -> e.primary.any { it in cur.primary } } }).randomOrNull() ?: return null
-        val npe = pe.copy(
-            exerciseId = alt.id,
-            reps = if (alt.timed) 0 else pe.reps.takeIf { it > 0 } ?: 12,
-            seconds = if (alt.timed) pe.seconds.takeIf { it > 0 } ?: 30 else 0,
-        )
-        fun rep(l: List<PlannedExercise>, b: Int) = if (b == block) l.mapIndexed { i, x -> if (i == pos) npe else x } else l
-        val nd = day.copy(warmup = rep(day.warmup, 0), main = rep(day.main, 1), cooldown = rep(day.cooldown, 2))
-        saveRoutine(plan.copy(days = plan.days.mapIndexed { i, d -> if (i == dayIndex) nd else d }))
-        return alt.name
     }
 
     private suspend fun saveRoutine(plan: RoutinePlan) {

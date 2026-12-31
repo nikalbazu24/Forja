@@ -666,9 +666,12 @@ object ExerciseLibrary {
     ) + ExtraExercises.list + GymExercises.list
 
     private val byId = all.associateBy { it.id }
-    fun get(id: String): Exercise? = byId[id]
+    fun get(id: String): Exercise? = byId[id] ?: ExerciseCatalog.get(id)
 
-    fun available(profile: Profile): List<Exercise> = all.filter { ex ->
+    /** Los propios más toda la biblioteca. */
+    val everything: List<Exercise> by lazy { all + ExerciseCatalog.items }
+
+    fun available(profile: Profile, from: List<Exercise> = all): List<Exercise> = from.filter { ex ->
         val hasEquipment = ex.equipment == Equipment.NONE ||
             ex.equipment in profile.equipment ||
             (Equipment.GYM in profile.equipment)

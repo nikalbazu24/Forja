@@ -155,6 +155,7 @@ fun RoutineScreen(nav: NavController) {
     var showSettings by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
     var selected by rememberSaveable { mutableIntStateOf(today.dayOfWeek.value) }
+    val daySwaps by repo.daySwaps.collectAsState(initial = -1 to emptyMap<String, String>())
     var sheet by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // día, bloque, posición
     var toast by remember { mutableStateOf<String?>(null) }
 
@@ -235,7 +236,7 @@ fun RoutineScreen(nav: NavController) {
                 injuries.firstOrNull()?.takeIf { s.kind == 1 }?.let { i ->
                     InfoBox("Cambié los ejercicios que exigen ${com.forja.app.domain.InjuryRules.label(i)}.", color = Fx.Gold, title = "Rutina ajustada por tu lesión")
                 }
-                if (s.kind == 1 && s.day != null) ExerciseTabs(s.day) { block, pos -> sheet = Triple(s.index, block, pos) }
+                if (s.kind == 1 && s.day != null) ExerciseTabs(if (s.date == today && daySwaps.first == s.index) applySwaps(s.day, daySwaps.second) else s.day) { block, pos -> sheet = Triple(s.index, block, pos) }
             }
         }
 
@@ -254,21 +255,20 @@ fun RoutineScreen(nav: NavController) {
     // Detalle de un ejercicio
     sheet?.let { (di, b, pos) ->
         val d = slots.firstOrNull { it.index == di }?.day
-        val pe = d?.let { listOf(it.warmup, it.main, it.cooldown).getOrNull(b)?.getOrNull(pos) }
+        val shown = d?.let { if (slots.firstOrNull { it.index == di }?.date == today && daySwaps.first == di) applySwaps(it, daySwaps.second) else it }
+        val pe = shown?.let { listOf(it.warmup, it.main, it.cooldown).getOrNull(b)?.getOrNull(pos) }
         val ex = pe?.let { ExerciseLibrary.get(it.exerciseId) }
         if (pe == null || ex == null) { sheet = null; return@let }
         ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = Fx.Surface) {
-            ExerciseSheet(pe, ex,
+            val isToday = slots.firstOrNull { it.index == di }?.date == today
+            ExerciseSheet(pe, ex, used = shown.let { x -> (x.warmup + x.main + x.cooldown).map { it.exerciseId }.toSet() }, canToday = isToday,
                 onTechnique = { sheet = null; nav.navigate("exercise/${ex.id}") },
-                onSwap = {
+                onSwap = { to, always ->
                     scope.launch {
-                        // La posición real en el plan: lo que ves puede estar ajustado por una clase o una lesión.
-                        val at = p.days.getOrNull(di)?.let { listOf(it.warmup, it.main, it.cooldown)[b].indexOfFirst { x -> x.exerciseId == ex.id } } ?: -1
-                        val name = if (at >= 0) repo.swapExercise(di, b, at) else null
                         toast = when {
-                            at < 0 -> "${ex.name} está ahí mientras te recuperas. Vuelve solo al original."
-                            name != null -> "Cambié ${ex.name} por $name."
-                            else -> "No encontré otro ejercicio parecido con tu equipamiento."
+                            always && repo.swapAlways(di, ex.id, to.id) -> "Cambié ${ex.name} por ${to.name} en tu rutina."
+                            isToday -> { repo.swapForToday(di, ex.id, to.id); if (always) "${ex.name} está ahí mientras te recuperas, así que lo cambié solo por hoy." else "Hoy haces ${to.name}." }
+                            else -> "No pude cambiar ${ex.name}: está ahí mientras te recuperas."
                         }
                         sheet = null
                     }
@@ -549,9 +549,15 @@ private fun ExerciseTabs(d: RoutineDay, onOpen: (block: Int, pos: Int) -> Unit) 
 }
 
 @Composable
-private fun ExerciseSheet(pe: PlannedExercise, ex: Exercise, onTechnique: () -> Unit, onSwap: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(ex.name, style = MaterialTheme.typography.headlineSmall)
+private fun ExerciseSheet(pe: PlannedExercise, ex: Exercise, used: Set<String>, canToday: Boolean, onTechnique: () -> Unit, onSwap: (Exercise, Boolean) -> Unit) {
+    var swapping by rememberSaveable(ex.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(if (swapping) "Cambiar ${ex.name}" else ex.name, style = MaterialTheme.typography.headlineSmall)
+        if (swapping) {
+            SwapPicker(ex, used, canKeep = true, canToday = canToday, onDone = onSwap)
+            TextButton({ swapping = false }, Modifier.align(Alignment.CenterHorizontally)) { Text("Dejar el que está", color = Fx.Sub) }
+            return@Column
+        }
         Text(ex.primary.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         com.forja.app.ui.components.ExerciseAnim(ex.id, ex.name, Modifier.fillMaxWidth().height(200.dp).clip(Rx.Card))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -564,7 +570,7 @@ private fun ExerciseSheet(pe: PlannedExercise, ex: Exercise, onTechnique: () -> 
         val why = pe.reason.ifBlank { ex.description }
         Row { Text("Por qué  ", style = MaterialTheme.typography.titleSmall, color = Fx.Lime); Text(why, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton("Cambiar", Modifier.weight(1f), icon = Icons.Rounded.SwapHoriz, onClick = onSwap)
+            SecondaryButton("Cambiar", Modifier.weight(1f), icon = Icons.Rounded.SwapHoriz) { swapping = true }
             PrimaryButton("Ver técnica", Modifier.weight(1f), icon = Icons.Rounded.PlayArrow, onClick = onTechnique)
         }
     }
@@ -587,15 +593,16 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     var guided by rememberSaveable { mutableStateOf(false) }
     val home = planB?.takeIf { it.kind == com.forja.app.domain.PlanB.HOME && it.index == dayIndex }?.home
     val raw = home ?: plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
-    if (raw == null || prof == null || hurt == null || planB == null) {
+    if (raw == null || prof == null || hurt == null || planB == null || daySwaps == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return
     }
-    val day = remember(raw, prof.classPlans, hurt, adaptation, home) {
+    val day = remember(raw, prof.classPlans, hurt, adaptation, home, daySwaps) {
         val d = if (home != null) home else com.forja.app.domain.DayResolver.adjust(raw, prof.classesOn(repo.today()), hurt, prof)
-        com.forja.app.domain.MoodRules.apply(d, adaptation)
+        com.forja.app.domain.MoodRules.apply(d, adaptation).let { x -> if (daySwaps!!.first == dayIndex) applySwaps(x, daySwaps!!.second) else x }
     }
     val state by repo.workout.collectAsState(initial = null)
+    val daySwaps by repo.daySwaps.collectAsState(initial = null)
     if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(sessionDay(day, state), onList = { guided = false }, onExit)
     else {
         // El plan en casa solo existe para el día de hoy.

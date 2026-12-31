@@ -63,6 +63,8 @@ private fun better(a: Mark, b: Mark) = a.weight > b.weight || (a.weight == b.wei
 private val markOrder = compareBy<Mark>({ it.weight }, { it.reps })
 
 /** Aplica lo que cambiaste solo por hoy: reemplazos, ejercicios quitados y agregados. */
+internal fun applySwaps(day: RoutineDay, swaps: Map<String, String>): RoutineDay = sessionDay(day, WorkoutState(0, 0, "", "").copy(swaps = swaps))
+
 internal fun sessionDay(day: RoutineDay, w: WorkoutState?): RoutineDay {
     if (w == null) return day
     fun l(x: List<PlannedExercise>) = x.filter { it.exerciseId !in w.removed }.map { pe ->
@@ -305,7 +307,10 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
     }
 
     menu?.let { i -> ExerciseMenu(i, items.map { it.ex.id }.toSet(), { menu = null }, { menu = null; onExercise(i.ex.id) },
-        onSwap = { to -> menu = null; scope.launch { repo.updateWorkout { w -> if (w.added.any { it.exerciseId == i.ex.id }) w.copy(added = w.added.map { if (it.exerciseId == i.ex.id) it.copy(exerciseId = to.id) else it }) else w.copy(swaps = w.swaps + (i.planId to to.id)) } } },
+        onSwap = { to, always -> menu = null; scope.launch {
+            // "Siempre" cambia el plan; si no está en el plan (lesión, clase o agregado hoy), queda solo por hoy.
+            if (!(always && repo.swapAlways(index, i.ex.id, to.id))) repo.updateWorkout { w -> if (w.added.any { it.exerciseId == i.ex.id }) w.copy(added = w.added.map { if (it.exerciseId == i.ex.id) it.copy(exerciseId = to.id) else it }) else w.copy(swaps = w.swaps + (i.planId to to.id)) }
+        } },
         onRemove = { menu = null; scope.launch { repo.updateWorkout { w -> if (w.added.any { it.exerciseId == i.ex.id }) w.copy(added = w.added.filter { it.exerciseId != i.ex.id }) else w.copy(removed = w.removed + i.planId) } } }) }
     if (adding) ExercisePicker("Agregar a esta sesión", items.map { it.ex.id }.toSet(), { adding = false }) { ex ->
         adding = false
@@ -436,21 +441,14 @@ private fun BigStepper(value: String?, weight: Float, unit: String, name: String
 }
 
 @Composable
-private fun ExerciseMenu(i: Item, used: Set<String>, onDismiss: () -> Unit, onTechnique: () -> Unit, onSwap: (Exercise) -> Unit, onRemove: () -> Unit) {
-    val repo = LocalRepo.current
-    var alts by remember { mutableStateOf<List<Exercise>?>(null) }
-    LaunchedEffect(i.key) { alts = repo.alternatives(i.ex.id, used) }
+private fun ExerciseMenu(i: Item, used: Set<String>, onDismiss: () -> Unit, onTechnique: () -> Unit, onSwap: (Exercise, Boolean) -> Unit, onRemove: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(i.ex.name, style = MaterialTheme.typography.headlineSmall)
             LineRow(Icons.Rounded.MenuBook, "Ver la técnica", "Pasos, errores comunes y cuidados", Fx.Sky, onClick = onTechnique); Hair()
             LineRow(Icons.Rounded.RemoveCircleOutline, "Quitarlo solo por hoy", "Tu plan no cambia", Fx.Danger, onClick = onRemove); Hair()
-            Text("Cambiarlo por hoy", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-            when {
-                alts == null -> Text("Buscando opciones…", color = Fx.Sub, modifier = Modifier.padding(vertical = 12.dp))
-                alts!!.isEmpty() -> Text("No encontré otro parecido con tu equipamiento.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, modifier = Modifier.padding(vertical = 12.dp))
-                else -> alts!!.forEach { ex -> LineRow(Icons.Rounded.SwapHoriz, ex.name, ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, Fx.Blue, onClick = { onSwap(ex) }) }
-            }
+            Text("Cambiarlo", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            SwapPicker(i.ex, used, canKeep = true, canToday = true, onDone = onSwap)
         }
     }
 }

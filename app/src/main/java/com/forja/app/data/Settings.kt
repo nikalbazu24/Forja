@@ -34,6 +34,8 @@ class Settings(private val context: Context) {
         val bestFood = intPreferencesKey("best_food")
         val reminders = booleanPreferencesKey("reminders")
         val tourDone = booleanPreferencesKey("tour_done")
+        val swipeSwap = booleanPreferencesKey("swap_swipe")
+        val daySwaps = stringPreferencesKey("day_swaps")
         val photo = stringPreferencesKey("photo")
         val gym = stringPreferencesKey("gym_schedule")
         val alerts = stringPreferencesKey("alert_prefs")
@@ -76,6 +78,12 @@ class Settings(private val context: Context) {
     val reminders: Flow<Boolean> = ds.data.map { it[K.reminders] ?: true }
     val tourDone: Flow<Boolean> = ds.data.map { it[K.tourDone] ?: false }
     suspend fun setTourDone() = ds.edit { it[K.tourDone] = true }
+    /** Cambiar ejercicios deslizando (en vez de la cuadrícula de opciones). */
+    val swipeSwap: Flow<Boolean> = ds.data.map { it[K.swipeSwap] ?: false }
+    suspend fun setSwipeSwap(v: Boolean) = ds.edit { it[K.swipeSwap] = v }
+    /** Cambios "solo por hoy" hechos desde la rutina: "día;índice;viejo>nuevo;…". */
+    val daySwaps: Flow<String> = ds.data.map { it[K.daySwaps].orEmpty() }
+    suspend fun setDaySwaps(v: String) = ds.edit { it[K.daySwaps] = v }
     val photo: Flow<String> = ds.data.map { it[K.photo].orEmpty() }
     suspend fun setPhoto(p: String) = ds.edit { it[K.photo] = p }
 

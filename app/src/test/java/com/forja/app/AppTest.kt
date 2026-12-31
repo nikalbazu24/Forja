@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -745,9 +746,9 @@ class AppTest {
     @Test fun everyExerciseHasDrawing() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val files = ctx.assets.list("anim")!!.toSet()
-        val missing = ExerciseLibrary.all.filter { "${it.id}_0.webp" !in files }.map { it.id }
+        val missing = ExerciseLibrary.everything.filter { "${it.id}_0.webp" !in files }.map { it.id }
         assertEquals(emptyList<String>(), missing)
-        assertEquals(ExerciseLibrary.all.size, ExerciseLibrary.all.map { it.id }.distinct().size)
+        assertEquals(ExerciseLibrary.everything.size, ExerciseLibrary.everything.map { it.id }.distinct().size)
     }
 
     @Test fun fullBodyUsesMachinesFirst() {
@@ -765,4 +766,36 @@ class AppTest {
     @Test fun machinesScreens() {
         show("ejercicio_maquina") { ExerciseDetailScreen("leg_extension") {} }
     }
+
+    @Test fun catalog() {
+        assertTrue(ExerciseLibrary.everything.size > 700)
+        val lost = ExerciseLibrary.everything.filter { ExerciseCatalog.category(it.id) !in ExerciseCatalog.categories }.map { it.id }
+        assertEquals(emptyList<String>(), lost)
+        assertEquals("Sentadillas", ExerciseCatalog.category("squat"))
+    }
+
+    @Test fun swapTodayAndAlways() = runBlocking {
+        seed()
+        val idx = repo.resolvedToday().index
+        val day = repo.activeRoutine.first()!!.days[idx]
+        val pe = day.main.first()
+        val alts = repo.alternatives(pe.exerciseId, day.main.map { it.exerciseId }.toSet())
+        assertTrue(alts.size >= 2)
+        repo.swapForToday(idx, pe.exerciseId, alts[0].id)
+        assertEquals(idx to mapOf(pe.exerciseId to alts[0].id), repo.daySwaps.first())
+        assertEquals(pe.exerciseId, repo.activeRoutine.first()!!.days[idx].main.first().exerciseId)
+        assertTrue(repo.swapAlways(idx, alts[0].id, alts[1].id))
+        assertEquals(alts[1].id, repo.activeRoutine.first()!!.days[idx].main.first().exerciseId)
+        assertTrue(repo.daySwaps.first().second.isEmpty())
+    }
+
+    @Test fun libraryFamilies() { seed(); show("biblioteca", act = {
+        rule.onNodeWithText("Sentadillas").performClick(); snap("biblioteca_sentadillas")
+    }) { ExercisesScreen(rememberNavController()) {} } }
+
+    @Test fun swapOptions() { seed(); show("cambiar_opciones") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { SwapPicker(ExerciseLibrary.get("leg_extension")!!, emptySet(), true, true) { _, _ -> } } } }
+
+    @Test fun swapSwipe() { seed(); runBlocking { repo.settings.setSwipeSwap(true) }
+        show("cambiar_deslizar") { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { SwapPicker(ExerciseLibrary.get("chest_press")!!, emptySet(), true, true) { _, _ -> } } }
+        runBlocking { repo.settings.setSwipeSwap(false) } }
 }

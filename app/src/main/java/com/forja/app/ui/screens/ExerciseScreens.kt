@@ -40,14 +40,14 @@ private val zones: List<Pair<String, Set<Muscle>>> = listOf(
 val difficultyNames = listOf("Fácil", "Intermedio", "Exigente")
 fun gearName(e: Equipment) = if (e == Equipment.NONE) "Sin equipo" else e.label
 
-private data class Filters(val zone: Int = -1, val gear: Equipment? = null, val level: Int = 0, val kind: ExKind? = null, val fav: Boolean = false, val mine: Boolean = false) {
+private data class Filters(val zone: Int = -1, val gear: String? = null, val level: Int = 0, val kind: ExKind? = null, val fav: Boolean = false, val mine: Boolean = false) {
     val extra get() = listOf(gear != null, level > 0, kind != null).count { it }
 }
 
 private fun search(q: String, f: Filters, favs: Set<String>, usable: Set<String>): List<Exercise> {
     val words = LocalCoach.plain(q).split(" ").filter { it.isNotBlank() }
-    return ExerciseLibrary.all.filter { ex ->
-        (f.zone < 0 || ex.primary.any { it in zones[f.zone].second }) && (f.gear == null || ex.equipment == f.gear) && (f.level == 0 || ex.difficulty == f.level) &&
+    return ExerciseLibrary.everything.filter { ex ->
+        (f.zone < 0 || ex.primary.any { it in zones[f.zone].second }) && (f.gear == null || ExerciseCatalog.gear(ex) == f.gear) && (f.level == 0 || ex.difficulty == f.level) &&
             (f.kind == null || ex.kind == f.kind) && (!f.fav || ex.id in favs) && (!f.mine || ex.id in usable) &&
             words.all { w -> w in LocalCoach.plain(ex.name) || (ex.primary + ex.secondary).any { m -> w in LocalCoach.plain(m.label) } }
     }
@@ -58,7 +58,13 @@ private fun Library(favs: Set<String>, usable: Set<String>, exclude: Set<String>
     var q by rememberSaveable { mutableStateOf("") }
     var f by remember { mutableStateOf(Filters(mine = onlyUsable)) }
     var more by remember { mutableStateOf(false) }
-    val list = remember(q, f, favs, usable) { search(q, f, favs, usable).filter { it.id !in exclude } }
+    var cat by rememberSaveable { mutableStateOf<String?>(null) }
+    val all = remember(q, f, favs, usable) { search(q, f, favs, usable).filter { it.id !in exclude } }
+    // Sin buscar ni filtrar se parte por las familias; dentro de una, solo sus variantes.
+    val grid = cat == null && q.isBlank() && !f.fav && f.zone < 0 && f.gear == null && f.level == 0 && f.kind == null
+    val list = remember(all, cat) { if (cat == null) all else all.filter { ExerciseCatalog.category(it.id) == cat } }
+    val families = remember(all) { val by = all.groupBy { ExerciseCatalog.category(it.id) }; ExerciseCatalog.categories.mapNotNull { c -> by[c]?.let { c to it } } }
+    androidx.activity.compose.BackHandler(cat != null) { cat = null }
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             OutlinedTextField(q, { q = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = Rx.Control,
@@ -67,6 +73,12 @@ private fun Library(favs: Set<String>, usable: Set<String>, exclude: Set<String>
                 placeholder = { Text("Nombre o músculo") },
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Fx.Ember, unfocusedBorderColor = Fx.Line, focusedContainerColor = Fx.Surface, unfocusedContainerColor = Fx.Surface))
         }
+        cat?.let { c -> item {
+            Column {
+                Text("‹ Categorías", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.pressable({ cat = null }).padding(vertical = 10.dp))
+                Text(c, style = MaterialTheme.typography.headlineSmall)
+            }
+        } }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Favoritos", f.fav, Fx.Pink) { f = f.copy(fav = !f.fav) }
@@ -83,7 +95,7 @@ private fun Library(favs: Set<String>, usable: Set<String>, exclude: Set<String>
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SwitchRow("Solo los que puedo hacer", f.mine, "Según tu equipamiento y tu salud") { f = f.copy(mine = it) }
                         Text("Equipamiento", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Equipment.entries.forEach { e -> Chip(gearName(e), f.gear == e) { f = f.copy(gear = if (f.gear == e) null else e) } } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Máquina", "Smith", "Polea", "Barra", "Mancuernas", "Pesa rusa", "Banda", "Sin nada", "Otros").forEach { e -> Chip(e, f.gear == e) { f = f.copy(gear = if (f.gear == e) null else e) } } }
                         Text("Dificultad", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { difficultyNames.forEachIndexed { i, n -> Chip(n, f.level == i + 1) { f = f.copy(level = if (f.level == i + 1) 0 else i + 1) } } }
                         Text("Tipo", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
@@ -92,11 +104,26 @@ private fun Library(favs: Set<String>, usable: Set<String>, exclude: Set<String>
                 }
             }
         }
+        if (grid) items(families.chunked(2), key = { "f" + it.first().first }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (c, l) ->
+                    Box(Modifier.weight(1f)) {
+                        ForjaCard(onClick = { cat = c }, padding = PaddingValues(8.dp)) {
+                            val cover = l.firstOrNull { ExerciseCatalog.gear(it) in listOf("Barra", "Máquina") } ?: l.first()
+                            ExerciseAnim(cover.id, c, Modifier.fillMaxWidth().height(110.dp).clip(Rx.Control), paused = true)
+                            Text(c, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+                            Text(if (l.size == 1) "1 variante" else "${l.size} variantes", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
         if (list.isEmpty()) item {
             if (f.fav && favs.isEmpty()) Empty(Icons.Rounded.FavoriteBorder, "Aún no tienes favoritos", "Abre un ejercicio y toca el corazón para guardarlo aquí.")
             else Empty(Icons.Rounded.SearchOff, "Nada con esos filtros", "Prueba con otra palabra o quita algún filtro.", "Quitar filtros") { q = ""; f = Filters() }
         }
-        items(list, key = { it.id }) { ex -> ExerciseRow(ex, ex.id in favs) { onOpen(ex) } }
+        if (!grid) items(list, key = { it.id }) { ex -> ExerciseRow(ex, ex.id in favs) { onOpen(ex) } }
     }
 }
 
@@ -105,7 +132,7 @@ fun ExercisesScreen(nav: NavController, onBack: () -> Unit) {
     val repo = LocalRepo.current
     val favs by repo.settings.favorites.collectAsState(initial = emptySet())
     val profile by repo.profile.collectAsState(initial = Profile())
-    val usable = remember(profile) { ExerciseLibrary.available(profile).map { it.id }.toSet() }
+    val usable = remember(profile) { ExerciseLibrary.available(profile, ExerciseLibrary.everything).map { it.id }.toSet() }
     TopBar("Ejercicios", onBack)
     Library(favs, usable, emptySet(), false) { nav.navigate("exercise/${it.id}") }
 }
@@ -117,7 +144,7 @@ fun ExercisePicker(title: String, exclude: Set<String>, onDismiss: () -> Unit, o
     val favs by repo.settings.favorites.collectAsState(initial = emptySet())
     val profile by repo.profile.collectAsState(initial = Profile())
     val hurt by repo.activeInjuries.collectAsState(initial = emptyList())
-    val usable = remember(profile, hurt) { ExerciseLibrary.available(profile).filter { InjuryRules.conflicts(it, hurt) == null }.map { it.id }.toSet() }
+    val usable = remember(profile, hurt) { ExerciseLibrary.available(profile, ExerciseLibrary.everything).filter { InjuryRules.conflicts(it, hurt) == null }.map { it.id }.toSet() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Bg) {
         Column(Modifier.fillMaxHeight(0.92f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp))
@@ -130,12 +157,12 @@ fun ExercisePicker(title: String, exclude: Set<String>, onDismiss: () -> Unit, o
 private fun ExerciseRow(ex: Exercise, fav: Boolean, onClick: () -> Unit) {
     ForjaCard(onClick = onClick, padding = PaddingValues(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BodyThumb(ex.primary, ex.secondary, 80.dp)
+            ExerciseAnim(ex.id, ex.name, Modifier.size(80.dp).clip(Rx.Control), paused = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(ex.name, style = MaterialTheme.typography.titleMedium)
                 Text(ex.primary.joinToString(" y ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-                Text("${difficultyNames[ex.difficulty - 1]}, ${gearName(ex.equipment).lowercase()}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text("${difficultyNames[ex.difficulty - 1]}, ${ExerciseCatalog.gear(ex).lowercase()}", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
             if (fav) Icon(Icons.Rounded.Favorite, "Favorito", tint = Fx.Pink, modifier = Modifier.size(20.dp))
         }
@@ -169,7 +196,7 @@ fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () 
             }
             Text(ex.description, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Tag(difficultyNames[ex.difficulty - 1], Fx.Ember); Tag(gearName(ex.equipment), Fx.Blue); Tag(ex.kind.label, Fx.Gold)
+                Tag(difficultyNames[ex.difficulty - 1], Fx.Ember); Tag(ExerciseCatalog.gear(ex), Fx.Blue); Tag(ex.kind.label, Fx.Gold)
                 if (ex.impact) Tag("Con impacto", Fx.Danger)
             }
             val risky = ex.avoidIf.filter { it in profile.conditions }
@@ -190,10 +217,12 @@ fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () 
             InfoBox(ex.safety, color = Fx.Gold, title = "Cuidado")
             Text("Errores comunes", style = MaterialTheme.typography.titleLarge)
             Group { ex.mistakes.forEachIndexed { i, m -> if (i > 0) Hair(); Text(m, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, modifier = Modifier.padding(vertical = 12.dp)) } }
-            Text("Ajusta la dificultad", style = MaterialTheme.typography.titleLarge)
-            Group {
-                Column(Modifier.padding(vertical = 12.dp)) { Text("Más fácil", style = MaterialTheme.typography.titleSmall, color = Fx.Lime); Text(ex.easier, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }; Hair()
-                Column(Modifier.padding(vertical = 12.dp)) { Text("Más difícil", style = MaterialTheme.typography.titleSmall, color = Fx.Ember); Text(ex.harder, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }
+            if (ex.easier.isNotBlank()) {
+                Text("Ajusta la dificultad", style = MaterialTheme.typography.titleLarge)
+                Group {
+                    Column(Modifier.padding(vertical = 12.dp)) { Text("Más fácil", style = MaterialTheme.typography.titleSmall, color = Fx.Lime); Text(ex.easier, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }; Hair()
+                    Column(Modifier.padding(vertical = 12.dp)) { Text("Más difícil", style = MaterialTheme.typography.titleSmall, color = Fx.Ember); Text(ex.harder, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft) }
+                }
             }
             val mine = remember(logs) { logs.filter { it.exerciseId == ex.id }.groupBy { it.epochDay }.toSortedMap(compareByDescending { it }).entries.take(5) }
             Text("Dibujos: Exercise data by RepDB (repdb.co)", style = MaterialTheme.typography.bodySmall, color = Fx.Sub, modifier = Modifier.pressable({ runCatching { uri.openUri("https://repdb.co") } }).padding(vertical = 8.dp))
@@ -202,7 +231,7 @@ fun ExerciseDetailScreen(id: String, onOther: (String) -> Unit = {}, onBack: () 
             else Group { mine.forEachIndexed { i, (d, s) -> if (i > 0) Hair(); Row(Modifier.padding(vertical = 13.dp)) { Text(java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale("es", "CL"))), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f)); Text("${s.size} ${if (s.size == 1) "serie" else "series"}, ${Stats.mark(ex, s.maxWith(Stats.order))}", style = MaterialTheme.typography.titleSmall) } } }
             if (alts.isNotEmpty()) {
                 Text("Parecidos que puedes hacer", style = MaterialTheme.typography.titleLarge)
-                Group { alts.forEachIndexed { i, a -> if (i > 0) Hair(); LineRow(Icons.Rounded.SwapHoriz, a.name, gearName(a.equipment), Fx.Blue, onClick = { onOther(a.id) }) } }
+                Group { alts.forEachIndexed { i, a -> if (i > 0) Hair(); LineRow(Icons.Rounded.SwapHoriz, a.name, ExerciseCatalog.gear(a), Fx.Blue, onClick = { onOther(a.id) }) } }
             }
         }
     }
