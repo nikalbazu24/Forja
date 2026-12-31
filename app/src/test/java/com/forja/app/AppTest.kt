@@ -23,6 +23,8 @@ import com.forja.app.data.*
 import com.forja.app.domain.*
 import com.forja.app.ui.screens.*
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.glance.appwidget.compose
 import com.forja.app.ui.theme.ForjaTheme
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.ThemeMode
@@ -60,6 +62,7 @@ class AppTest {
     private val app get() = ApplicationProvider.getApplicationContext<ForjaApp>()
     private val repo get() = app.repo
     private val today = LocalDate.now()
+    init { com.forja.app.ui.components.PudoArt.moving = false }
 
     private val profile = Profile(name = "Nicolás", level = Level.INTERMEDIATE, goal = Goal.TONE, goals = listOf(Goal.TONE, Goal.MUSCLE), trainingDays = listOf(2, 4, 6, 7), daysPerWeek = 4,
         equipment = setOf(Equipment.GYM), sportPlans = listOf(SportPlan(Sport.BASKETBALL, listOf(1), 90)))
@@ -90,6 +93,53 @@ class AppTest {
         act()
     }
     private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
+
+    /** Las imágenes de Pudo están completas y sus animaciones de verdad son animaciones. */
+    @Test fun pudoArt() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        PudoMood.entries.forEach { m ->
+            val b = ctx.assets.open("pudo/${m.key}.webp").use { it.readBytes() }
+            assertTrue(m.key, String(b, 0, 64, Charsets.ISO_8859_1).contains("ANIM"))
+            assertNotNull(com.forja.app.ui.components.PudoArt.portrait(ctx, m)); assertTrue(ctx.resources.getDrawable(com.forja.app.ui.components.PudoArt.big(m), null).intrinsicWidth >= 1000)
+        }
+    }
+
+    @Test fun pudoMoods() {
+        fun m(trained: Boolean = false, hurt: Boolean = false, training: Boolean = false, rest: Boolean = false, streak: Int = 3, since: Int? = 1, hour: Int = 10) = PudoRules.mood(trained, hurt, training, rest, streak, since, hour)
+        assertEquals(PudoMood.READY, m()); assertEquals(PudoMood.PROUD, m(trained = true, hour = 22)); assertEquals(PudoMood.WATCH, m(hour = 20))
+        assertEquals(PudoMood.STRONG, m(training = true, hour = 20)); assertEquals(PudoMood.REST, m(rest = true, hour = 20)); assertEquals(PudoMood.CARE, m(hurt = true, trained = true))
+        assertEquals(PudoMood.MISS, m(streak = 0, since = 4)); assertEquals("un descanso largo del plan no es ausencia", PudoMood.READY, m(streak = 5, since = 4)); assertEquals("recién llegado", PudoMood.READY, m(streak = 0, since = null))
+        PudoMood.entries.forEach { x -> assertTrue((0L..9L).map { PudoRules.line(x, it) }.toSet().size > 1) }
+    }
+
+    @Test fun party() {
+        seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 43, 7, ""); repo.closeSurvey() }
+        assertNotNull(repo.party.value)
+        show("racha_celebra", c = { com.forja.app.ui.screens.SurveyHost { Box(Modifier.fillMaxSize()) } })
+        rule.onNodeWithText("Seguir").performClick(); snap("x"); assertNull(repo.party.value)
+        runBlocking { repo.logSession(SessionType.CARDIO, "Caminata", 20, 4, ""); repo.closeSurvey() }; assertNull("se celebra una vez al día", repo.party.value)
+    }
+
+    @OptIn(androidx.glance.ExperimentalGlanceApi::class)
+    private fun widgetWall(name: String, style: WidgetStyle) {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        runBlocking { repo.settings.setWidgetStyle(style) }
+        val list = listOf(
+            Triple(com.forja.app.widget.StreakWidget(), 170, 170), Triple(com.forja.app.widget.DoubleWidget(), 170, 170), Triple(com.forja.app.widget.DualWidget(), 352, 170), Triple(com.forja.app.widget.WeekWidget(), 352, 78),
+            Triple(com.forja.app.widget.WaterWidget(), 170, 78), Triple(com.forja.app.widget.MiniWidget(), 78, 78), Triple(com.forja.app.widget.MoodWidget(), 352, 78), Triple(com.forja.app.widget.CoachWidget(), 352, 170), Triple(com.forja.app.widget.PanelWidget(), 352, 372),
+        ).map { (w, x, y) -> Triple(runBlocking { w.composeForTest(ctx, x, y) }, x, y) }
+        show(name, c = {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF8A6A76)).padding(16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                list.forEach { (rv, x, y) -> androidx.compose.ui.viewinterop.AndroidView({ c -> android.widget.FrameLayout(c).also { f -> f.addView(rv.apply(c, f)) } }, Modifier.size(x.dp, y.dp)) }
+            }
+        })
+    }
+    @OptIn(androidx.glance.ExperimentalGlanceApi::class)
+    private suspend fun androidx.glance.appwidget.GlanceAppWidget.composeForTest(ctx: Context, x: Int, y: Int): android.widget.RemoteViews =
+        this.compose(ctx, size = androidx.compose.ui.unit.DpSize(x.dp, y.dp))
+    @Test fun widgetsLight() { seed(); widgetWall("widgets_claro", WidgetStyle(background = 1)) }
+    @Test fun widgetsDark() { seed(); runBlocking { repo.logSession(SessionType.ROUTINE, "Tren inferior", 43, 7, "") }; widgetWall("widgets_oscuro", WidgetStyle(background = 0)) }
+    @Test fun widgetsAuto() { seed(); widgetWall("widgets_oceano", WidgetStyle(theme = 1, background = 4)) }
 
     @Test fun peekRoutine() {
         seed()

@@ -47,11 +47,11 @@ fun AlertsScreen(onBack: () -> Unit) {
         Chips(alertTones, listOf(alertTones[prefs.tone.coerceIn(0, 3)])) { save(prefs.copy(tone = alertTones.indexOf(it))) }
         listOf(Alert.PLAN, Alert.STREAK, Alert.FOOD).forEach { k ->
             val (t, b) = Reminders.sample(k, prefs.tone, profile.name)
-            ForjaCard(color = Fx.Surface2) {
+            ForjaCard(color = Fx.Surface2) { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Column(Modifier.weight(1f)) {
                 Text("${k.label} · ${when (k) { Alert.PLAN -> prefs.morning; Alert.STREAK -> prefs.evening; else -> prefs.food }}", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
                 Text(t, style = MaterialTheme.typography.titleSmall)
                 Text(b, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-            }
+            }; com.forja.app.ui.components.Pudo(Reminders.pudo(k), Modifier.size(76.dp)) } }
         }
         SecondaryButton("Enviarme uno de prueba", Modifier.fillMaxWidth()) {
             val (t, b) = Reminders.sample(Alert.PLAN, prefs.tone, profile.name)

@@ -41,7 +41,7 @@ fun UpdateDialog(info: UpdateInfo, onClose: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!downloading) { UpdateSession.postponed = info.tag; onClose() } },
-        icon = { LogoMark(48.dp) },
+        icon = { com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.READY, Modifier.size(112.dp), moving = true) },
         title = { Text("Nueva versión: ${info.tag}") },
         text = {
             Column {

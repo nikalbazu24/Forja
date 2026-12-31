@@ -214,8 +214,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Row(Modifier.clearAndSetSemantics { contentDescription = turn; onClick { back = !back; picked = null; true } }.pressable({ back = !back; picked = null }).clip(Rx.Round).background(Fx.Surface).heightIn(min = 40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(18.dp)); Text(turn, style = MaterialTheme.typography.labelMedium)
                 }
-                StatsBar(streak.train, flame, active, goal, streak.food, Modifier.padding(top = 10.dp), { goToTab(3) }, { goToTab(3) }) { goToTab(2) }
-                StreakLine(streakLine(streak, flame), flame, Modifier.padding(top = 8.dp))
+                // Pudo se asoma detrás de tus tres datos y te dice cómo va el día.
+                val pudo = PudoRules.mood(trained, stop, w != null, restDay || today?.swappedRest == true, streak.train, s.daysSinceLast, java.time.LocalTime.now().hour)
+                PudoSays(pudo, PudoRules.line(pudo, epoch), streakLine(streak, flame), Modifier.padding(top = 4.dp).offset(y = 10.dp), size = 132.dp) { goToTab(4) }
+                StatsBar(streak.train, flame, active, goal, streak.food, Modifier, { goToTab(3) }, { goToTab(3) }) { goToTab(2) }
                 if (muscles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     muscles.forEach { m ->
                         val on = picked == m

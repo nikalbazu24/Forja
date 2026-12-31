@@ -43,9 +43,12 @@ private val levels = listOf("Fácil" to "Si se repite, te propongo un poco más.
 fun SurveyHost(content: @Composable () -> Unit) {
     val repo = LocalRepo.current
     val survey by repo.survey.collectAsState()
+    val party by repo.party.collectAsState()
     Box(Modifier.fillMaxSize()) {
         Box(if (survey != null) Modifier.fillMaxSize().blur(18.dp) else Modifier.fillMaxSize()) { content() }
         survey?.let { key(it.ids) { SurveyWindow(it) } }
+        // Primero cuentas cómo quedaste; después, Pudo celebra.
+        if (survey == null) party?.let { PartyScreen(it) { repo.closeParty() } }
     }
 }
 

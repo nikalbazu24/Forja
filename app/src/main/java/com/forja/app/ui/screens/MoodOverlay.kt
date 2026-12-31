@@ -23,7 +23,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.forja.app.LocalRepo
 import com.forja.app.domain.Adaptation
 import com.forja.app.domain.MoodRules
+import com.forja.app.domain.PudoMood
+import com.forja.app.domain.PudoRules
 import com.forja.app.ui.components.PrimaryButton
+import com.forja.app.ui.components.Pudo
 import com.forja.app.ui.components.pressable
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.Rx
@@ -44,7 +47,8 @@ fun MoodHost(content: @Composable () -> Unit) {
         if (repo.settings.tourDone.first() && repo.settings.moodAsked.first() != today && (entry?.mood ?: 0) == 0 && repo.workout.first() == null) ask = true
     }
     val survey by repo.survey.collectAsState()
-    val show = ask && survey == null
+    val party by repo.party.collectAsState()
+    val show = ask && survey == null && party == null
     Box(Modifier.fillMaxSize()) {
         Box(if (show) Modifier.fillMaxSize().blur(18.dp) else Modifier.fillMaxSize()) { content() }
         if (show) MoodWindow { ask = false }
@@ -56,12 +60,14 @@ private fun MoodWindow(onClose: () -> Unit) {
     val repo = LocalRepo.current
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.forja.app.ForjaApp
     val scope = rememberCoroutineScope()
+    val met by repo.settings.pudoMet.collectAsState(initial = true)
+    val hello = remember(met) { !met }
     var rec by remember { mutableStateOf<Adaptation?>(null) }
     var mood by remember { mutableIntStateOf(0) }
     fun done(a: Adaptation?) {
         onClose()
         app.appScope.launch {
-            repo.settings.setMoodAsked(repo.today().toEpochDay())
+            repo.settings.setMoodAsked(repo.today().toEpochDay()); repo.settings.setPudoMet()
             if (a != null) repo.setAdaptation(a)
         }
     }
@@ -69,12 +75,13 @@ private fun MoodWindow(onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(remember { MutableInteractionSource() }, null) {}.systemBarsPadding().padding(14.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().shadow(24.dp, Rx.Card).clip(Rx.Card).background(Fx.Surface).verticalScroll(rememberScrollState()).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val r = rec
+            Pudo(if (r == null) PudoMood.READY else PudoRules.of(r), Modifier.size(196.dp), moving = true)
             if (r == null) {
-                Text("¿Cómo te sientes hoy?", style = MaterialTheme.typography.headlineMedium)
-                Text("Con esto ajusto lo de hoy.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+                Text("¿Cómo te sientes hoy?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                Text(if (hello) "Soy Pudo, y desde hoy entreno contigo. Con tu respuesta ajusto lo que toca." else "Con esto ajusto lo de hoy.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, textAlign = TextAlign.Center)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     (1..5).forEach { m ->
                         val color = moodDayColors[m - 1]
@@ -96,8 +103,8 @@ private fun MoodWindow(onClose: () -> Unit) {
                 }
                 TextButton({ done(null) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Ahora no", color = Fx.Sub) }
             } else {
-                Text(r.label, style = MaterialTheme.typography.headlineMedium)
-                Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+                Text(r.label, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center)
                 PrimaryButton("Usar esta", Modifier.fillMaxWidth()) { done(r) }
                 if (r != Adaptation.NORMAL) TextButton({ done(Adaptation.NORMAL) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Dejar la completa", color = Fx.Sub) }
             }

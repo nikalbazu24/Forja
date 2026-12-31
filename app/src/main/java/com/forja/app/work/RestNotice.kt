@@ -19,11 +19,14 @@ object RestNotice {
         if (!nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Descanso entre series", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(context, ID, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono).setContentTitle("Descansa").setContentText("Toca para volver a tu sesión")
+        val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono).setContentTitle("Descansa").setContentText("Toca para volver a tu sesión").setLargeIcon(face(context))
             .setWhen(until).setUsesChronometer(true).setChronometerCountDown(true).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setTimeoutAfter((until - System.currentTimeMillis()).coerceAtLeast(1000)).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open).build()
         runCatching { nm.notify(ID, n) }
     }
+
+    private var face: android.graphics.Bitmap? = null
+    private fun face(context: Context) = face ?: com.forja.app.ui.components.PudoArt.portrait(context, com.forja.app.domain.PudoMood.STRONG, 192).also { face = it }
 
     fun cancel(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(ID)
 }

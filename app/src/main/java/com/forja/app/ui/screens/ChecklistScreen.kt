@@ -313,7 +313,7 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
             else -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (items.isNotEmpty()) SecondaryButton("Ver de a uno", Modifier.fillMaxWidth(), icon = Icons.Rounded.DonutLarge) { asList = false }
-                    if (items.isEmpty()) Empty(Icons.Rounded.Spa, "Hoy es mejor descansar", "Por tu lesión, no queda nada seguro que hacer en esta rutina. Si te sientes bien, camina suave y vuelve mañana.")
+                    if (items.isEmpty()) Empty(Icons.Rounded.Spa, "Hoy es mejor descansar", pudo = PudoMood.CARE, text = "Por tu lesión, no queda nada seguro que hacer en esta rutina. Si te sientes bien, camina suave y vuelve mañana.")
                     lanes()
                     if (ws?.pausedAt ?: 0 > 0) InfoBox("El reloj está detenido. Tus series siguen guardadas.", title = "Sesión en pausa")
                     items.groupBy { it.block }.forEach { (block, list) ->
@@ -446,7 +446,8 @@ private fun Focus(
                 if (resting != null) {
                     val left = restLeft(resting, onEndRest)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Descansa", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
+                        if (ring >= 270.dp) Pudo(PudoMood.STRONG, Modifier.size(112.dp), moving = true)
+                        else Text("Descansa", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub)
                         Text(formatTime(left), style = MaterialTheme.typography.displayLarge)
                         Row { TextButton(onMoreRest) { Text("+15 s", style = MaterialTheme.typography.labelLarge, color = Fx.Text) }; TextButton(onEndRest) { Text("Saltar", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) } }
                     }

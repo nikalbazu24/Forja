@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.forja.app.domain.PudoMood
+import com.forja.app.ui.components.PudoArt
 import com.forja.app.ForjaApp
 import com.forja.app.MainActivity
 import com.forja.app.R
@@ -50,16 +52,16 @@ enum class Alert(val label: String, val sub: String) {
 
 val alertTones = listOf("Animoso", "Bromista", "Exigente", "Tranquilo")
 
-/** Textos: para cada aviso, frases por tono (animoso, bromista, exigente, tranquilo). Cada una es "título|texto". */
+/** Textos en la voz de Pudo: para cada aviso, frases por tono (animoso, bromista, exigente, tranquilo). Cada una es "título|texto". */
 private object Phrases {
     val rest = listOf(
-        listOf("Hoy se descansa, y también cuenta|El músculo crece mientras paras. ¡Camina un poco y disfruta!"),
+        listOf("Hoy se descansa, y también cuenta|El músculo crece mientras duermes. Yo ya empecé."),
         listOf("Día oficial de no hacer sentadillas|Tus piernas mandan saludos. Una caminata y quedamos bien."),
         listOf("Descanso planificado|Es parte del plan. Duerme bien y mañana con todo."),
         listOf("Hoy toca descansar|Un paseo suave o un estiramiento te van a caer bien."),
     )
     val plan = listOf(
-        listOf("Hoy toca {t}|{d}. ¡Vamos a cerrar este día con todo!", "¡Arriba! Te espera {t}|{d}. Tu yo de la noche te lo va a agradecer.", "{n}, hoy se forja: {t}|{d}. Paso a paso, que tú puedes."),
+        listOf("¿Vamos? Ya calenté|{t}: {d}.", "Hoy toca {t}|{d}. ¡Vamos a cerrar este día con todo!", "¡Arriba! Te espera {t}|{d}. Tu yo de la noche te lo va a agradecer.", "{n}, hoy se forja: {t}|{d}. Paso a paso, que tú puedes."),
         listOf("{t} pidió hora contigo para hoy|{d}. No la dejes plantada.", "Spoiler de hoy: {t}|{d}. El final es que quedas feliz y transpirado.", "Las pesas preguntaron por ti|{t}. {d}. Les dije que ibas."),
         listOf("{t}. Hoy.|{d}. Está en tu plan, se cumple.", "Tu tarea de hoy: {t}|{d}. Sin negociar contigo mismo.", "Nada se construye solo|Hoy {t}. {d}."),
         listOf("Hoy es día de {t}|{d}. A tu ritmo.", "Cuando te acomode, te espera {t}|{d}. También hay versión corta.", "Un momento para ti: {t}|{d}. Respira y parte suave."),
@@ -75,14 +77,21 @@ private object Phrases {
         listOf("En una hora tienes {t}|Buen momento para tomar agua y prepararte con calma.", "{t} a las {h}|Te va a hacer bien salir un rato."),
     )
     val streak = listOf(
-        listOf("Tu racha de {s} sigue viva|Con 10 minutos la mantienes encendida. ¡Tú puedes!", "¡Todavía hay tiempo!|{s} de racha y un ratito para cuidarla.", "Falta poquito para cerrar el día|Una versión corta y la llama sigue."),
-        listOf("{s} de racha te miran fijo|Haz 10 minutos y aquí no pasó nada.", "La llama pide leña|Con una versión corta se conforma, te lo juro.", "Tu racha escribió: ¿estás?|Visto a las {h}. Respóndele con 10 minutos."),
+        listOf("Aún alcanzas|Son las {h} y tu racha de {s} sigue viva. Con 10 minutos basta.", "Tu racha de {s} sigue viva|Con 10 minutos la mantienes encendida. ¡Tú puedes!", "¡Todavía hay tiempo!|{s} de racha y un ratito para cuidarla.", "Falta poquito para cerrar el día|Una versión corta y la llama sigue."),
+        listOf("Mis cachitos siguen prendidos|{s} de racha. Dame 10 minutos y no se apagan.", "{s} de racha te miran fijo|Haz 10 minutos y aquí no pasó nada.", "La llama pide leña|Con una versión corta se conforma, te lo juro.", "Tu racha escribió: ¿estás?|Visto a las {h}. Respóndele con 10 minutos."),
         listOf("Quedan pocas horas|{s} de trabajo. 10 minutos los protegen.", "No la cortes hoy|{s} no se regalan. Versión corta y listo.", "Decide ahora|10 minutos o partir de cero."),
         listOf("Todavía hay tiempo|10 minutos suaves bastan. Si hoy no se puede, está bien.", "Tu racha está tranquila, esperando|Una caminata corta también cuenta.", "Un cierre suave para el día|Muévete un poco y a descansar."),
     )
     val start = listOf(
         listOf("¿Encendemos una racha hoy?|Con 10 minutos ya partes. ¡Hoy es buen día!"), listOf("Hay una llama buscando dueño|10 minutos y es tuya."),
         listOf("Día 1 es hoy|10 minutos. Mañana será día 2."), listOf("Un pequeño comienzo|10 minutos suaves para volver a moverte."),
+    )
+    /** Varios días sin verte: invita a volver, sin retar. */
+    val miss = listOf(
+        listOf("Se me apagaron los cachitos|¿Los prendemos? Volvamos con 10 minutos suaves.", "Te guardé el puesto|Cuando quieras partimos de nuevo, de a poquito."),
+        listOf("Mis cachitos están fríos|Dame 10 minutos y los prendemos. Traigo el cintillo puesto.", "Ya le conté todo a las pesas|Ahora faltas tú. Partimos suave."),
+        listOf("Hora de volver|10 minutos hoy. Mañana será más fácil.", "Retomamos hoy|Versión corta. Lo importante es partir."),
+        listOf("Aquí sigo|Cuando te acomode, una versión suave de 10 minutos.", "Sin apuro|Volver también se hace de a poco."),
     )
     val food = listOf(
         listOf("¿Cómo comiste hoy?|Un toque y listo. ¡Vas armando tu mes!", "¡Cerremos el día!|Marca cómo comiste y a dormir contento.", "Un segundo para tu comida de hoy|Cada día marcado te muestra cómo vas."),
@@ -180,11 +189,18 @@ object Reminders {
         return o.replaceFirstChar { it.uppercase() }
     }
 
-    private class Msg(val key: String, val bank: List<List<String>>, val vars: Map<String, String>, val route: String, val actions: List<Pair<String, String>> = emptyList())
+    private class Msg(val key: String, val bank: List<List<String>>, val vars: Map<String, String>, val route: String, val actions: List<Pair<String, String>> = emptyList(), val pudo: PudoMood? = null)
+
+    /** El Pudo de cada aviso. */
+    fun pudo(kind: Alert): PudoMood = when (kind) {
+        Alert.PLAN, Alert.CLASS, Alert.MEASURE -> PudoMood.READY; Alert.STREAK -> PudoMood.WATCH
+        Alert.FOOD -> PudoMood.FOOD; Alert.INJURY -> PudoMood.CARE; Alert.MONTH -> PudoMood.PROUD
+    }
 
     /** Revisa si el aviso aún tiene sentido y lo envía. */
     suspend fun fire(context: Context, kind: Alert) {
         val app = context.applicationContext as ForjaApp
+        runCatching { com.forja.app.widget.WidgetUpdater.updateAll(context) }
         val repo = app.repo
         val a: AlertPrefs = repo.settings.alerts.first()
         if (!repo.settings.onboarded.first() || !repo.settings.reminders.first() || kind.name in a.off) return
@@ -205,7 +221,7 @@ object Reminders {
                     Msg("plan", Phrases.plan, mapOf("t" to r.day.title.lowercase(), "d" to "$n ejercicios, ${r.day.estimatedMinutes} minutos$extra", "n" to p.name.ifBlank { "Vamos" }), "hoy", listOf("Ver rutina" to "open:hoy", "Mover a otro día" to "open:cambiar"))
                 }
                 r.classes.isNotEmpty() -> Msg("plan", Phrases.plan, mapOf("t" to r.classes.first().name, "d" to "Clase a las ${r.classes.first().time}", "n" to p.name.ifBlank { "Vamos" }), "classes")
-                rest && today.dayOfWeek.value == 7 -> Msg("rest", Phrases.rest, emptyMap(), "inicio")   // el descanso solo se avisa el domingo
+                rest && today.dayOfWeek.value == 7 -> Msg("rest", Phrases.rest, emptyMap(), "inicio", pudo = PudoMood.REST)   // el descanso solo se avisa el domingo
                 else -> null
             }
             Alert.CLASS -> {
@@ -218,7 +234,8 @@ object Reminders {
                 val s = streak.train
                 val acts = listOf("Hacer versión corta" to "open:corta", "Ya entrené" to "trained")
                 if (s > 0) Msg("streak", Phrases.streak, mapOf("s" to if (s == 1) "1 día" else "$s días", "h" to a.evening), "corta", acts)
-                else Msg("start", Phrases.start, emptyMap(), "corta", acts)
+                else if (repo.pudoNow() == PudoMood.MISS) Msg("miss", Phrases.miss, emptyMap(), "corta", acts, PudoMood.MISS)
+                else Msg("start", Phrases.start, emptyMap(), "corta", acts, PudoMood.READY)
             }
             Alert.FOOD -> if (day != null && (day.foodLevel > 0 || day.ateWell)) null
                 else Msg("food", Phrases.food, emptyMap(), "comida", listOf("Sano" to "food:1", "Más o menos" to "food:2", "Chatarra" to "food:3"))
@@ -236,7 +253,7 @@ object Reminders {
         }
         if (msg == null || (kind != Alert.CLASS && kind != Alert.INJURY && !allowedToday(context))) return
         val (t, b) = phrase(context, msg.key, msg.bank, a.tone)
-        notify(context, kind, fill(t, msg.vars), fill(b, msg.vars), msg.route, msg.actions)
+        notify(context, kind, fill(t, msg.vars), fill(b, msg.vars), msg.route, msg.actions, msg.pudo ?: pudo(kind))
     }
 
     private fun open(context: Context, route: String, code: Int): PendingIntent = PendingIntent.getActivity(
@@ -244,7 +261,7 @@ object Reminders {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun notify(context: Context, kind: Alert, title: String, text: String, route: String, actions: List<Pair<String, String>> = emptyList()) {
+    fun notify(context: Context, kind: Alert, title: String, text: String, route: String, actions: List<Pair<String, String>> = emptyList(), mood: PudoMood = pudo(kind)) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Avisos de Forja", NotificationManager.IMPORTANCE_DEFAULT))
         val id = 200 + kind.ordinal
@@ -252,6 +269,7 @@ object Reminders {
             .setSmallIcon(R.drawable.ic_launcher_mono).setColor(0xFFFF6A2B.toInt())
             .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open(context, route, 2000 + kind.ordinal * 10)).setAutoCancel(true)
+            .setLargeIcon(PudoArt.portrait(context, mood))
         actions.forEachIndexed { i, (label, act) ->
             val code = 2001 + kind.ordinal * 10 + i
             val pi = if (act.startsWith("open:")) open(context, act.removePrefix("open:"), code) else PendingIntent.getBroadcast(

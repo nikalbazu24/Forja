@@ -119,6 +119,7 @@ object Updater {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_mono)
             .setContentTitle("Nueva versión de Forja: ${info.tag}")
+            .setLargeIcon(com.forja.app.ui.components.PudoArt.portrait(context, com.forja.app.domain.PudoMood.READY))
             .setContentText("Toca para actualizar. Tus datos y rachas se mantienen.")
             .setContentIntent(pi)
             .setAutoCancel(true)

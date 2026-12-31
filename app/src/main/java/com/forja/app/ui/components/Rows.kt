@@ -46,7 +46,7 @@ fun LineRow(icon: ImageVector, title: String, sub: String? = null, color: Color 
 fun CoachNote(title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().clip(Rx.Card).background(androidx.compose.ui.graphics.Brush.linearGradient(Fx.Coach)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LogoMark(32.dp); Spacer(Modifier.width(10.dp))
+            Pudo(com.forja.app.domain.PudoMood.READY, Modifier.size(56.dp)); Spacer(Modifier.width(8.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         }
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)

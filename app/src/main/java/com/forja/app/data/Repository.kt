@@ -23,6 +23,9 @@ import java.time.LocalDate
 /** Lo que se acaba de marcar y sobre lo que se pregunta cómo te fue. */
 data class Survey(val ids: List<Long>, val title: String, val minutes: Int, val type: SessionType)
 
+/** El primer entrenamiento del día se celebra con Pudo. */
+data class Party(val streak: Int, val best: Boolean, val title: String, val minutes: Int)
+
 /** Zonas de la encuesta y su grupo en el registro de dolor. */
 val painZones = linkedMapOf("Rodilla" to "rodilla", "Espalda baja" to "lumbar", "Hombro" to "hombro", "Muñeca" to "muneca", "Tobillo" to "tobillo", "Otra parte" to null)
 
@@ -152,18 +155,20 @@ class ForjaRepository(
 
     suspend fun logSession(type: SessionType, title: String, minutes: Int, effort: Int, notes: String, date: LocalDate = today(), feel: List<String> = emptyList()) {
         val id = dao.insertSession(SessionEntry(epochDay = date.toEpochDay(), type = type.name, title = title, minutes = minutes, effort = effort, notes = notes, feel = feel.joinToString(",")))
+        val first = !dayOrNew(date).trained
         dao.upsertDay(dayOrNew(date).copy(trained = true))
         afterChange()
-        if (date == today()) ask(listOf(id), title, minutes, type)
+        if (date == today()) { ask(listOf(id), title, minutes, type); if (first) celebrate(title, minutes) }
     }
 
     /** Guarda todo lo que hiciste en un día. Si una actividad ya estaba anotada, no la repite. */
     suspend fun logActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate = today()) {
         if (list.isEmpty()) return
         val ids = insertActivities(list, effort, notes, date)
+        val first = !dayOrNew(date).trained
         dao.upsertDay(dayOrNew(date).copy(trained = true))
         afterChange()
-        if (date == today()) ask(ids, list.joinToString(" y ") { it.title }, list.sumOf { it.minutes }, list.first().type)
+        if (date == today()) { val name = list.joinToString(" y ") { it.title }; val min = list.sumOf { it.minutes }; ask(ids, name, min, list.first().type); if (first) celebrate(name, min) }
     }
 
     private suspend fun insertActivities(list: List<Activity>, effort: Int, notes: String, date: LocalDate): List<Long> {
@@ -380,6 +385,21 @@ class ForjaRepository(
         if (ids.isNotEmpty()) _survey.value = Survey(ids, title, minutes, type)
     }
     fun closeSurvey() { _survey.value = null }
+
+    private val _party = kotlinx.coroutines.flow.MutableStateFlow<Party?>(null)
+    val party: kotlinx.coroutines.flow.StateFlow<Party?> = _party
+    private suspend fun celebrate(title: String, minutes: Int) { val s = currentStreaks(); _party.value = Party(s.train, s.train > 1 && s.train >= s.bestTrain, title, minutes) }
+    fun closeParty() { _party.value = null }
+
+    /** Cómo está Pudo ahora, para los widgets y los avisos. Inicio usa la misma regla. */
+    suspend fun pudoNow(hour: Int = java.time.LocalTime.now().hour): com.forja.app.domain.PudoMood {
+        val t = today(); val d = dao.day(t.toEpochDay()); val hurt = activeInjuries.first()
+        val last = dao.sessionsBetween(t.toEpochDay() - 90, t.toEpochDay() - 1).maxOfOrNull { it.epochDay }
+        return com.forja.app.domain.PudoRules.mood(
+            trained = d?.trained == true, hurt = com.forja.app.domain.InjuryRules.stopsAll(hurt), training = workout.first() != null,
+            rest = StreakRules.isRestDay(t, settings.profile.first().activeDays, d), streak = currentStreaks().train, daysSince = last?.let { (t.toEpochDay() - it).toInt() }, hour = hour,
+        )
+    }
 
     /** Guarda lo que respondiste. [level]: 0 fácil, 1 justo, 2 me costó; -1 sin responder. */
     suspend fun answerSurvey(s: Survey, mood: String?, level: Int, note: String, pain: String?) {

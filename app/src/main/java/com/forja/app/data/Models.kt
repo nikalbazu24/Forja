@@ -211,7 +211,7 @@ data class WidgetStyle(
     val light: Boolean = false,      // (antiguo)
     val showFood: Boolean = true,
     val theme: Int = 0,              // 0 Brasa · 1 Océano · 2 Lima · 3 Violeta · 4 Mono
-    val background: Int = 0,         // 0 Oscuro · 1 Claro · 2 Vidrio · 3 Degradado
+    val background: Int = 4,         // 0 Oscuro · 1 Claro · 2 Vidrio · 3 Degradado · 4 Automático (sigue al teléfono)
 )
 
 /** Temas de color para los widgets (también se usan en la vista previa de la app). */
@@ -224,7 +224,7 @@ val WidgetThemes = listOf(
     WidgetTheme("Violeta", 0xFFB78CFF, listOf(0xFFFF8AD8, 0xFFB78CFF, 0xFF6A5CFF)),
     WidgetTheme("Mono", 0xFFF4F1EC, listOf(0xFFFFFFFF, 0xFFA7A39C)),
 )
-val WidgetBackgrounds = listOf("Oscuro", "Claro", "Vidrio", "Degradado")
+val WidgetBackgrounds = listOf("Oscuro", "Claro", "Vidrio", "Degradado", "Automático")
 
 /** Nivel de la llama según la racha. */
 enum class FlameLevel(val label: String, val colors: List<Long>) {

@@ -216,6 +216,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
     val style by repo.settings.widgetStyle.collectAsState(initial = WidgetStyle())
     val streak by repo.streaks.collectAsState(initial = StreakState())
     val theme = com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)]
+    val mood by produceState(com.forja.app.domain.PudoMood.READY) { value = repo.pudoNow() }
     fun save(w: WidgetStyle) = scope.launch {
         repo.settings.setWidgetStyle(w)
         com.forja.app.widget.WidgetUpdater.updateAll(context)
@@ -232,8 +233,8 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     .padding(18.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WidgetPreviewSmall(style, streak, Modifier.width(120.dp))
-                    WidgetPreviewDual(style, streak, Modifier.weight(1f))
+                    WidgetPreviewSmall(style, streak, mood, Modifier.width(130.dp))
+                    WidgetPreviewDual(style, mood, com.forja.app.domain.PudoRules.line(mood, repo.today().toEpochDay()), Modifier.weight(1f))
                 }
             }
             SectionTitle("Color")
@@ -250,12 +251,12 @@ fun WidgetsScreen(onBack: () -> Unit) {
             Text(theme.name, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             SectionTitle("Fondo")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.forja.app.data.WidgetBackgrounds.forEachIndexed { i, name -> Pill(name, style.background == i) { save(style.copy(background = i)) } }
+                listOf(4, 1, 0, 2, 3).forEach { i -> Pill(com.forja.app.data.WidgetBackgrounds[i], style.background == i) { save(style.copy(background = i)) } }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("La llama evoluciona", style = MaterialTheme.typography.titleSmall)
-                    Text("Chispa (1–6 días), Fuego (7–29) y Fuego legendario (30+). Con \"Día perfecto\" el widget lo celebra.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    Text("Pudo cambia con tu día", style = MaterialTheme.typography.titleSmall)
+                    Text("Celebra cuando entrenas, mira la hora si se hace tarde y se le apagan los cachitos si desapareces varios días.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
             }
             SectionTitle("Agrégalos a tu pantalla")
@@ -274,52 +275,47 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            InfoBox("También puedes mantener presionado un espacio vacío de tu pantalla de inicio → Widgets → Forja. Android no anima los widgets: la llama se ve quieta, pero cambia de color y nivel.", title = "Bueno saber")
+            InfoBox("Android no permite animaciones fluidas en los widgets, así que ahí Pudo se ve quieto. Dentro de la app sí se mueve.", title = "Bueno saber")
         }
     }
 }
 
+/** Los colores del fondo elegido, para la muestra de arriba. */
 @Composable
 private fun widgetColors(style: WidgetStyle): Triple<Color, Color, Color> {
-    val light = style.background == 1
+    val light = style.background == 1 || (style.background == 4 && !Fx.dark)
     return Triple(
-        when (style.background) { 1 -> Color(0xFFF4F1EC); 2 -> Color(0x99121317); else -> Color(0xFF121317) },
-        if (light) Color(0xFF0E0F12) else Fx.Text,
-        if (light) Color(0xFF5A5650) else Fx.Sub,
+        if (style.background == 2) Color(0xB3131315) else if (light) Color.White else Color(0xFF212125),
+        if (light) Color(0xFF18181B) else Color(0xFFF6F5F5), if (light) Color(0xFF62626B) else Color(0xFFADADB6),
     )
 }
 
 @Composable
-private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, modifier: Modifier) {
-    val (bg, fg, sub) = widgetColors(style)
-    Column(
-        modifier.height(120.dp).clip(Rx.Card).background(bg).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Flame(30.dp, lit = s.train > 0)
-        Text("${s.train}", style = MaterialTheme.typography.headlineLarge, color = fg)
-        Text(com.forja.app.data.FlameLevel.of(s.train).label, style = MaterialTheme.typography.labelSmall, color = sub)
+private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, mood: com.forja.app.domain.PudoMood, modifier: Modifier) {
+    val t = com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)].gradient
+    val warm = if (mood == com.forja.app.domain.PudoMood.MISS) listOf(Color(0xFFCDD3DE), Color(0xFF9EA7B8)) else if (style.theme == 0) listOf(Color(0xFFFFE7A8), Color(0xFFFFC25F))
+        else listOf(androidx.compose.ui.graphics.lerp(Color(t[0]), Color.White, 0.55f), androidx.compose.ui.graphics.lerp(Color(t[1]), Color.White, 0.2f))
+    Box(modifier.height(130.dp).clip(Rx.Card).background(androidx.compose.ui.graphics.Brush.linearGradient(warm))) {
+        Column(Modifier.padding(start = 12.dp, top = 8.dp)) {
+            Text("${s.train}", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF18181B))
+            Text(if (s.train == 1) "día de racha" else "días de racha", style = MaterialTheme.typography.labelSmall, color = Color(0xFF18181B))
+        }
+        com.forja.app.ui.components.Pudo(mood, Modifier.size(86.dp).align(Alignment.BottomEnd))
     }
 }
 
 @Composable
-private fun WidgetPreviewDual(style: WidgetStyle, s: StreakState, modifier: Modifier) {
+private fun WidgetPreviewDual(style: WidgetStyle, mood: com.forja.app.domain.PudoMood, line: String, modifier: Modifier) {
     val (bg, fg, sub) = widgetColors(style)
-    val accent = Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, 4)].accent)
-    val off = if (style.background == 1) Color(0xFFD9D4CC) else Fx.Surface2
-    Column(modifier.height(120.dp).clip(Rx.Card).background(bg).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Row {
-            Column(Modifier.weight(1f)) {
-                Text("Entreno", style = MaterialTheme.typography.labelSmall, color = sub)
-                Text("${s.train}", style = MaterialTheme.typography.headlineMedium, color = fg)
+    val act = if (style.theme == 0) Color(0xFFD2431B) else Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)].accent)
+    Box(modifier.height(130.dp).clip(Rx.Card).background(bg)) {
+        com.forja.app.ui.components.Pudo(mood, Modifier.size(92.dp).align(Alignment.TopEnd))
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.padding(end = 78.dp)) {
+                Text("Hoy", style = MaterialTheme.typography.titleMedium, color = fg)
+                Text(line, style = MaterialTheme.typography.labelSmall, color = sub, maxLines = 3)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Sin chatarra", style = MaterialTheme.typography.labelSmall, color = sub)
-                Text("${s.food}", style = MaterialTheme.typography.headlineMedium, color = fg)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            s.week.forEach { d -> Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(if (d.trained || d.shield) accent else off)) }
+            Box(Modifier.fillMaxWidth().clip(Rx.Round).background(act).padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text("Empezar", style = MaterialTheme.typography.labelMedium, color = if (style.theme == 0) Color.White else Color(0xFF18181B)) }
         }
     }
 }

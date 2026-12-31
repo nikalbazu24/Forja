@@ -159,6 +159,7 @@ fun FoodScreen(nav: NavController) {
             Segmented(listOf(dayName, "Mi semana"), view) { view = it }
             if (view == 0) {
                 val list = meals ?: return@Column
+                if (list.isEmpty() && date == today) com.forja.app.ui.components.PudoSays(com.forja.app.domain.PudoMood.FOOD, com.forja.app.domain.PudoRules.line(com.forja.app.domain.PudoMood.FOOD, today.toEpochDay()), "Aún no anotas comidas hoy", size = 124.dp)
                 Summary(list, p, f, com.forja.app.domain.HealthRules.food(watch.firstOrNull { it.epochDay == date.toEpochDay() }, watchPrefs, f))
                 (0..4).forEach { slot ->
                     val here = list.filter { it.slot == slot }
@@ -450,9 +451,9 @@ internal fun FoodHomeCard(meals: List<MealEntry>, level: Int, kcal: Boolean, onO
             Text("Comida", style = MaterialTheme.typography.titleLarge)
             Text(if (meals.isEmpty()) "Aún no anotas comidas hoy" else "${meals.size} ${if (meals.size == 1) "comida" else "comidas"}" + if (kcal) ", ${MealRules.kcal(MealRules.totalOf(meals).kcal)} kcal" else "", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
+        if (meals.isEmpty()) com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.FOOD, Modifier.size(92.dp), moving = true) else Icon(Icons.Rounded.ChevronRight, null, tint = Fx.Sub)
     }
-    Row(Modifier.padding(top = 12.dp).fillMaxWidth().pressable(onShoot).clip(Rx.Round).background(Fx.Ink).heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PhotoCamera, null, tint = Fx.OnInk, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(9.dp)); Text("Sacar foto", style = MaterialTheme.typography.titleSmall, color = Fx.OnInk) }
+    Row(Modifier.padding(top = if (meals.isEmpty()) 4.dp else 12.dp).fillMaxWidth().pressable(onShoot).clip(Rx.Round).background(Fx.Ink).heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PhotoCamera, null, tint = Fx.OnInk, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(9.dp)); Text("Sacar foto", style = MaterialTheme.typography.titleSmall, color = Fx.OnInk) }
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Tu día en general", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
         if (level >= 2) Text("Agregar detalle", style = MaterialTheme.typography.labelMedium, color = Fx.Ember, modifier = Modifier.pressable(onDetail).padding(vertical = 8.dp))

@@ -746,8 +746,9 @@ private fun RestView(until: Long, total: Int, nextLabel: String, onMore: () -> U
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onNext()
     }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.STRONG, Modifier.size(150.dp), moving = true)
         Text("Descansa", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         ProgressRing(progress = left / total.coerceAtLeast(1).toFloat(), size = 230.dp) { Text(formatTime(left.coerceAtLeast(0)), style = MaterialTheme.typography.displayLarge) }
         Spacer(Modifier.height(20.dp))
         Text("Sigue: $nextLabel", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, textAlign = TextAlign.Center)
@@ -765,7 +766,7 @@ internal fun FinishView(day: RoutineDay, minutes: Int, reading: (Int) -> String,
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Spacer(Modifier.height(10.dp))
-        Medal(true, 104.dp)
+        com.forja.app.ui.components.Pudo(com.forja.app.domain.PudoMood.PROUD, Modifier.size(208.dp), moving = true)
         Text("Sesión terminada", style = MaterialTheme.typography.headlineMedium)
         Text("${day.title}, $minutes ${if (minutes == 1) "minuto" else "minutos"}", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
         CoachNote("Tu coach", reading(7))

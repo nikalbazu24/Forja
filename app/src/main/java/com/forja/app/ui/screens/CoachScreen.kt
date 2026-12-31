@@ -185,11 +185,16 @@ private fun Tips(tips: List<Tip>, fresh: Set<String>, nav: NavController, goToTa
     }
 }
 
+private fun heroMood(t: Tip) = when (t.area) {
+    TipArea.FOOD -> com.forja.app.domain.PudoMood.FOOD; TipArea.CARE -> com.forja.app.domain.PudoMood.CARE; TipArea.RECOVER -> com.forja.app.domain.PudoMood.REST
+    TipArea.PROGRESS -> com.forja.app.domain.PudoMood.PROUD; else -> com.forja.app.domain.PudoMood.READY
+}
+
 /** El consejo más importante de hoy. */
 @Composable
 private fun Hero(t: Tip, onAction: () -> Unit, onLater: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(Rx.Card).background(Brush.linearGradient(Fx.Coach)).padding(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { LogoMark(34.dp); Spacer(Modifier.width(10.dp)); Text("Para hoy", style = MaterialTheme.typography.titleSmall) }
+        Row(verticalAlignment = Alignment.CenterVertically) { com.forja.app.ui.components.Pudo(heroMood(t), Modifier.size(84.dp), moving = true); Spacer(Modifier.width(10.dp)); Column { Text("Para hoy", style = MaterialTheme.typography.titleMedium); Text("De parte de Pudo", style = MaterialTheme.typography.bodySmall, color = Fx.Soft) } }
         Text(t.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
         Text(t.text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
         Text(t.source, style = MaterialTheme.typography.bodySmall, color = Fx.Soft, modifier = Modifier.padding(top = 8.dp))

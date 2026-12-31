@@ -62,64 +62,6 @@ fun StreakFlame(lit: Boolean, modifier: Modifier = Modifier, height: Dp = 64.dp,
     }
 }
 
-/**
- * Insignia de racha que va encima del anillo del Inicio: la llama y tus días seguidos, grandes.
- * Cuando entrenas hoy, el número salta y la insignia brilla.
- */
-@Composable
-fun StreakBadge(days: Int, mood: StreakMood, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
-    val lit = mood != StreakMood.WAITING
-    val jump = remember { Animatable(1f) }
-    var seen by remember { mutableStateOf(mood) }
-    LaunchedEffect(mood, days) {
-        if (seen == StreakMood.WAITING && mood == StreakMood.LIT) { jump.snapTo(0.55f); jump.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 380f)) }
-        seen = mood
-    }
-    val t = rememberInfiniteTransition(label = "brillo")
-    val g by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "g")
-    val glow = if (mood == StreakMood.LIT) 10f + 12f * g else 4f
-    val say = (if (days == 1) "1 día" else "$days días") + " de racha" + when (mood) { StreakMood.LIT -> ", encendida hoy"; StreakMood.WAITING -> ", entrena hoy para seguirla"; else -> "" }
-    Row(
-        modifier.clearAndSetSemantics { contentDescription = say }
-            .shadow(glow.dp, Rx.Round, ambientColor = Fx.Action, spotColor = Fx.Action)
-            .clip(Rx.Round).background(Fx.Surface).pressable(onClick)
-            .padding(start = 10.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        StreakFlame(lit, height = 52.dp, still = mood != StreakMood.LIT)
-        Column {
-            Text("$days", modifier = Modifier.graphicsLayer { scaleX = jump.value; scaleY = jump.value; transformOrigin = TransformOrigin(0f, 0.5f) },
-                style = MaterialTheme.typography.displayMedium.copy(fontSize = 40.sp, lineHeight = 40.sp, letterSpacing = (-1.4).sp), color = if (mood == StreakMood.LIT) Fx.Ember else Fx.Text)
-            Text(if (days == 1) "día de racha" else "días de racha", style = MaterialTheme.typography.labelMedium, color = Fx.Soft)
-        }
-    }
-}
-
-/** Racha de comida sana, chica, al lado del anillo. */
-@Composable
-fun FoodStreakChip(days: Int, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
-    Column(
-        modifier.clearAndSetSemantics { contentDescription = "Comida sana: ${if (days == 1) "1 día" else "$days días"} seguidos" }
-            .clip(Rx.Small).background(Fx.LimeDeep).pressable(onClick).widthIn(min = 52.dp).padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.Rounded.Eco, null, tint = Fx.Lime, modifier = Modifier.size(20.dp))
-        Text("$days", style = MaterialTheme.typography.titleLarge, color = Fx.Lime)
-        Text("sano", style = MaterialTheme.typography.labelSmall, color = Fx.Lime)
-    }
-}
-
-/** Frase de estado bajo el anillo: celebra o invita, nunca reprocha. */
-@Composable
-fun StreakLine(text: String, mood: StreakMood, modifier: Modifier = Modifier) {
-    val (bg, fg) = when (mood) {
-        StreakMood.LIT -> Fx.LimeDeep to Fx.Lime
-        StreakMood.WAITING -> Fx.EmberDeep to Fx.Ember
-        else -> Fx.Surface2 to Fx.Soft
-    }
-    Text(text, style = MaterialTheme.typography.labelMedium, color = fg, modifier = modifier.clip(Rx.Round).background(bg).padding(horizontal = 14.dp, vertical = 8.dp))
-}
-
 private val Apple: androidx.compose.ui.graphics.vector.ImageVector by lazy {
     androidx.compose.ui.graphics.vector.ImageVector.Builder("Manzana", 24.dp, 24.dp, 24f, 24f)
         .addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12,7.6C10.6,6.3 7.9,5.9 6,7.4C3.6,9.3 3.6,13.3 5.2,16.6C6.6,19.5 8.6,21.6 10.4,20.9C11.5,20.4 12.5,20.4 13.6,20.9C15.4,21.6 17.4,19.5 18.8,16.6C20.4,13.3 20.4,9.3 18,7.4C16.1,5.9 13.4,6.3 12,7.6Z").toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black))

@@ -1,10 +1,11 @@
 package com.forja.app.widget
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -12,6 +13,13 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.ColorFilter
+import androidx.glance.action.Action
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity as startIntent
+import androidx.glance.color.ColorProvider as DayNight
+import androidx.glance.text.TextAlign
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -44,13 +52,14 @@ import androidx.glance.unit.ColorProvider
 import com.forja.app.ForjaApp
 import com.forja.app.MainActivity
 import com.forja.app.data.DayEntry
-import com.forja.app.data.FlameLevel
 import com.forja.app.data.ForjaRepository
 import com.forja.app.data.WidgetStyle
 import com.forja.app.data.WidgetThemes
 import com.forja.app.domain.MoodRules
 import com.forja.app.domain.StreakState
-import com.forja.app.domain.WellbeingRules
+import com.forja.app.domain.PudoMood
+import com.forja.app.domain.PudoRules
+import com.forja.app.ui.components.PudoArt
 import kotlinx.coroutines.flow.first
 
 // ─────────────────────────── Datos y estilo comunes ───────────────────────────
@@ -64,7 +73,16 @@ private data class WData(
     val coach: String,
     val water: com.forja.app.domain.WaterPrefs,
     val waterGoal: Int,
-) { val waterMl: Int get() = day?.waterMl ?: 0 }
+    val pudo: PudoMood,
+    val epoch: Long,
+    val goal: Int,
+) {
+    val waterMl: Int get() = day?.waterMl ?: 0
+    val trained: Boolean get() = day?.trained == true
+    val ate: Boolean get() = day?.ateWell == true
+    val line: String get() = PudoRules.line(pudo, epoch)
+    val active: Int get() = streak.week.count { it.trained }
+}
 
 private suspend fun load(context: Context): WData {
     val repo = (context.applicationContext as ForjaApp).repo
@@ -76,21 +94,42 @@ private suspend fun load(context: Context): WData {
     val coach = if (mood > 0) MoodRules.message(mood, personality, profile.name)
     else repo.coach.dailyTip(personality, profile, streak.train, repo.today().dayOfYear)
     val water = repo.settings.water.first()
-    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, water, water.goal(profile, repo.waterExtra()))
+    return WData(streak, repo.settings.widgetStyle.first(), day, repo.todayInfo(), profile.name, coach, water, water.goal(profile, repo.waterExtra()),
+        repo.pudoNow(), repo.today().toEpochDay(), profile.activeDays.size.coerceIn(1, 7))
 }
 
+/** Los mismos colores de la app. En "Automático" cada color lleva su versión de día y de noche, y el teléfono elige. */
 private class Pal(ctx: Context, s: WidgetStyle) {
+    private val which = s.background
+    private fun c(day: Long, night: Long): ColorProvider = when (which) { 4 -> DayNight(Color(day), Color(night)); 1 -> ColorProvider(Color(day)); else -> ColorProvider(Color(night)) }
+
     val theme = WidgetThemes[s.theme.coerceIn(0, WidgetThemes.lastIndex)]
-    val accent = Color(theme.accent)
-    val light = s.background == 1
-    val bg = when (s.background) { 1 -> Color(0xFFF4F1EC); 2 -> Color(0x99121317); else -> Color(0xFF121317) }
-    val bgImage: Bitmap? = if (s.background == 3) WidgetArt.gradientBg(ctx, accent.toArgb()) else null
-    val fg = if (light) Color(0xFF0E0F12) else Color(0xFFF4F1EC)
-    val sub = if (light) Color(0xFF5A5650) else Color(0xFFA7A39C)
-    val line = if (light) Color(0xFFD9D4CC) else Color(0xFF2A2D33)
-    val inner = if (light) Color(0xFFE8E3DA) else Color(0x14FFFFFF)
-    val lime = Color(0xFF9BE15D)
+    private val brasa = s.theme !in 1..WidgetThemes.lastIndex
+    val bg = if (which == 2) ColorProvider(Color(0xB3131315)) else c(0xFFFFFFFF, 0xFF212125)
+    val bgImage: Bitmap? = if (which == 3) WidgetArt.gradientBg(ctx, theme.accent.toInt()) else null
+    val fg = c(0xFF18181B, 0xFFF6F5F5)
+    val sub = c(0xFF62626B, 0xFFADADB6)
+    val inner = c(0xFFE9E9ED, 0xFF323238)
+    val lime = c(0xFF27694B, 0xFF8FD0A6)
+    val onLime = c(0xFFFFFFFF, 0xFF18181B)
+    val limeDeep = c(0xFFE0F0E7, 0xFF1C3D30)
+    /** El color de acción: botones y días cumplidos. */
+    val act = ColorProvider(if (brasa) Color(0xFFD2431B) else Color(theme.accent))
+    /** Texto sobre un fondo del color del texto (el día de hoy, el botón de agua). */
+    val bgText = c(0xFFFFFFFF, 0xFF18181B)
+    val onAct = ColorProvider(if (brasa) Color.White else Color(0xFF18181B))
+    val num = if (brasa) c(0xFFBE3A15, 0xFFFF8E66) else c(0xFF18181B, theme.accent)
+    val numDeep = if (brasa) c(0xFFFDE3D9, 0xFF4A271A) else inner
+
+    /** Fondo de Pudo y tu racha: cálido si está viva, frío si se apagó. */
+    fun warm(mood: PudoMood): Bitmap = when {
+        mood == PudoMood.MISS -> WidgetArt.blend(0xFFCDD3DE.toInt(), 0xFF9EA7B8.toInt())
+        brasa -> WidgetArt.blend(0xFFFFE7A8.toInt(), 0xFFFFC25F.toInt())
+        else -> WidgetArt.blend(WidgetArt.lighten(theme.gradient[0].toInt(), 0.55f), WidgetArt.lighten(theme.gradient[1].toInt(), 0.2f))
+    }
 }
+
+private val ink = ColorProvider(Color(0xFF18181B))
 
 private fun GlanceModifier.card(p: Pal, radius: Int = 26): GlanceModifier {
     val m = if (p.bgImage != null) this.background(ImageProvider(p.bgImage), ContentScale.FillBounds) else this.background(p.bg)
@@ -98,100 +137,101 @@ private fun GlanceModifier.card(p: Pal, radius: Int = 26): GlanceModifier {
 }
 
 private val openApp get() = actionStartActivity<MainActivity>()
+private fun openAt(ctx: Context, route: String) = startIntent(
+    Intent(ctx, MainActivity::class.java).setAction("forja.widget.$route").putExtra(com.forja.app.work.DeepLink.EXTRA, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+)
 
 @Composable
-private fun Num(text: String, sizeDp: Float, color: Color, modifier: GlanceModifier = GlanceModifier) {
+private fun Num(text: String, sizeDp: Float, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
     val ctx = LocalContext.current
-    val (bmp, wh) = WidgetArt.text(ctx, text, sizeDp, color.toArgb())
-    Image(ImageProvider(bmp), contentDescription = text, modifier = modifier.size(wh.first.dp, wh.second.dp))
+    val (bmp, wh) = WidgetArt.text(ctx, text, sizeDp, android.graphics.Color.WHITE)
+    Image(ImageProvider(bmp), contentDescription = text, modifier = modifier.size(wh.first.dp, wh.second.dp), colorFilter = ColorFilter.tint(color))
 }
 
 @Composable
-private fun Label(text: String, color: Color, size: Int = 11, bold: Boolean = false, maxLines: Int = 1) {
-    Text(text, maxLines = maxLines, style = TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal))
+private fun Label(text: String, color: ColorProvider, size: Int = 12, bold: Boolean = false, maxLines: Int = 1, center: Boolean = false) {
+    Text(text, maxLines = maxLines, style = TextStyle(color = color, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = if (center) TextAlign.Center else TextAlign.Start))
 }
 
 @Composable
-private fun FlameImg(streak: Int, sizeDp: Float) {
+private fun PudoImg(m: PudoMood, size: Dp, modifier: GlanceModifier = GlanceModifier) =
+    Image(ImageProvider(PudoArt.small(m)), "Pudo ${m.label}", modifier.size(size), contentScale = ContentScale.Fit)
+
+@Composable
+private fun Pill(text: String, bg: ColorProvider, fg: ColorProvider, action: Action, modifier: GlanceModifier, height: Dp = 42.dp) {
+    Box(modifier.height(height).background(bg).cornerRadius(21.dp).clickable(action), contentAlignment = Alignment.Center) { Label(text, fg, 13, bold = true) }
+}
+
+/** Lo principal de hoy: partir la rutina o marcar que te moviste. */
+@Composable
+private fun MainPill(d: WData, p: Pal, modifier: GlanceModifier) {
     val ctx = LocalContext.current
-    Image(ImageProvider(WidgetArt.flame(ctx, sizeDp, FlameLevel.of(streak))), contentDescription = null,
-        modifier = GlanceModifier.size(sizeDp.dp, (sizeDp * 28f / 24f).dp))
+    val toggle = actionRunCallback<ToggleTrainAction>()
+    if (d.trained) Pill("✓ Entrené", p.act, p.onAct, toggle, modifier)
+    else when (d.info.kind) {
+        "gym" -> Pill("Empezar", p.act, p.onAct, openAt(ctx, "hoy"), modifier)
+        "sport" -> Pill("Ya jugué", p.act, p.onAct, toggle, modifier)
+        "class" -> Pill("Ya fui", p.act, p.onAct, toggle, modifier)
+        else -> Pill("Me moví igual", p.act, p.onAct, toggle, modifier)
+    }
 }
 
 @Composable
-private fun Pill(text: String, done: Boolean, color: Color, p: Pal, action: androidx.glance.action.Action, modifier: GlanceModifier) {
-    Box(
-        modifier.height(40.dp).background(if (done) color else color.copy(alpha = 0.18f)).cornerRadius(20.dp).clickable(action),
-        contentAlignment = Alignment.Center,
-    ) { Label(text, if (done) Color(0xFF0E0F12) else if (p.light) Color(0xFF0E0F12) else color, 13, bold = true) }
-}
-
-@Composable
-private fun WeekRow(d: WData, p: Pal, height: Int = 30, labels: Boolean = true) {
-    Row(GlanceModifier.fillMaxWidth()) {
-        d.streak.week.forEachIndexed { i, dot ->
-            if (i > 0) Spacer(GlanceModifier.width(4.dp))
-            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                val bg = when {
-                    dot.trained || dot.shield -> p.accent
-                    dot.rest -> p.inner
-                    else -> p.line
+private fun WeekRow(d: WData, p: Pal, dot: Dp = 28.dp) {
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        d.streak.week.forEach { x ->
+            Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                val done = x.trained || x.shield
+                Box(GlanceModifier.size(dot).background(if (done) p.act else if (x.isToday) p.fg else p.inner).cornerRadius(dot / 2), contentAlignment = Alignment.Center) {
+                    Label(x.label, if (done) p.onAct else if (x.isToday) p.bgText else p.fg, 12, bold = true)
                 }
-                Box(GlanceModifier.fillMaxWidth().height(height.dp).background(bg).cornerRadius(9.dp), contentAlignment = Alignment.Center) {
-                    if (height >= 24) Label(if (dot.trained) "✓" else if (dot.rest) "·" else "", if (dot.trained) Color(0xFF0E0F12) else p.sub, 11, bold = true)
-                }
-                if (labels) Label(dot.label, if (dot.isToday) p.fg else p.sub, 10, bold = dot.isToday)
             }
         }
     }
 }
+
+private fun title(d: WData) = if (d.trained) "Día cumplido" else d.info.title.substringBefore(" · ")
+private fun detail(d: WData) = listOf(d.info.title.substringAfter(" · ", ""), d.info.detail).filter { it.isNotBlank() }.joinToString(". ")
 
 // ─────────────────────────── Widgets ───────────────────────────
 
-/** Llama · 2×2 */
+/** Racha · 2×2: Pudo con tus días seguidos */
 class StreakWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val p = Pal(LocalContext.current, d.style)
-            Column(
-                GlanceModifier.fillMaxSize().card(p).padding(10.dp).clickable(openApp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FlameImg(d.streak.train, 44f)
-                Num("${d.streak.train}", 38f, p.fg)
-                Label(FlameLevel.of(d.streak.train).label, p.sub, 11, bold = true)
+            val p = Pal(LocalContext.current, d.style); val s = LocalSize.current; val side = minOf(s.width.value, s.height.value)
+            Box(GlanceModifier.fillMaxSize().background(ImageProvider(p.warm(d.pudo)), ContentScale.FillBounds).cornerRadius(26.dp).clickable(openApp), contentAlignment = Alignment.BottomEnd) {
+                PudoImg(d.pudo, (side * 0.72f).dp)
+                Column(GlanceModifier.fillMaxSize().padding(start = 14.dp, top = 12.dp)) {
+                    Num("${d.streak.train}", (side * 0.27f).coerceIn(30f, 56f), ink)
+                    Label(if (d.streak.train == 1) "día de racha" else "días de racha", ink, 12, bold = true)
+                }
             }
         }
     }
 }
 
-/** Hoy · 4×2: rutina del día y botones rápidos */
+/** Hoy · 4×2: lo que toca, con Pudo y dos botones */
 class DualWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val p = Pal(LocalContext.current, d.style)
-            val trained = d.day?.trained == true; val ate = d.day?.ateWell == true
-            Column(GlanceModifier.fillMaxSize().card(p).padding(14.dp)) {
-                Row(GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.Top) {
-                    Column(GlanceModifier.defaultWeight()) {
-                        Label(if (d.info.kind == "sport") "HOY JUEGAS" else "HOY TOCA", p.accent, 11, bold = true)
-                        Label(d.info.title, p.fg, 16, bold = true)
-                        Label(d.info.detail, p.sub, 12)
+            val p = Pal(LocalContext.current, d.style); val h = LocalSize.current.height.value
+            val pudo = (h * 0.76f).coerceIn(84f, 170f)
+            Box(GlanceModifier.fillMaxSize().card(p), contentAlignment = Alignment.TopEnd) {
+                PudoImg(d.pudo, pudo.dp)
+                Column(GlanceModifier.fillMaxSize().padding(14.dp)) {
+                    Column(GlanceModifier.fillMaxWidth().defaultWeight().padding(end = (pudo * 0.82f).dp).clickable(openApp)) {
+                        Label(title(d), p.fg, 18, bold = true, maxLines = 2)
+                        Label(if (d.trained) d.line else detail(d), p.sub, 12, maxLines = 2)
                     }
-                    Num("${d.streak.train}", 28f, p.accent)
-                }
-                Spacer(GlanceModifier.defaultWeight())
-                if (trained && ate) {
-                    Box(GlanceModifier.fillMaxWidth().height(40.dp).background(p.accent.copy(alpha = 0.22f)).cornerRadius(14.dp), contentAlignment = Alignment.Center) {
-                        Label("Día perfecto. ¡Eso es forjar!", p.fg, 14, bold = true)
-                    }
-                } else {
                     Row(GlanceModifier.fillMaxWidth()) {
-                        Pill(if (trained) "✓ Entrené" else "Entrené", trained, p.accent, p, actionRunCallback<ToggleTrainAction>(), GlanceModifier.defaultWeight())
+                        MainPill(d, p, GlanceModifier.defaultWeight())
                         Spacer(GlanceModifier.width(8.dp))
-                        Pill(if (ate) "✓ Comí sano" else "Comí sano", ate, p.lime, p, actionRunCallback<ToggleFoodAction>(), GlanceModifier.defaultWeight())
+                        Pill(if (d.ate) "✓ Comí sano" else "Comí sano", if (d.ate) p.lime else p.inner, if (d.ate) p.onLime else p.fg, actionRunCallback<ToggleFoodAction>(), GlanceModifier.defaultWeight())
                     }
                 }
             }
@@ -205,43 +245,38 @@ class DoubleWidget : GlanceAppWidget() {
         val d = load(context)
         provideContent {
             val p = Pal(LocalContext.current, d.style)
-            val trained = d.day?.trained == true; val ate = d.day?.ateWell == true
-            Column(GlanceModifier.fillMaxSize().card(p)) {
-                HalfRow("${d.streak.train}", "entreno", trained, p.accent, p, actionRunCallback<ToggleTrainAction>(), GlanceModifier.defaultWeight())
-                Box(GlanceModifier.fillMaxWidth().height(1.dp).background(p.line)) {}
-                HalfRow("${d.streak.food}", "sin chatarra", ate, p.lime, p, actionRunCallback<ToggleFoodAction>(), GlanceModifier.defaultWeight())
+            Column(GlanceModifier.fillMaxSize().card(p).padding(12.dp)) {
+                Half("${d.streak.train}", "entreno", d.trained, p.act, p.onAct, p, actionRunCallback<ToggleTrainAction>(), GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.height(8.dp))
+                Half("${d.streak.food}", "comida sana", d.ate, p.lime, p.onLime, p, actionRunCallback<ToggleFoodAction>(), GlanceModifier.defaultWeight())
             }
         }
     }
 }
 
 @Composable
-private fun HalfRow(num: String, label: String, done: Boolean, color: Color, p: Pal, action: androidx.glance.action.Action, modifier: GlanceModifier) {
+private fun Half(num: String, label: String, done: Boolean, on: ColorProvider, onText: ColorProvider, p: Pal, action: Action, modifier: GlanceModifier) {
     Row(
-        modifier.fillMaxWidth().background(if (done) color.copy(alpha = 0.18f) else Color.Transparent).padding(horizontal = 14.dp).clickable(action),
+        modifier.fillMaxWidth().background(if (done) on else p.inner).cornerRadius(22.dp).padding(horizontal = 14.dp).clickable(action),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(GlanceModifier.size(32.dp).background(if (done) color else p.line).cornerRadius(16.dp), contentAlignment = Alignment.Center) {
-            if (done) Label("✓", Color(0xFF0E0F12), 15, bold = true)
-        }
-        Spacer(GlanceModifier.width(10.dp))
-        Column {
-            Num(num, 26f, p.fg)
-            Label(label, p.sub, 11)
-        }
+        Num(num, 26f, if (done) onText else p.fg)
+        Spacer(GlanceModifier.width(6.dp))
+        Label(if (done) "✓ $label" else label, if (done) onText else p.fg, 12, bold = true, maxLines = 2)
     }
 }
 
 /** Semana · 4×1 */
 class WeekWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val p = Pal(LocalContext.current, d.style)
-            Row(GlanceModifier.fillMaxSize().card(p, 22).padding(horizontal = 14.dp, vertical = 8.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-                Num("${d.streak.train}", 28f, p.accent)
-                Spacer(GlanceModifier.width(10.dp))
-                Box(GlanceModifier.defaultWeight()) { WeekRow(d, p, 26) }
+            val p = Pal(LocalContext.current, d.style); val s = LocalSize.current; val pudo = s.height.value.coerceIn(48f, 84f)
+            Row(GlanceModifier.fillMaxSize().card(p, 24).padding(start = 4.dp, end = 10.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
+                PudoImg(d.pudo, pudo.dp)
+                Spacer(GlanceModifier.width(4.dp))
+                Box(GlanceModifier.defaultWeight()) { WeekRow(d, p, ((s.width.value - pudo - 18f) / 7f - 4f).coerceIn(20f, 34f).dp) }
             }
         }
     }
@@ -254,34 +289,32 @@ class WaterWidget : GlanceAppWidget() {
         provideContent {
             val ctx = LocalContext.current
             val p = Pal(ctx, d.style)
-            Row(GlanceModifier.fillMaxSize().card(p, 22).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.fillMaxSize().card(p, 24).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(ImageProvider(WidgetArt.drop(ctx, 26f, d.waterMl / d.waterGoal.toFloat())), null, GlanceModifier.size(26.dp, 30.dp))
                 Spacer(GlanceModifier.width(8.dp))
                 Column(GlanceModifier.defaultWeight().clickable(openApp)) {
                     Num(d.water.amount(d.waterMl), 18f, p.fg)
                     Label("de ${d.water.amount(d.waterGoal)}", p.sub, 11)
                 }
-                Box(GlanceModifier.size(38.dp).background(Color(0xFF5DA9FF)).cornerRadius(19.dp).clickable(actionRunCallback<AddWaterAction>()), contentAlignment = Alignment.Center) {
-                    Label("+", Color(0xFF0E0F12), 20, bold = true)
+                Box(GlanceModifier.size(40.dp).background(p.fg).cornerRadius(20.dp).clickable(actionRunCallback<AddWaterAction>()), contentAlignment = Alignment.Center) {
+                    Label("+", p.bgText, 21, bold = true)
                 }
             }
         }
     }
 }
 
-/** Mini · 1×1: logo con tu racha */
+/** Mini · 1×1: Pudo y tu racha */
 class MiniWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val ctx = LocalContext.current
-            val p = Pal(ctx, d.style)
-            val done = listOf(d.day?.trained == true, d.day?.ateWell == true, d.waterMl >= d.waterGoal).count { it }
-            Box(GlanceModifier.fillMaxSize().card(p, 22).clickable(openApp), contentAlignment = Alignment.Center) {
-                Image(ImageProvider(WidgetArt.ring(ctx, 58f, done / 3f, p.accent.toArgb(), p.line.toArgb())), null, GlanceModifier.size(58.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Num("${d.streak.train}", 20f, p.fg)
-                    Label("$done/3", p.sub, 9, bold = true)
+            val p = Pal(LocalContext.current, d.style); val s = LocalSize.current
+            Box(GlanceModifier.fillMaxSize().background(ImageProvider(p.warm(d.pudo)), ContentScale.FillBounds).cornerRadius(22.dp).clickable(openApp), contentAlignment = Alignment.Center) {
+                PudoImg(d.pudo, minOf(s.width.value, s.height.value).coerceIn(44f, 110f).dp)
+                Box(GlanceModifier.fillMaxSize().padding(5.dp), contentAlignment = Alignment.BottomEnd) {
+                    Box(GlanceModifier.height(20.dp).background(ColorProvider(Color.White)).cornerRadius(10.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Label("${d.streak.train}", ink, 12, bold = true) }
                 }
             }
         }
@@ -290,20 +323,20 @@ class MiniWidget : GlanceAppWidget() {
 
 /** Ánimo · 4×1: eliges sin abrir la app */
 class MoodWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val ctx = LocalContext.current
-            val p = Pal(ctx, d.style)
-            val colors = listOf(0xFF5DA9FF, 0xFFB78CFF, 0xFFFFB23F, 0xFF9BE15D, 0xFFFF6A2B)
-            val mood = d.day?.mood ?: 0
-            Row(GlanceModifier.fillMaxSize().card(p, 22).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val p = Pal(LocalContext.current, d.style); val s = LocalSize.current
+            val mood = d.day?.mood ?: 0; val face = minOf(s.width.value / 5f - 6f, s.height.value - 26f).coerceIn(34f, 72f)
+            Row(GlanceModifier.fillMaxSize().card(p, 24).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 (1..5).forEach { m ->
-                    val c = Color(colors[m - 1])
-                    Box(GlanceModifier.defaultWeight().fillMaxHeight().clickable(actionRunCallback<SetMoodAction>(actionParametersOf(MoodKey to m))), contentAlignment = Alignment.Center) {
-                        Box(GlanceModifier.size(50.dp).background(if (m == mood) c.copy(alpha = 0.25f) else p.inner).cornerRadius(25.dp), contentAlignment = Alignment.Center) {
-                            Image(ImageProvider(WidgetArt.face(ctx, 32f, m, (if (m == mood) c else p.sub).toArgb())), MoodRules.labels[m - 1], GlanceModifier.size(32.dp))
-                        }
+                    Column(
+                        GlanceModifier.defaultWeight().fillMaxHeight().background(if (m == mood) p.numDeep else ColorProvider(Color.Transparent)).cornerRadius(18.dp).clickable(actionRunCallback<SetMoodAction>(actionParametersOf(MoodKey to m))),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PudoImg(PudoRules.faces[m - 1], face.dp)
+                        Label(MoodRules.labels[m - 1], if (m == mood) p.num else p.sub, 10, bold = true)
                     }
                 }
             }
@@ -311,20 +344,19 @@ class MoodWidget : GlanceAppWidget() {
     }
 }
 
-/** Coach · 4×2: frase del día según tu ánimo */
+/** Pudo · 4×2: su frase del día y el consejo del coach */
 class CoachWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val ctx = LocalContext.current
-            val p = Pal(ctx, d.style)
-            val mood = d.day?.mood ?: 0
-            Row(GlanceModifier.fillMaxSize().card(p).padding(16.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(WidgetArt.logo(ctx, 56f, p.theme.gradient)), null, GlanceModifier.size(56.dp))
-                Spacer(GlanceModifier.width(14.dp))
+            val p = Pal(LocalContext.current, d.style); val s = LocalSize.current
+            Row(GlanceModifier.fillMaxSize().card(p).padding(end = 14.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
+                PudoImg(d.pudo, minOf(s.height.value, s.width.value * 0.44f).coerceIn(90f, 190f).dp)
                 Column(GlanceModifier.defaultWeight()) {
-                    Label("TU COACH" + if (mood > 0) " · ${MoodRules.labels[mood - 1].uppercase()}" else "", p.accent, 11, bold = true)
-                    Label(d.coach, p.fg, 15, bold = true, maxLines = 4)
+                    Label(d.line, p.fg, 16, bold = true, maxLines = 3)
+                    Spacer(GlanceModifier.height(4.dp))
+                    Label(d.coach, p.sub, 12, maxLines = 4)
                 }
             }
         }
@@ -333,52 +365,47 @@ class CoachWidget : GlanceAppWidget() {
 
 /** Panel completo · 4×4 */
 class PanelWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val d = load(context)
         provideContent {
-            val ctx = LocalContext.current
-            val p = Pal(ctx, d.style)
-            val trained = d.day?.trained == true; val ate = d.day?.ateWell == true
-            Column(GlanceModifier.fillMaxSize().card(p, 30).padding(16.dp)) {
+            val p = Pal(LocalContext.current, d.style); val h = LocalSize.current.height.value
+            Column(GlanceModifier.fillMaxSize().card(p, 30).padding(14.dp)) {
                 Row(GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
+                    PudoImg(d.pudo, (h * 0.34f).coerceIn(84f, 140f).dp)
+                    Spacer(GlanceModifier.width(6.dp))
                     Column(GlanceModifier.defaultWeight()) {
-                        Label(if (d.name.isNotBlank()) "Hola, ${d.name}" else "Hola", p.fg, 18, bold = true)
-                        Label(if (trained && ate) "Día perfecto" else "Lo más importante de hoy", p.sub, 12)
+                        Label(if (d.trained) "Día cumplido" else if (d.name.isNotBlank()) "Hola, ${d.name}" else "Hola", p.fg, 19, bold = true)
+                        Label(d.line, p.sub, 13, maxLines = 2)
+                        if (!d.trained) Label("Hoy: ${title(d).replaceFirstChar { it.lowercase() }}", p.num, 13, bold = true, maxLines = 2)
                     }
-                    Image(ImageProvider(WidgetArt.logo(ctx, 38f, p.theme.gradient)), null, GlanceModifier.size(38.dp))
                 }
-                Spacer(GlanceModifier.height(10.dp))
+                Spacer(GlanceModifier.height(8.dp))
                 Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                    BigTile("${d.streak.train}", "días entrenando", if (trained) "✓ ENTRENÉ" else "MARCAR: ENTRENÉ", trained, p.accent, p,
-                        actionRunCallback<ToggleTrainAction>(), GlanceModifier.defaultWeight())
+                    Tile("${d.streak.train}", "de racha", p.numDeep, p.num, p, GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
-                    BigTile("${d.streak.food}", "días sin chatarra", if (ate) "✓ COMÍ SANO" else "MARCAR: COMÍ SANO", ate, p.lime, p,
-                        actionRunCallback<ToggleFoodAction>(), GlanceModifier.defaultWeight())
+                    Tile("${d.active}/${d.goal}", "días", p.inner, p.fg, p, GlanceModifier.defaultWeight())
+                    Spacer(GlanceModifier.width(8.dp))
+                    Tile("${d.streak.food}", if (d.ate) "✓ comida sana" else "comida sana", p.limeDeep, p.lime, p, GlanceModifier.defaultWeight().clickable(actionRunCallback<ToggleFoodAction>()))
                 }
                 Spacer(GlanceModifier.height(10.dp))
-                Row(GlanceModifier.fillMaxWidth().background(p.inner).cornerRadius(16.dp).padding(10.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(GlanceModifier.defaultWeight()) {
-                        Label(if (d.info.kind == "sport") "HOY JUEGAS" else "HOY TOCA", p.accent, 10, bold = true)
-                        Label(d.info.title, p.fg, 13, bold = true)
-                    }
-                    Label("Agua ${d.water.amount(d.waterMl)}", p.sub, 12)
-                }
+                WeekRow(d, p)
                 Spacer(GlanceModifier.height(10.dp))
-                WeekRow(d, p, 10, labels = false)
+                Row(GlanceModifier.fillMaxWidth()) {
+                    MainPill(d, p, GlanceModifier.defaultWeight())
+                    Spacer(GlanceModifier.width(8.dp))
+                    Pill("+ Agua, ${d.water.amount(d.waterMl)}", p.inner, p.fg, actionRunCallback<AddWaterAction>(), GlanceModifier.defaultWeight())
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BigTile(num: String, caption: String, cta: String, done: Boolean, color: Color, p: Pal, action: androidx.glance.action.Action, modifier: GlanceModifier) {
-    Column(
-        modifier.fillMaxHeight().background(if (done) color.copy(alpha = 0.2f) else p.inner).cornerRadius(20.dp).padding(12.dp).clickable(action),
-    ) {
-        Label(cta, color, 10, bold = true)
-        Spacer(GlanceModifier.defaultWeight())
-        Num(num, 34f, p.fg)
-        Label(caption, p.sub, 11)
+private fun Tile(num: String, caption: String, bg: ColorProvider, fg: ColorProvider, p: Pal, modifier: GlanceModifier) {
+    Column(modifier.fillMaxHeight().background(bg).cornerRadius(20.dp).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+        Num(num, 28f, fg)
+        Label(caption, p.fg, 11, center = true)
     }
 }
 
@@ -427,14 +454,14 @@ class PanelWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWi
 data class WidgetEntry(val name: String, val size: String, val receiver: Class<*>)
 
 val WidgetCatalog = listOf(
-    WidgetEntry("Llama", "2×2", StreakWidgetReceiver::class.java),
+    WidgetEntry("Racha", "2×2", StreakWidgetReceiver::class.java),
     WidgetEntry("Doble racha", "2×2", DoubleWidgetReceiver::class.java),
     WidgetEntry("Hoy", "4×2", DualWidgetReceiver::class.java),
     WidgetEntry("Semana", "4×1", WeekWidgetReceiver::class.java),
     WidgetEntry("Agua", "2×1", WaterWidgetReceiver::class.java),
     WidgetEntry("Mini", "1×1", MiniWidgetReceiver::class.java),
     WidgetEntry("Ánimo", "4×1", MoodWidgetReceiver::class.java),
-    WidgetEntry("Coach", "4×2", CoachWidgetReceiver::class.java),
+    WidgetEntry("Pudo", "4×2", CoachWidgetReceiver::class.java),
     WidgetEntry("Panel completo", "4×4", PanelWidgetReceiver::class.java),
 )
 

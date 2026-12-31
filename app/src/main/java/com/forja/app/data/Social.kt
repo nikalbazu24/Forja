@@ -449,6 +449,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
                     .setSmallIcon(R.drawable.ic_launcher_mono)
                     .setContentTitle(if (n.kind == "duelo") "¡Duelo!" else "¡Ánimo!")
                     .setContentText(text)
+                    .setLargeIcon(com.forja.app.ui.components.PudoArt.portrait(context, if (n.kind == "duelo") com.forja.app.domain.PudoMood.STRONG else com.forja.app.domain.PudoMood.PROUD))
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setContentIntent(pi).setAutoCancel(true).build()
                 runCatching { NotificationManagerCompat.from(context).notify(100 + (n.id % 1000).toInt(), notification) }

@@ -58,7 +58,7 @@ fun ProgressScreen(nav: NavController) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(top = 12.dp, bottom = 28.dp + com.forja.app.ui.theme.LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tu progreso", style = MaterialTheme.typography.headlineLarge)
         if (s.sessions.isEmpty()) {
-            Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
+            Empty(Icons.Rounded.BarChart, "Aquí verás tu avance", pudo = com.forja.app.domain.PudoMood.READY, text = "Cuando registres tu primer entrenamiento, aquí verás crecer tus semanas, tu fuerza y tus logros.", "Ver qué toca hoy") { com.forja.app.work.DeepLink.route = "inicio" }
             return@Column
         }
         val w = weeks[pick]
@@ -247,9 +247,9 @@ private fun TrendLine(points: List<Pair<Long, Float>>, modifier: Modifier) {
 
 /** Pantalla sin datos: explica qué falta y qué hacer. */
 @Composable
-fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {
+fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, action: String? = null, pudo: com.forja.app.domain.PudoMood? = null, onAction: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, tint = Fx.Blue, modifier = Modifier.size(56.dp))
+        if (pudo != null) com.forja.app.ui.components.Pudo(pudo, Modifier.size(170.dp), moving = true) else Icon(icon, null, tint = Fx.Blue, modifier = Modifier.size(56.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft, textAlign = TextAlign.Center)
         if (action != null) PrimaryButton(action, Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onAction)
