@@ -591,6 +591,7 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     // Si hoy elegiste hacerla en casa, se usa esa versión (ya viene ajustada por lesiones y clases).
     val planB by remember { repo.planBToday.map { it ?: noPlanB } }.collectAsState(initial = null)
     var guided by rememberSaveable { mutableStateOf(false) }
+    val daySwaps by repo.daySwaps.collectAsState(initial = null)
     val home = planB?.takeIf { it.kind == com.forja.app.domain.PlanB.HOME && it.index == dayIndex }?.home
     val raw = home ?: plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
     if (raw == null || prof == null || hurt == null || planB == null || daySwaps == null) {
@@ -602,7 +603,6 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
         com.forja.app.domain.MoodRules.apply(d, adaptation).let { x -> if (daySwaps!!.first == dayIndex) applySwaps(x, daySwaps!!.second) else x }
     }
     val state by repo.workout.collectAsState(initial = null)
-    val daySwaps by repo.daySwaps.collectAsState(initial = null)
     if (guided && (day.warmup + day.main + day.cooldown).isNotEmpty()) GuidedWorkout(sessionDay(day, state), onList = { guided = false }, onExit)
     else {
         // El plan en casa solo existe para el día de hoy.

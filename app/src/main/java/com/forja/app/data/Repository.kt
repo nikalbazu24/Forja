@@ -234,7 +234,7 @@ class ForjaRepository(
     }
 
     /** (día de la rutina, cambios) que valen solo por hoy. */
-    val daySwaps: Flow<Pair<Int, Map<String, String>>> get() = settings.daySwaps.map(::parseSwaps)
+    val daySwaps: Flow<Pair<Int, Map<String, String>>> by lazy { settings.daySwaps.map(::parseSwaps) }
 
     private suspend fun saveSwaps(index: Int, m: Map<String, String>) =
         settings.setDaySwaps((listOf(today().toEpochDay().toString(), index.toString()) + m.map { "${it.key}>${it.value}" }).joinToString(";"))
