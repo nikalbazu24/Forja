@@ -39,4 +39,5 @@ jobs:
           cd out && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm shots
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-pruebas
       - name: En rojo si algo falló (el detalle está en log.txt)
-        run: if grep -qE "^e: |BUILD FAILED" out/log.txt; then grep -E "^e: |FALLA|BUILD" out/log.txt; exit 1; fi
+        run: |
+          if grep -qE "^e: |BUILD FAILED" out/log.txt; then grep -E "^e: |FALLA|BUILD" -A3 out/log.txt; exit 1; fi
