@@ -267,7 +267,7 @@ class AppTest {
     @Config(qualifiers = "w384dp-h810dp-xxhdpi") @Test fun storeTabs() { storeSeed(); show("tienda_inicio", act = {
         listOf("Comida", "Progreso", "Coach").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("tienda_" + l.lowercase()) }
     }) { MainTabs(rememberNavController()) } }
-    @Config(qualifiers = "w384dp-h832dp-xxhdpi") @Test fun storeWorkout() { storeSeed(); val idx = runBlocking { repo.resolvedToday().index }; show("tienda_x", act = {
+    @Config(qualifiers = "w384dp-h884dp-xxhdpi") @Test fun storeWorkout() { storeSeed(); val idx = runBlocking { repo.resolvedToday().index }; show("tienda_x", act = {
         rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Parte principal").performScrollTo(); snap("tienda_sesion") }) { WorkoutScreen(idx) {} } }
     @Config(qualifiers = "w384dp-h810dp-xxhdpi") @Test fun storeTeam() {
         storeSeed()
@@ -310,7 +310,7 @@ class AppTest {
         show("registro_eliminar", c = { DiaryScreen {} })
         rule.onAllNodesWithText("${today.dayOfMonth}").onLast().performClick(); snap("registro_hoy")
         rule.onNodeWithContentDescription("Eliminar Tren inferior").performScrollTo().performClick(); snap("registro_confirmar")
-        rule.onNodeWithText("Eliminar").performClick(); snap("registro_eliminado")
+        rule.onNodeWithText("Eliminar").performScrollTo().performClick(); snap("registro_eliminado")
         assertTrue(runBlocking { repo.dayFlow().first() }!!.trained.not()); assertTrue(runBlocking { repo.setsToday() }.isEmpty())
         assertTrue(runBlocking { repo.sessionsBetween(today, today) }.isEmpty())
     }
@@ -340,7 +340,8 @@ class AppTest {
                 assertEquals(1, done.main.size); assertEquals(3, done.main[0].sets)
             }
             show("compartir_inicio", c = { HomeScreen(rememberNavController()) {} })
-            rule.onNodeWithText("Compartir mi rutina de hoy").performScrollTo().performClick(); snap("compartir_hoja")
+            rule.onNodeWithText("Compartir mi rutina de hoy").performScrollTo().performClick()
+            repeat(20) { if (rule.onAllNodesWithText("Cami").fetchSemanticsNodes().isEmpty()) snap("x") }; snap("compartir_hoja")
             rule.onNodeWithText("Cami").performClick(); snap("compartir_enviada"); rule.onNodeWithText("Enviada a Cami").assertExists()
             val sent = synchronized(calls) { calls.last { it.first == "forja_duo_invite" }.second }
             assertTrue(sent, "\"done\":true" in sent && ex.exerciseId in sent && "35" !in sent && "weight" !in sent)
