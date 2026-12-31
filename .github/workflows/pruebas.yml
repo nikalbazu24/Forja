@@ -17,7 +17,9 @@ jobs:
         with: { path: app/build/robolectric, key: robolectric-14-15 }
       - run: chmod +x gradlew && [ "$(ls app/build/robolectric/*.jar 2>/dev/null | wc -l)" = 2 ] || for i in 1 2 3 4 5 6; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 60; done
       # También compila la versión para Google Play, que tiene su propio código.
-      - run: ./gradlew -PforjaNativeAi=false :app:testGithubDebugUnitTest :app:compilePlayDebugKotlin :app:processPlayReleaseMainManifest --continue --stacktrace > test-log.txt 2>&1 || true
+      - run: |
+          ./gradlew -PforjaNativeAi=false :app:testGithubDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
+          ./gradlew -PforjaNativeAi=false :app:compilePlayDebugKotlin :app:processPlayReleaseMainManifest --continue --stacktrace >> test-log.txt 2>&1 || true
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
           grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true
