@@ -168,7 +168,8 @@ object SocialApi {
 
 // ─────────────────────────── Repositorio de amigos ───────────────────────────
 
-private val Context.socialStore by preferencesDataStore(name = "forja_social")
+private val Context.rawSocial by preferencesDataStore(name = "forja_social")
+private val Context.socialStore get() = SafeStore(rawSocial)
 
 class SocialRepository(private val context: Context, private val repo: ForjaRepository) {
     private object K {

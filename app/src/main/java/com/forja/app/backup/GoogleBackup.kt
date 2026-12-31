@@ -45,7 +45,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-private val Context.backupStore by preferencesDataStore(name = "forja_backup")
+private val Context.rawBackup by preferencesDataStore(name = "forja_backup")
+private val Context.backupStore get() = com.forja.app.data.SafeStore(rawBackup)
 
 @Serializable
 data class BackupData(
