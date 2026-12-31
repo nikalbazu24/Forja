@@ -138,6 +138,7 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
     var send by remember { mutableStateOf<SessionEntry?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         send?.let { x -> SendRoutineSheet(x) { send = null } }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (date == today) "Hoy" else date.format(dayFmt).cap(), style = MaterialTheme.typography.headlineSmall)
             Text(if (editable) "Puedes marcar y corregir los últimos 14 días. Tu racha se recalcula sola." else "Este día ya quedó cerrado: solo se pueden cambiar los últimos 14 días.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             val done = sessions.orEmpty()
