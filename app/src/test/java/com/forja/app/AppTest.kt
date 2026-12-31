@@ -120,7 +120,7 @@ class AppTest {
         runBlocking { repo.logSession(SessionType.CARDIO, "Caminata", 20, 4, ""); repo.closeSurvey() }; assertNull("se celebra una vez al día", repo.party.value)
     }
 
-    @OptIn(androidx.glance.ExperimentalGlanceApi::class)
+    @OptIn(androidx.glance.ExperimentalGlanceApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     private fun widgetWall(name: String, style: WidgetStyle) {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         runBlocking { repo.settings.setWidgetStyle(style) }
@@ -134,7 +134,7 @@ class AppTest {
             }
         })
     }
-    @OptIn(androidx.glance.ExperimentalGlanceApi::class)
+    @OptIn(androidx.glance.ExperimentalGlanceApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     private suspend fun androidx.glance.appwidget.GlanceAppWidget.composeForTest(ctx: Context, x: Int, y: Int): android.widget.RemoteViews =
         this.compose(ctx, size = androidx.compose.ui.unit.DpSize(x.dp, y.dp))
     @Test fun widgetsLight() { seed(); widgetWall("widgets_claro", WidgetStyle(background = 1)) }
