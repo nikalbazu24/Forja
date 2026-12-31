@@ -1,0 +1,20 @@
+name: Pudo, juntar
+# Arma las imágenes de la app con los cuadros de la última acción «Pudo» y las deja en la rama ci-pudo.
+on:
+  push:
+    branches: [arte-pudo]
+    paths: ['.github/workflows/pudo-juntar.yml']
+permissions: { contents: write, actions: read }
+env: { CUADROS: '52990720215' }
+jobs:
+  juntar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: hd, run-id: '${{ env.CUADROS }}', github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - run: pip install -q pillow && python arte/pudo/juntar.txt
+      - run: |
+          mkdir -p sale/muestra && cp hd/pudo-*/H_*_06.png hd/pudo-*/H_*_18.png sale/muestra/
+          cd sale && git init -q -b ci-pudo && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pudo en alta"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-pudo

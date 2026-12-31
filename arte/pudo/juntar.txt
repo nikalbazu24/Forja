@@ -1,0 +1,9 @@
+import os; [os.makedirs(d,exist_ok=True) for d in ("sale/res/drawable-nodpi","sale/assets/pudo")]
+import glob,os; from PIL import Image
+R='sale/'; D='hd/pudo-'
+ms={'pena':104,'sueno':108,'ojo':83,'cuidado':75,'orgullo':47,'listo':65,'fuerte':65,'comida':75}
+for m,t in ms.items():
+    s=Image.open(D+m+f'/HP_{m}.png').convert('RGBA'); print(m,s.size,end=' ')
+    s.save(R+f'res/drawable-nodpi/pudo_{m}.webp',quality=88,method=6); s.resize((512,512),Image.LANCZOS).save(R+f'res/drawable-nodpi/pudo_s_{m}.webp',quality=90,method=6)
+    f=[Image.open(x).convert('RGBA') for x in sorted(glob.glob(D+m+f'/H_{m}_*.png'))]; assert len(f)==24,(m,len(f))
+    o=R+f'assets/pudo/{m}.webp'; f[0].save(o,save_all=True,append_images=f[1:],duration=t,loop=0,quality=80,method=4,disposal=2,background=(0,0,0,0)); print(f[0].size,os.path.getsize(o)//1024,'KB')

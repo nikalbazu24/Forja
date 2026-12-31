@@ -2,6 +2,7 @@ name: Pudo
 on:
   push:
     branches: [arte-pudo]
+    paths: ['arte/pudo/*.py']
 jobs:
   render:
     runs-on: ubuntu-latest
