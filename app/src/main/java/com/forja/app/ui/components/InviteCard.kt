@@ -38,7 +38,7 @@ object InviteCard {
             c.drawText(s, x, y, p)
         }
         val ink = 0xFF18181B.toInt(); val soft = 0xFF3B3C43.toInt(); val ember = 0xFFBE3A15.toInt()
-        text(if (name.isBlank()) "Te invito a mi equipo" else "$name te invita a su equipo", 72f, 132f, 40f, semi, soft, 560f)
+        text(if (name.isBlank()) "Te invito a Forja" else "$name te invita a Forja", 72f, 132f, 40f, semi, soft, 560f)
         text("Entrena", 72f, 232f, 96f, stencil, ink, 560f); text("conmigo", 72f, 326f, 96f, stencil, ink, 560f)
         // Pudo se asoma por detrás de la tarjeta.
         BitmapFactory.decodeResource(context.resources, R.drawable.pudo_listo)?.let { b ->

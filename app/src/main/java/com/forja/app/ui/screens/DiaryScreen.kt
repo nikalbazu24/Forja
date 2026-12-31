@@ -136,17 +136,17 @@ private fun DaySheet(date: LocalDate, entry: DayEntry?, onDismiss: () -> Unit) {
     var why by remember { mutableStateOf(entry?.foodWhy.orEmpty().split(",").filter { it.isNotBlank() }.toSet()) }
     var drop by remember { mutableStateOf<SessionEntry?>(null) }
     var send by remember { mutableStateOf<SessionEntry?>(null) }
-    send?.let { x -> SendRoutineSheet(x) { send = null } }
-    drop?.let { x ->
-        AlertDialog(
-            onDismissRequest = { drop = null }, containerColor = Fx.Surface,
-            title = { Text("¿Eliminar ${x.title}?") },
-            text = { Text("Se borra de ${if (date == today) "hoy" else "ese día"}" + (if (x.type == SessionType.ROUTINE.name) ", con sus series" else "") + ". Tu racha y tus marcas se recalculan.") },
-            confirmButton = { TextButton({ drop = null; scope.launch { repo.deleteSession(x); sessions = repo.sessionsBetween(date, date); if (sessions!!.isEmpty()) { none = true; pick.clear() } } }) { Text("Eliminar", color = Fx.Danger) } },
-            dismissButton = { TextButton({ drop = null }) { Text("Cancelar", color = Fx.Sub) } },
-        )
-    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
+        send?.let { x -> SendRoutineSheet(x) { send = null } }
+        drop?.let { x ->
+            AlertDialog(
+                onDismissRequest = { drop = null }, containerColor = Fx.Surface,
+                title = { Text("¿Eliminar ${x.title}?") },
+                text = { Text("Se borra de ${if (date == today) "hoy" else "ese día"}" + (if (x.type == SessionType.ROUTINE.name) ", con sus series" else "") + ". Tu racha y tus marcas se recalculan.") },
+                confirmButton = { TextButton({ drop = null; scope.launch { repo.deleteSession(x); sessions = repo.sessionsBetween(date, date); if (sessions!!.isEmpty()) { none = true; pick.clear() } } }) { Text("Eliminar", color = Fx.Danger) } },
+                dismissButton = { TextButton({ drop = null }) { Text("Cancelar", color = Fx.Sub) } },
+            )
+        }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (date == today) "Hoy" else date.format(dayFmt).cap(), style = MaterialTheme.typography.headlineSmall)
             Text(if (editable) "Puedes marcar y corregir los últimos 14 días. Tu racha se recalcula sola." else "Este día ya quedó cerrado: solo se pueden cambiar los últimos 14 días.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
