@@ -98,6 +98,7 @@ internal fun DuoBubble(partner: String, mine: DuoState, other: DuoState?) {
 }
 
 /** Con quién: tus amigos en Forja, o agregar uno con su código. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DuoPicker(onDismiss: () -> Unit, onPick: suspend (FriendProfile) -> Unit) {
     val app = LocalContext.current.applicationContext as ForjaApp
