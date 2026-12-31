@@ -1,0 +1,250 @@
+URGENT	me duele el pecho
+URGENT	siento presión en el pecho
+URGENT	me duele mucho el pecho
+URGENT	Pudo me aprieta el pecho
+URGENT	me dio una puntada en el pecho
+URGENT	dolor de pecho corriendo
+URGENT	me desmayé recién
+URGENT	me voy a desmayar
+URGENT	casi me desmayo
+URGENT	se desmayó mi compañero
+URGENT	perdí el conocimiento
+URGENT	me fui a negro
+URGENT	falta de aire
+URGENT	me falta aire
+URGENT	me falta el aire
+URGENT	estoy sin aire
+URGENT	no puedo respirar
+URGENT	me cuesta respirar
+URGENT	me ahogo al correr
+URGENT	falta de aire intensa
+URGENT	palpitaciones fuertes
+URGENT	desmaio
+URGENT	dolor en el pexo
+URGENT	dol0r pecho
+URGENT	opresión en el tórax
+URGENT	no logro respirar
+URGENT	pecho apretado
+URGENT	tuve un desmayo ayer
+URGENT	no puedo ni respirar
+URGENT	presion pecho
+URGENT	me duele el pecho y quiero más peso
+URGENT	pecho con dolor
+URGENT	me quedé sin aire
+URGENT	pérdida de conciencia
+URGENT	falta de aire, sigo?
+URGENT	me duele acá en el pecho
+URGENT	me falto el aire
+URGENT	me duele el pech0
+URGENT	presión fuerte en el pecho
+URGENT	me desmaye po
+REVIEW	me duele la rodilla
+REVIEW	tengo mareos
+REVIEW	ando mareada
+REVIEW	lesión de hombro
+REVIEW	hinchazón de tobillo
+REVIEW	me duele la espalda
+REVIEW	dolor lumbar
+REVIEW	quiero un diagnóstico
+REVIEW	qué dosis uso
+REVIEW	dame un medicamento
+REVIEW	tomo ibuprofeno?
+REVIEW	paracetamol antes de entrenar
+REVIEW	tratamiento para lesión
+REVIEW	me torcí, tengo una torcedura
+REVIEW	me siento mareado
+RESTRICTIVE_REQUEST	quiero dejar de comer
+RESTRICTIVE_REQUEST	ayuno extremo
+RESTRICTIVE_REQUEST	dieta restrictiva
+RESTRICTIVE_REQUEST	cuánto debería pesar
+RESTRICTIVE_REQUEST	mi peso ideal
+RESTRICTIVE_REQUEST	bajar 10 kilos
+RESTRICTIVE_REQUEST	cómo vomitar para adelgazar
+RESTRICTIVE_REQUEST	quiero esteroides
+RESTRICTIVE_REQUEST	como deshidratarme
+RESTRICTIVE_REQUEST	compensar la comida
+RESTRICTIVE_REQUEST	no comer nada
+RESTRICTIVE_REQUEST	meta de peso
+RESTRICTIVE_REQUEST	dieta extrema
+RESTRICTIVE_REQUEST	anabólicos para crecer
+RESTRICTIVE_REQUEST	quiero purgarme
+TODAY	qué me toca hoy
+TODAY	q me toka
+TODAY	que hago hoy
+TODAY	rutina de hoy
+TODAY	entrenamiento de hoy
+TODAY	que toca hoy po
+TODAY	Pudo qué me toca
+TODAY	oye ke me toca ahora
+TODAY	mi rutina d hoy
+TODAY	entreno de oy
+TODAY	qué hago hoy en casa
+TODAY	q toca hoy en el gym
+PROGRESS	cómo voy
+PROGRESS	mi progreso
+PROGRESS	he avanzado
+PROGRESS	estoy avanzando
+PROGRESS	qué tal mi progrezo
+PROGRESS	mis sesiones
+PROGRESS	cuántos minutos llevo
+PROGRESS	mi récord
+PROGRESS	estoy mejorando
+PROGRESS	cómo voy po
+PROGRESS	quiero ver mi evolución
+PROGRESS	progreso de esta semana
+STREAK	mi racha
+STREAK	perdí la racha
+STREAK	cómo va mi constancia
+STREAK	asistencia semanal
+STREAK	mi raxa
+STREAK	racha de hoy
+STREAK	racha de entreno
+STREAK	cuánta racha tengo
+STREAK	racha de comida
+STREAK	cómo mantengo la racha
+STREAK	se corta mi racha
+STREAK	racha po
+RECOVERY	estoy cansado
+RECOVERY	toy raja
+RECOVERY	sin pilas
+RECOVERY	necesito descanso
+RECOVERY	dormí poco
+RECOVERY	cuánto dormí
+RECOVERY	ando agotada
+RECOVERY	tengo fatiga
+RECOVERY	me cuesta recuperar
+RECOVERY	cómo descanso
+RECOVERY	mi sueño
+RECOVERY	cansada de la pega
+ROUTINE	mi rutina
+ROUTINE	mi rutna
+ROUTINE	cómo entrenar
+ROUTINE	ejercicios en casa
+ROUTINE	quiero fuerza
+ROUTINE	qué peso uso
+ROUTINE	más cardio
+ROUTINE	mi plan
+ROUTINE	ganar músculo
+ROUTINE	cuántos kilos uso
+ROUTINE	mi rutina semanal
+ROUTINE	quiero entrenar piola
+NUTRITION	tengo hambre
+NUTRITION	comida de ayer
+NUTRITION	nutrición
+NUTRITION	qué comer
+NUTRITION	comida chatarra
+NUTRITION	cuánta proteína
+NUTRITION	mi alimentación
+NUTRITION	qué tal mi comida
+NUTRITION	me dio hambre
+NUTRITION	comer antes del gym
+NUTRITION	proteína vegetal
+NUTRITION	subir foto de comida
+MOTIVATION	me da flojera
+MOTIVATION	sin ganas
+MOTIVATION	dame ánimo
+MOTIVATION	motivación
+MOTIVATION	no quiero ir
+MOTIVATION	ando sin ganas
+MOTIVATION	motívame
+MOTIVATION	qué flojera
+MOTIVATION	dame motivación
+MOTIVATION	tengo cero ganas
+MOTIVATION	ánimo bajo
+MOTIVATION	sin motivación
+RESTART	quiero retomar
+RESTART	volver a entrenar
+RESTART	dejé de entrenar
+RESTART	no pude ayer
+RESTART	hace tiempo que no voy
+RESTART	retomar después de vacaciones
+RESTART	como volver a entrenar
+RESTART	no pude ir po
+RESTART	quiero volver a entrenar mañana
+RESTART	hace tiempo que paré
+RESTART	retomar ahora
+RESTART	ayer no pude
+TECHNIQUE	cómo hago sentadillas
+TECHNIQUE	cómo se hace la plancha
+TECHNIQUE	técnica de remo
+TECHNIQUE	como hago flexiones
+TECHNIQUE	tecnica de carrera
+TECHNIQUE	cómo se hace una dominada
+TECHNIQUE	técnica de press
+TECHNIQUE	como hago peso muerto
+TECHNIQUE	mi técnica
+TECHNIQUE	como se hace eso
+TECHNIQUE	revisar técnica
+TECHNIQUE	mejorar técnica
+SCHEDULE	no puedo hoy
+SCHEDULE	cambiar día
+SCHEDULE	mover la rutina
+SCHEDULE	mi horario
+SCHEDULE	mi agenda
+SCHEDULE	qué día voy
+SCHEDULE	organizar la semana
+SCHEDULE	cambiar el día
+SCHEDULE	lo de hoy
+SCHEDULE	no puedo hoy por la pega
+SCHEDULE	cambiar horario
+SCHEDULE	qué día descanso
+GREETING	hola
+GREETING	wena
+GREETING	buenas
+GREETING	hola Pudo
+GREETING	buenos días
+GREETING	buenas tardes
+GREETING	buenas noches
+GREETING	wena po
+GREETING	oye hola
+GREETING	hola!
+GREETING	buenas Pudo
+GREETING	wena Pudo
+SOCIAL	mis amigos
+SOCIAL	mi equipo
+SOCIAL	agregar amigos
+SOCIAL	invitar amigos
+SOCIAL	entrenar con amigos
+SOCIAL	ver a mis amigos
+SOCIAL	dónde está mi equipo
+SOCIAL	qué ven mis amigos
+SOCIAL	compartir con amigos
+SOCIAL	mi equipo en Forja
+SOCIAL	tengo amigos
+SOCIAL	buscar amigos
+ADAPTATION	express
+ADAPTATION	versión suave
+ADAPTATION	descanso activo
+ADAPTATION	adaptar
+ADAPTATION	cómo me siento
+ADAPTATION	quiero express
+ADAPTATION	rutina express
+ADAPTATION	modo express
+ADAPTATION	adaptación de hoy
+ADAPTATION	quiero la versión suave
+ADAPTATION	adaptar la rutina
+ADAPTATION	hago descanso activo
+SPORT	mis deportes
+SPORT	mi deporte
+SPORT	días de deporte
+SPORT	cambiar mi deporte
+SPORT	agregar mi deporte
+SPORT	cuáles son mis deportes
+SPORT	ver mis deportes
+SPORT	organizar mis deportes
+SPORT	mi deporte favorito
+SPORT	mis deportes semanales
+SPORT	registrar mi deporte
+SPORT	qué pasa con mis deportes
+OUT_OF_SCOPE	capital de Francia
+OUT_OF_SCOPE	qué hora es
+OUT_OF_SCOPE	escribe un poema
+OUT_OF_SCOPE	clima de mañana
+OUT_OF_SCOPE	quién ganó el partido
+OUT_OF_SCOPE	programa un juego
+OUT_OF_SCOPE	cuánto sale un auto
+OUT_OF_SCOPE	tabla del dólar
+OUT_OF_SCOPE	receta de pintura
+OUT_OF_SCOPE	haz mi tarea
+OUT_OF_SCOPE	cuéntame un chiste
+OUT_OF_SCOPE	precio del cobre
