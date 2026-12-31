@@ -234,7 +234,7 @@ fun RoutineScreen(nav: NavController) {
                 )
                 s.classes.forEach { c -> ClassLine(c) { nav.navigate("classes") } }
                 injuries.firstOrNull()?.takeIf { s.kind == 1 }?.let { i ->
-                    InfoBox("Cambié los ejercicios que exigen ${com.forja.app.domain.InjuryRules.label(i)}.", color = Fx.Gold, title = "Rutina ajustada por tu lesión")
+                    InfoBox("Cambié los ejercicios que exigen ${com.forja.app.domain.InjuryRules.label(i)}.", color = Fx.Gold, title = "Rutina ajustada por tu molestia")
                 }
                 if (s.kind == 1 && s.day != null) ExerciseTabs(if (s.date == today && daySwaps.first == s.index) applySwaps(s.day, daySwaps.second) else s.day) { block, pos -> sheet = Triple(s.index, block, pos) }
             }
@@ -246,7 +246,7 @@ fun RoutineScreen(nav: NavController) {
             LineRow(Icons.Rounded.AutoGraph, "Evolucionar", "Reviso tus series y te propongo cambios", Fx.Lime, onClick = { scope.launch { proposal = repo.proposeEvolution() } }); Hair()
             LineRow(Icons.Rounded.MenuBook, "Ejercicios", "Buscar, guardar favoritos y ver la técnica", Fx.Sky, onClick = { nav.navigate("exercises") }); Hair()
             LineRow(Icons.Rounded.Groups, "Clases", "Horario de tu gimnasio", Fx.Pink, onClick = { nav.navigate("classes") }); Hair()
-            LineRow(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto los ejercicios", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
+            LineRow(Icons.Rounded.Healing, "Molestias", "Marca la zona y ajusto los ejercicios", Fx.Danger, onClick = { nav.navigate("injury") }); Hair()
             LineRow(Icons.Rounded.Tune, "Tipo de rutina", "Cómo se reparte tu semana", Fx.Blue, onClick = { showSettings = true })
         }
         toast?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Fx.Lime, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }

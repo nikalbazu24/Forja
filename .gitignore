@@ -7,3 +7,5 @@ build/
 /captures
 .externalNativeBuild
 .cxx
+*.p12
+*.aab

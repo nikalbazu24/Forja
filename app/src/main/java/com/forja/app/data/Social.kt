@@ -97,6 +97,18 @@ data class FeedEvent(
     val mine: List<String> = emptyList(),
 )
 
+/** Una persona que bloqueaste. */
+@Serializable
+data class Blocked(val id: String, val name: String = "", val color: String = "#FF6A2B")
+
+/** Lo que alguien reportó. Solo lo ve quien administra Forja. */
+@Serializable
+data class Report(
+    val id: Long, val kind: String, val body: String = "", val contact: String = "", val extra: String = "",
+    @SerialName("created_at") val createdAt: String = "", val about: String? = null,
+    @SerialName("about_name") val aboutName: String = "", @SerialName("about_photo") val aboutPhoto: String = "", val hidden: Boolean = false,
+)
+
 @Serializable
 data class Nudge(val id: Long, val from: String, @SerialName("from_id") val fromId: String, val kind: String)
 
@@ -147,6 +159,8 @@ object SocialApi {
     private fun friendly(msg: String) = when {
         "codigo no encontrado" in msg -> "No encontramos ese código. Revísalo e intenta de nuevo."
         "propio codigo" in msg -> "Ese es tu propio código."
+        "persona bloqueada" in msg -> "Bloqueaste a esta persona. Desbloquéala en Ajustes, Privacidad y mis datos."
+        "muchos reportes" in msg -> "Ya llegaron varios reportes hoy. Prueba mañana."
         "no autorizado" in msg -> "Tu cuenta no es válida en este teléfono. Usa tu código de recuperación."
         else -> "No se pudo conectar. Revisa tu internet."
     }
@@ -167,6 +181,63 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val teamName = stringPreferencesKey("team_name")
         val pact = androidx.datastore.preferences.core.intPreferencesKey("pact")
         val duo = stringPreferencesKey("duo")
+        val terms = stringPreferencesKey("terms")
+        val admin = stringPreferencesKey("admin")
+        val seenReport = stringPreferencesKey("seen_report")
+    }
+
+    // ───────── Cuidar el equipo: condiciones, bloquear, reportar y borrar ─────────
+
+    /** Falso mientras no aceptes las condiciones de uso; null mientras se lee. */
+    val terms: Flow<Boolean> = context.socialStore.data.map { it[K.terms] == TERMS }
+    suspend fun acceptTerms() { context.socialStore.edit { it[K.terms] = TERMS } }
+
+    suspend fun block(id: String, on: Boolean) {
+        SocialApi.rpc("forja_block", auth(acc()).withArgs("p_other" to JsonPrimitive(id), "p_on" to JsonPrimitive(on)))
+        runCatching { refreshAll() }
+    }
+
+    suspend fun blocked(): List<Blocked> = ForjaJson.decodeFromString(ListSerializer(Blocked.serializer()), SocialApi.rpc("forja_blocked", auth(acc())))
+
+    /** Llega a quien administra Forja. Sirve también sin perfil de equipo. */
+    suspend fun report(kind: String, text: String, extra: String = "", contact: String = "", about: String? = null) {
+        val a = account.first()
+        val args = arrayOf<Pair<String, kotlinx.serialization.json.JsonElement>>(
+            "p_kind" to JsonPrimitive(kind), "p_text" to JsonPrimitive(text.trim().take(1500)), "p_extra" to JsonPrimitive(extra.take(6000)), "p_contact" to JsonPrimitive(contact.trim().take(120)),
+        )
+        val body = (if (a != null) auth(a) else JsonObject(emptyMap())).withArgs(*args)
+        SocialApi.rpc("forja_report", if (about != null) body.withArgs("p_about" to JsonPrimitive(about)) else body)
+    }
+
+    /** Los reportes por revisar, o null si este perfil no administra Forja. */
+    suspend fun reports(): List<Report>? {
+        val a = account.first() ?: return null
+        val res = SocialApi.rpc("forja_reports", auth(a)).trim()
+        val list = if (res.isEmpty() || res == "null") null else ForjaJson.decodeFromString(ListSerializer(Report.serializer()), res)
+        context.socialStore.edit { if (list != null) it[K.admin] = "1" else it.remove(K.admin) }
+        return list
+    }
+
+    suspend fun closeReport(id: Long, hide: Boolean?) {
+        val body = auth(acc()).withArgs("p_report" to JsonPrimitive(id))
+        SocialApi.rpc("forja_report_close", if (hide != null) body.withArgs("p_hide" to JsonPrimitive(hide)) else body)
+    }
+
+    /** Lo nuevo desde el último aviso; vacío para todos los que no administran. */
+    suspend fun freshReports(): List<Report> {
+        val p = context.socialStore.data.first(); if (p[K.admin] == null) return emptyList()
+        val list = reports().orEmpty(); val seen = p[K.seenReport]?.toLongOrNull() ?: 0L
+        val fresh = list.filter { it.id > seen }
+        if (fresh.isNotEmpty()) context.socialStore.edit { it[K.seenReport] = fresh.maxOf { r -> r.id }.toString() }
+        return fresh
+    }
+
+    /** Borra el perfil del servidor, con amistades, actividad y reacciones. */
+    suspend fun deleteAccount() {
+        SocialApi.rpc("forja_delete_account", auth(acc()))
+        context.socialStore.edit { it.clear() }
+        _me.value = null; _friends.value = emptyList(); _feed.value = emptyList(); _duels.value = emptySet()
+        repo.onChanged?.invoke()
     }
 
     // ───────── Entrenar juntos ─────────
@@ -432,7 +503,22 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
     }
 
     companion object {
+        /** Cambia cuando cambian las condiciones, y se vuelven a pedir. */
+        private const val TERMS = "2026-12"
         private const val CHANNEL = "forja_amigos"
+
+        fun notifyReports(context: Context, reports: List<Report>) {
+            if (reports.isEmpty()) return
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
+            val open = Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "reports")
+            val pi = PendingIntent.getActivity(context, 4, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
+                .setContentTitle(if (reports.size == 1) "Llegó un reporte" else "Llegaron ${reports.size} reportes")
+                .setContentText(reports.first().body.ifBlank { "Toca para revisarlo" }.take(120))
+                .setContentIntent(pi).setAutoCancel(true).build()
+            runCatching { NotificationManagerCompat.from(context).notify(99, n) }
+        }
 
         fun notifyNudges(context: Context, nudges: List<Nudge>) {
             if (nudges.isEmpty()) return
@@ -472,6 +558,7 @@ class SocialWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val social = (applicationContext as ForjaApp).social
         runCatching { social.pushStats() }
         runCatching { SocialRepository.notifyNudges(applicationContext, social.inbox()) }
+        runCatching { SocialRepository.notifyReports(applicationContext, social.freshReports()) }
         return Result.success()
     }
 }

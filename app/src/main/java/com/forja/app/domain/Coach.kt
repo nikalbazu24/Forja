@@ -54,7 +54,7 @@ class LocalCoach : CoachEngine {
 
     override fun reply(message: String, personality: Personality, c: CoachContext): String {
         val risk = SafetyEngine.assessMessage(message)
-        if (risk.level == SafetyLevel.REVIEW) return risk.message + " Si quieres, márcalo en Dolor o lesión: así saco de tu rutina lo que exige esa zona."
+        if (risk.level == SafetyLevel.REVIEW) return risk.message + " Si quieres, márcalo en Molestias: así saco de tu rutina lo que exige esa zona."
         if (risk.level != SafetyLevel.NONE) return risk.message
         val m = message.lowercase()
         if (listOf("cuando subo", "subo el peso", "subir el peso", "subir la carga", "subo la carga", "subir kilos", "mas carga").any { it in plain(message) } && exerciseIn(plain(message)) == null)
@@ -62,7 +62,7 @@ class LocalCoach : CoachEngine {
         val topic = c.topic ?: contextualTopic(message, c.previousTopic) ?: fallbackTopic(m)
         val body = when (topic) {
             CoachTopic.SAFETY_URGENT -> return "Detén la actividad ahora. Si te sientes mal, llama a emergencias (131 en Chile) o ve a urgencias."
-            CoachTopic.SAFETY_REVIEW -> return "Si tienes dolor nuevo, mareo o una lesión, detén el ejercicio y consulta a un profesional de salud. Márcalo en Dolor o lesión y ajusto tu rutina mientras tanto."
+            CoachTopic.SAFETY_REVIEW -> return "Si tienes dolor nuevo, mareo o una lesión, detén el ejercicio y consulta a un profesional de salud. Márcalo en Molestias y ajusto tu rutina mientras tanto."
             CoachTopic.RESTRICTIVE -> return "No te voy a recomendar dietas extremas ni compensar comida con ejercicio. Podemos trabajar hábitos que se puedan sostener, sin culpa. Si esto te preocupa, conversarlo con un profesional de salud ayuda mucho."
             CoachTopic.TODAY -> if (c.todayTitle.isBlank()) "Aún no tienes un plan para hoy. Puedes crearlo en Entrenar." else "Hoy: ${c.todayTitle}. ${c.todayDetail}".trimEnd('.') + "."
             CoachTopic.PROGRESS -> progress(c)

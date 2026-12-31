@@ -135,7 +135,7 @@ object InjuryRules {
             notes(i).forEach { n -> append("• ${java.time.LocalDate.ofEpochDay(n.day).format(java.time.format.DateTimeFormatter.ofPattern("dd-MM"))}: ${line(n)}\n") }
             append("\n")
         }
-        append("Este informe ordena lo que siente la persona. No es un diagnóstico ni reemplaza una evaluación médica.")
+        append("Este registro ordena lo que siente la persona. No es un diagnóstico ni reemplaza una evaluación médica.")
     }
 
     val signOptions = listOf("Rigidez", "Hinchazón", "Pinchazos", "Debilidad", "Tirantez", "Nada nuevo")

@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "com.forja.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         buildConfigField("boolean", "FORJA_NATIVE_AI", nativeAi.toString())
@@ -46,12 +46,27 @@ android {
             keyAlias = "forja"
             keyPassword = System.getenv("FORJA_KEY_PASSWORD") ?: "forja-app-2026"
         }
+        // Llave con que se suben las versiones a Google Play. Nunca va en el repositorio: llega como secreto.
+        System.getenv("PLAY_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { path ->
+            create("play") {
+                storeFile = file(path)
+                storePassword = System.getenv("PLAY_KEYSTORE_PASSWORD")
+                keyAlias = "forja-play"
+                keyPassword = System.getenv("PLAY_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    // github: el APK de siempre, que se actualiza solo. play: el paquete para Google Play, sin instalador propio.
+    flavorDimensions += "tienda"
+    productFlavors {
+        create("github") { dimension = "tienda"; isDefault = true; signingConfig = signingConfigs.getByName("forja") }
+        create("play") { dimension = "tienda"; applicationId = "com.forja.pudo"; signingConfig = signingConfigs.findByName("play") }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("forja")
         }
         debug {
             signingConfig = signingConfigs.getByName("forja")

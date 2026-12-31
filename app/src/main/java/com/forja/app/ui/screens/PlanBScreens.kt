@@ -270,7 +270,7 @@ fun HomeTrainScreen(onDone: () -> Unit, onPhoto: () -> Unit, onBack: () -> Unit)
         when {
             today == null || home == null -> Text("Cargando…", color = Fx.Sub)
             day == null -> InfoBox("Hoy no tienes una rutina de gimnasio para cambiar.", color = Fx.Gold)
-            home.main.isEmpty() -> InfoBox("Con tus lesiones de ahora no encontré ejercicios seguros para hacer en casa. Prueba con una caminata suave.", color = Fx.Gold)
+            home.main.isEmpty() -> InfoBox("Con las molestias que marcaste no encontré ejercicios cómodos para hacer en casa. Prueba con una caminata suave.", color = Fx.Gold)
             else -> ForjaCard(padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
                 PlanBRules.lines(home).forEachIndexed { i, l ->
                     if (i > 0) Hair()
@@ -473,7 +473,7 @@ fun OutingScreen(onDone: () -> Unit, onBack: () -> Unit) {
         if (kinds.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             kinds.forEach { o -> Pill(o.label, kind == o, Modifier.weight(1f).semantics { selected = kind == o }) { kind = o } }
         }
-        if (kinds.isNotEmpty() && Outing.JOG !in kinds) InfoBox("Por tu salud o una lesión, el trote queda fuera por ahora. Caminar o pedalear cuida tus articulaciones.", color = Fx.Gold)
+        if (kinds.isNotEmpty() && Outing.JOG !in kinds) InfoBox("Por lo que marcaste en tu salud o tus molestias, el trote queda fuera por ahora. Caminar o pedalear es más suave.", color = Fx.Gold)
         ForjaCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Icons.Rounded.Remove, "Menos minutos", color = Fx.Surface2) { minutes = (minutes - 5).coerceAtLeast(15) }

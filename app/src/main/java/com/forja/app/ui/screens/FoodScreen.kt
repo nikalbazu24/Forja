@@ -74,7 +74,9 @@ private val esFood = Locale("es", "CL")
 /** Una comida mientras se anota o se corrige. */
 data class Draft(val id: Long = 0, val slot: Int, val name: String = "", val level: Int = 0, val items: List<FoodItem> = emptyList(), val photo: String = "", val createdAt: Long = System.currentTimeMillis(),
     /** La marca sale sola del catálogo, hasta que la cambias a mano. */
-    val auto: Boolean = true) {
+    val auto: Boolean = true,
+    /** Viene de la lectura automática de una foto o un texto. */
+    val read: Boolean = false) {
     fun with(l: List<FoodItem>) = copy(items = l, level = if (auto) MealRules.autoLevel(l) else level)
     fun entry(day: Long): MealEntry {
         val on = items.filter { it.count > 0f }
@@ -122,7 +124,7 @@ fun FoodScreen(nav: NavController) {
         step = FoodStep.Scan(slot, photo)
         job?.cancel()
         job = scope.launch {
-            step = try { val g = call(repo.settings.foodWho()); FoodStep.Edit(Draft(slot = slot, name = g.name, photo = photo).with(g.items)) }
+            step = try { val g = call(repo.settings.foodWho()); FoodStep.Edit(Draft(slot = slot, name = g.name, photo = photo, read = true).with(g.items)) }
             catch (e: CancellationException) { throw e }
             catch (e: FoodException) { FoodStep.Failed(slot, photo, e.message.orEmpty()) { guess(slot, photo, call) } }
             catch (_: Exception) { FoodStep.Failed(slot, photo, "No se pudo leer la comida. Prueba de nuevo o anótala a mano.") { guess(slot, photo, call) } }
@@ -385,6 +387,11 @@ internal fun MealEditor(d: Draft, kcal: Boolean, onChange: (Draft) -> Unit, onAd
     Column { Text(if (d.level == 0) "¿Cómo la marcas?" else "Marcada como", style = MaterialTheme.typography.titleSmall); if (d.level > 0) Text(if (d.auto) "Según lo que hay en el plato. Puedes cambiarla." else "La elegiste tú", style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
     LevelRow(d.level) { onChange(d.copy(level = it, auto = false)) }
     PrimaryButton(if (d.level == 0) "Marca cómo fue para guardar" else "Guardar ${MealRules.slots[d.slot].lowercase()}", Modifier.fillMaxWidth(), enabled = d.level > 0) { onSave(d) }
+    if (d.read && d.items.isNotEmpty()) {
+        var report by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxWidth().pressable({ report = true }).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text("¿La lectura salió mal? Reportar", style = MaterialTheme.typography.labelLarge, color = Fx.Sub) }
+        if (report) ReportDialog("comida", "Reportar esta lectura", "Se envía lo que dice la lista, sin tu foto.", listOf("Identificó otra cosa", "Cantidad equivocada", "Texto ofensivo"), extra = d.items.joinToString { "${it.name} (${it.amount})" }) { report = false }
+    }
     if (d.id > 0) Box(Modifier.fillMaxWidth().pressable(onDelete).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text("Borrar esta comida", style = MaterialTheme.typography.labelLarge, color = Fx.Danger) }
 }
 

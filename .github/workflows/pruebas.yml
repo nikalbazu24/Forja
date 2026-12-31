@@ -16,15 +16,17 @@ jobs:
       - uses: actions/cache@v4
         with: { path: app/build/robolectric, key: robolectric-14-15 }
       - run: chmod +x gradlew && [ "$(ls app/build/robolectric/*.jar 2>/dev/null | wc -l)" = 2 ] || for i in 1 2 3 4 5 6; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 60; done
-      - run: ./gradlew -PforjaNativeAi=false :app:testDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
+      # También compila la versión para Google Play, que tiene su propio código.
+      - run: ./gradlew -PforjaNativeAi=false :app:testGithubDebugUnitTest :app:compilePlayDebugKotlin :app:processPlayReleaseMainManifest --continue --stacktrace > test-log.txt 2>&1 || true
       - run: |
           mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
           grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true
           sed -n '/What went wrong/,/\* Try/p' test-log.txt | head -40 >> out/log.txt || true
+          cp $(find app/build/intermediates/merged_manifests/playRelease -name AndroidManifest.xml | head -1) out/play-manifest.xml || true
           python3 - <<'PY' >> out/log.txt
           import glob,re
           import xml.etree.ElementTree as E
-          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+          for f in glob.glob('app/build/test-results/testGithubDebugUnitTest/*.xml'):
               r=E.parse(f).getroot(); print(f.split('/')[-1], r.attrib.get('tests'), 'fallas', r.attrib.get('failures'), r.attrib.get('errors'))
               for c in r.iter('testcase'):
                   x=c.find('failure'); print(('FALLA ' if x is not None else 'ok ')+c.attrib['name']); 

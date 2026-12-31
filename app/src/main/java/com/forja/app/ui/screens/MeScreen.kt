@@ -190,7 +190,7 @@ fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
                 Entry(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue) { nav.navigate("team") }; Hair()
                 Entry(Icons.Rounded.Watch, "Salud y reloj", "Samsung Health, Garmin y otras", Fx.Lime) { nav.navigate("health") }; Hair()
                 Entry(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet) { nav.navigate("measures") }; Hair()
-                Entry(Icons.Rounded.Healing, "Dolor o lesión", "Marca la zona y ajusto tu rutina", Fx.Danger) { nav.navigate("injury") }; Hair()
+                Entry(Icons.Rounded.Healing, "Molestias", "Marca la zona y ajusto tu rutina", Fx.Danger) { nav.navigate("injury") }; Hair()
                 Entry(Icons.Rounded.Event, "Clases del gimnasio", "Horario y clases de tu semana", Fx.Pink) { nav.navigate("classes") }
             }
         }

@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 
 private val levelColors get() = listOf(Fx.Lime, Fx.Gold, Fx.Danger)
 private val shortDate = DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale("es", "CL"))
-private const val DISCLAIMER = "Este informe ordena lo que sientes. No es un diagnóstico ni reemplaza la evaluación de un médico o kinesiólogo."
+private const val DISCLAIMER = "Este registro ordena lo que sientes. No es un diagnóstico ni un tratamiento, y no reemplaza la evaluación de un profesional de salud."
 
 /** Dolores y lesiones: lista con seguimiento, y el paso a paso para agregar una. */
 @Composable
@@ -62,8 +62,8 @@ fun InjuryScreen(openId: Long = 0, onBack: () -> Unit) {
         ScreenScaffold(sel.title, leave) { InjuryReport(sel, saved = true) { open = null } }
         return
     }
-    ScreenScaffold("Dolor o lesión", onBack) {
-        PrimaryButton("Agregar dolor o lesión", Modifier.fillMaxWidth()) { adding = true }
+    ScreenScaffold("Molestias", onBack) {
+        PrimaryButton("Agregar una molestia", Modifier.fillMaxWidth()) { adding = true }
         val today = repo.today().toEpochDay()
         all.filter { it.active }.forEach { i ->
             ForjaCard(border = levelColors[i.level].copy(alpha = 0.5f), onClick = { open = i.id }) {
@@ -239,7 +239,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
         )
     }
     key(step) {
-        ScreenScaffold(listOf("¿Dónde te duele?", "Cuéntame qué pasó", "Tu informe")[step], goBack) {
+        ScreenScaffold(listOf("¿Dónde te duele?", "Cuéntame qué pasó", "Tu registro")[step], goBack) {
             when (step) {
                 0 -> {
                     Text("Toca la zona en el cuerpo. Puedes marcar más de una.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
@@ -280,7 +280,7 @@ private fun InjuryFlow(onBack: () -> Unit, onSave: (Injury) -> Unit) {
                     Label("¿Cuánto duele de 0 a 10?"); PainScale(pain) { pain = it }
                     Label("¿Cuándo duele más?"); Chips(InjuryRules.worseOptions, worse) { worse = if (it in worse) worse - it else worse + it }
                     Label("¿Notas algo de esto?"); Chips(InjuryRules.flagOptions, draft.flags, Fx.Danger) { flags = if (it in flags) flags - it else flags + it }
-                    PrimaryButton("Ver mi informe", Modifier.fillMaxWidth()) { step = 2 }
+                    PrimaryButton("Ver mi registro", Modifier.fillMaxWidth()) { step = 2 }
                 }
                 else -> {
                     InjuryReport(draft, saved = false) { onSave(draft) }
@@ -326,15 +326,15 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
         Text("Cada día te pregunto cómo sigue y lo dejo anotado. Si mejora, vuelvo a sumar de a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         PrimaryButton("Guardar y ajustar mi rutina", Modifier.fillMaxWidth(), onClick = onDone)
     }
-    SecondaryButton("Compartir con mi kinesiólogo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {
+    SecondaryButton("Compartir mi registro", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, InjuryRules.report(i))
-        context.startActivity(Intent.createChooser(send, "Compartir informe"))
+        context.startActivity(Intent.createChooser(send, "Compartir registro"))
     }
     if (saved) TextButton({ confirmDelete = true }, Modifier.fillMaxWidth()) { Text("Borrar este registro", color = Fx.Danger, textAlign = TextAlign.Center) }
     Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("¿Borrar este registro?") }, text = { Text("Se borra el informe y su seguimiento. No se puede deshacer.") },
+        title = { Text("¿Borrar este registro?") }, text = { Text("Se borra con todo su seguimiento. No se puede deshacer.") },
         confirmButton = { TextButton({ confirmDelete = false; scope.launch { repo.deleteInjury(i.id); onDone() } }) { Text("Borrar") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancelar") } },
     )

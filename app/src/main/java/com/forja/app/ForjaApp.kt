@@ -27,6 +27,6 @@ open class ForjaApp : Application() {
         if (com.forja.app.data.SocialApi.enabled) com.forja.app.data.SocialRepository.schedule(this)
         DailyWorker.schedule(this)
         appScope.launch { runCatching { com.forja.app.work.Reminders.schedule(this@ForjaApp) } }
-        com.forja.app.update.Updater.schedule(this)
+        Store.start(this)
     }
 }

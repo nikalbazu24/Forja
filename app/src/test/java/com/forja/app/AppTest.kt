@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -204,6 +205,67 @@ class AppTest {
             assert(calls.any { it.first == "forja_duo_sync" })
             assert(runBlocking { social.duo.first()!!.joined })
             assert(calls.filter { it.first == "forja_duo_sync" }.none { it.second.contains("weight") || it.second.contains("kg") })
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
+    /** Privacidad: las condiciones se aceptan, se puede bloquear, reportar y borrar, y cada cosa llega al servidor. */
+    @Test fun care() {
+        seed()
+        val calls = mutableListOf<Pair<String, String>>()
+        com.forja.app.data.SocialApi.transport = { fn, body ->
+            synchronized(calls) { calls.add(fn to body.toString()) }
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_friends" -> """[{"id":"b","code":"FORJA-BBBB","name":"Cami","motto":"Una más"}]"""
+                "forja_blocked" -> """[{"id":"c","name":"Pipe","color":"#5DA9FF"}]"""
+                "forja_feed", "forja_duels", "forja_inbox" -> "[]"
+                "forja_reports" -> """[{"id":3,"kind":"perfil","body":"Foto inapropiada","extra":"Nombre: X","created_at":"2026-12-31T10:00:00","about":"z","about_name":"Alguien","hidden":true},{"id":2,"kind":"problema","body":"Se pega al abrir","contact":"a@b.cl","extra":"Forja 0.1.37","created_at":"2026-12-30T10:00:00"}]"""
+                else -> "null"
+            }
+        }
+        fun sent(fn: String) = synchronized(calls) { calls.lastOrNull { it.first == fn }?.second }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            assertEquals(false, runBlocking { social.terms.first() })
+            runBlocking { social.register("Nico", "#FF6A2B"); social.refreshAll() }
+            var page by mutableStateOf(0)
+            show("privacidad", c = {
+                val nav = rememberNavController()
+                when (page) {
+                    0 -> com.forja.app.ui.screens.PrivacyScreen(nav) {}
+                    1 -> com.forja.app.ui.screens.FriendProfileScreen("b") {}
+                    2 -> com.forja.app.ui.screens.ReportsScreen {}
+                    3 -> com.forja.app.ui.screens.SettingsScreen(nav) {}
+                    else -> com.forja.app.ui.screens.TeamScreen(nav) {}
+                }
+            })
+            rule.onNodeWithText("Desbloquear").performClick(); snap("x"); assert("\"p_on\":false" in sent("forja_block")!!)
+            page = 1; snap("perfil_amigo_cuidado")
+            rule.onNodeWithText("Reportar").performScrollTo().performClick(); snap("reportar")
+            rule.onNodeWithText("Foto inapropiada").performClick(); rule.onNodeWithText("Enviar").performClick(); snap("reportar_listo")
+            sent("forja_report")!!.let { assert("\"p_about\":\"b\"" in it && "Foto inapropiada" in it && "\"p_kind\":\"perfil\"" in it) { it } }
+            rule.onNodeWithText("Cerrar").performClick()
+            rule.onNodeWithText("Bloquear").performScrollTo().performClick(); snap("bloquear")
+            rule.onAllNodesWithText("Bloquear").onLast().performClick(); snap("x"); assert("\"p_on\":true" in sent("forja_block")!!)
+            page = 2; snap("reportes"); rule.onNodeWithText("Dejarlo oculto").performClick(); snap("x"); assert("\"p_hide\":true" in sent("forja_report_close")!!)
+            page = 3; snap("ajustes_nuevos"); rule.onNodeWithText("Reportes recibidos").assertExists()
+            page = 4; snap("reglas_equipo"); rule.onNodeWithText("Acepto").performClick(); snap("x"); assert(runBlocking { social.terms.first() })
+            page = 0; snap("x"); rule.onNodeWithText("Borrar lo elegido").performScrollTo().performClick(); snap("borrar_cuenta")
+            rule.onNodeWithText("Borrar").performClick(); snap("privacidad_borrada")
+            assert(sent("forja_delete_account") != null); assertEquals(null, runBlocking { social.account.first() })
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
+    /** Sin aceptar las condiciones no se puede crear el perfil. */
+    @Test fun joinTerms() {
+        seed(); val calls = mutableListOf<String>()
+        com.forja.app.data.SocialApi.transport = { fn, _ -> synchronized(calls) { calls.add(fn) }; if (fn == "forja_register") """{"id":"a","secret":"s","code":"FORJA-AAAA"}""" else if (fn == "forja_me") """{"id":"a","code":"FORJA-AAAA","name":"Nico"}""" else "[]" }
+        try {
+            show("equipo_crear", c = { com.forja.app.ui.screens.TeamScreen(rememberNavController()) {} })
+            rule.onNodeWithText("Crear mi perfil").performScrollTo().performClick(); snap("x"); assert("forja_register" !in calls)
+            rule.onNodeWithText("Acepto las condiciones", substring = true).performScrollTo().performClick()
+            rule.onNodeWithText("Crear mi perfil").performScrollTo().performClick(); snap("x"); assert("forja_register" in calls)
         } finally { com.forja.app.data.SocialApi.transport = null }
     }
 
@@ -708,7 +770,7 @@ class AppTest {
         rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f - 30f, root.top - 560f)) }
         snap("lesion_marcada")
         rule.onNodeWithText("Continuar").performScrollTo().performClick(); snap("lesion_preguntas")
-        rule.onNodeWithText("Ver mi informe").performScrollTo().performClick(); snap("lesion_informe")
+        rule.onNodeWithText("Ver mi registro").performScrollTo().performClick(); snap("lesion_informe")
         rule.onNodeWithText("Guardar y ajustar mi rutina").performScrollTo().performClick(); snap("lesion_guardada")
         assertEquals(1, runBlocking { repo.activeInjuries.first() }.size)
     }) { InjuryScreen {} } }

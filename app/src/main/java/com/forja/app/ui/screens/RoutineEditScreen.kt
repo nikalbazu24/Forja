@@ -71,7 +71,7 @@ fun RoutineEditScreen(start: Int, nav: NavController, onBack: () -> Unit) {
             }
         }
         SecondaryButton("Agregar un ejercicio", Modifier.fillMaxWidth(), icon = Icons.Rounded.Add) { adding = true }
-        Text("Si hoy tienes una clase o una lesión activa, la app ajusta este día por encima, sin cambiar lo que editaste.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+        Text("Si hoy tienes una clase o una molestia activa, la app ajusta este día por encima, sin cambiar lo que editaste.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         if (adding) ExercisePicker("Agregar a tu rutina", day.main.map { it.exerciseId }.toSet(), { adding = false }) { ex ->
             adding = false
             edit { d -> d.copy(main = d.main + PlannedExercise(ex.id, if (ex.kind == ExKind.CARDIO || ex.kind == ExKind.MOBILITY) 1 else 3, if (ex.timed || ex.kind == ExKind.CARDIO) 0 else 12, if (ex.kind == ExKind.CARDIO) 600 else if (ex.timed) 30 else 0, reason = "Lo agregaste tú.")) }

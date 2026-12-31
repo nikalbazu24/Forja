@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 /** Invitaciones de amigos que llegan por link (forja://amigo/FORJA-XXXX o la página web). */
 object Invite {
     const val PAGE = "https://nikalbazu24.github.io/Forja/amigo/"
-    const val DOWNLOAD = "https://github.com/nikalbazu24/Forja/releases/latest"
+    const val DOWNLOAD = Store.DOWNLOAD
 
     /** Código pendiente de agregar; la pestaña Amigos lo toma y lo limpia. */
     var code by mutableStateOf<String?>(null)

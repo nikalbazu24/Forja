@@ -123,12 +123,7 @@ private fun AppNav() {
         if (target != null) nav.navigate(target)
         com.forja.app.work.DeepLink.route = null
     }
-    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
-    LaunchedEffect(Unit) {
-        val info = com.forja.app.update.Updater.check()
-        if (info != null && info.tag != com.forja.app.ui.screens.UpdateSession.postponed) update = info
-    }
-    update?.let { com.forja.app.ui.screens.UpdateDialog(it) { update = null } }
+    Store.OnOpen()
     val enter = slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(320))
     val exit = slideOutHorizontally(tween(320)) { -it / 5 } + fadeOut(tween(200))
     val popEnter = slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))
@@ -166,6 +161,8 @@ private fun AppNav() {
         }
         composable("health") { com.forja.app.ui.screens.HealthScreen(nav) { nav.popBackStack() } }
         composable("settings") { com.forja.app.ui.screens.SettingsScreen(nav) { nav.popBackStack() } }
+        composable("privacy") { com.forja.app.ui.screens.PrivacyScreen(nav) { nav.popBackStack() } }
+        composable("reports") { com.forja.app.ui.screens.ReportsScreen { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }
         composable("records") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }
         composable("progress/strength") { com.forja.app.ui.screens.StrengthScreen({ nav.popBackStack() }) { nav.navigate("exercise/$it") } }

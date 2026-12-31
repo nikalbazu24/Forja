@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -31,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.forja.app.BuildConfig
 import com.forja.app.LocalRepo
 import com.forja.app.ui.components.Group
 import com.forja.app.ui.components.Hair
@@ -50,9 +50,8 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
     val reminders by repo.settings.reminders.collectAsState(initial = true)
     val theme by repo.settings.theme.collectAsState(initial = "SYSTEM")
     val intro by repo.settings.intro.collectAsState(initial = true)
-    var update by remember { mutableStateOf<com.forja.app.update.UpdateInfo?>(null) }
-    var checking by remember { mutableStateOf(false) }
-    var upToDate by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf(false) }
+    val reports = rememberReportCount()
     ScreenScaffold("Ajustes", onBack) {
         Text("Colores de la app", style = MaterialTheme.typography.titleLarge)
         Segmented(ThemeMode.entries.map { it.label }, ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(ThemeMode.entries[i].name) } }
@@ -77,18 +76,14 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
         Group { com.forja.app.ui.components.SwitchRow("Entrenar juntos: burbuja", bubble, "Apagado, ves dos carriles bajo el ejercicio") { v -> scope.launch { repo.settings.setDuoBubble(v) } } }
         Text("Versión y ayuda", style = MaterialTheme.typography.titleLarge)
         Group {
-            Entry(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión ${BuildConfig.VERSION_NAME}", Fx.Lime) {
-                if (!checking) { checking = true; scope.launch { update = com.forja.app.update.Updater.check(); upToDate = update == null; checking = false } }
-            }
-            Hair()
-            Entry(Icons.Rounded.BugReport, "Reportar un problema", "Se abre GitHub con los datos de tu teléfono", Fx.Sub) {
-                val body = "Versión ${BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n\nDescribe el problema:"
-                val url = "https://github.com/${BuildConfig.REPO}/issues/new?title=" + Uri.encode("Problema en Forja") + "&body=" + Uri.encode(body)
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            }
+            com.forja.app.Store.VersionEntry(); Hair()
+            Entry(Icons.Rounded.BugReport, "Reportar un problema", "Se envía con la versión y el modelo de tu teléfono", Fx.Gold) { problem = true }
+            if (reports != null) { Hair(); Entry(Icons.Rounded.Inbox, "Reportes recibidos", if (reports == 0) "Nada por revisar" else "$reports por revisar", Fx.Danger) { nav.navigate("reports") } }
         }
+        Text("Tus datos", style = MaterialTheme.typography.titleLarge)
+        Group { Entry(Icons.Rounded.Shield, "Privacidad y mis datos", "Política, bloqueados y borrar mi cuenta", Fx.Blue) { nav.navigate("privacy") } }
         Text("Dibujos de ejercicios: Exercise data by RepDB (repdb.co)", style = MaterialTheme.typography.bodySmall, color = Fx.Sub,
             modifier = Modifier.pressable({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://repdb.co"))) } }).padding(vertical = 10.dp))
-        update?.let { UpdateDialog(it) { update = null } }
+        if (problem) ReportDialog("problema", "Reportar un problema", "Escribe qué estabas haciendo y qué pasó.", askContact = true) { problem = false }
     }
 }

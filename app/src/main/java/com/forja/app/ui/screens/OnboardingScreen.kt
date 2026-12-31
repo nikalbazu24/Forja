@@ -202,7 +202,7 @@ fun OnboardingScreen() {
                         else -> "Siguiente"
                     },
                     Modifier.weight(1f),
-                    enabled = (step != 1 || (p.name.isNotBlank() && p.birthDate != null)) && (step != 2 || p.goals.isNotEmpty()),
+                    enabled = (step != 1 || (p.name.isNotBlank() && p.birthDate != null && p.currentAge() >= com.forja.app.Store.MIN_AGE)) && (step != 2 || p.goals.isNotEmpty()),
                 ) {
                     if (step == 0 && pager.currentPage < slides.lastIndex) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     else step++
@@ -750,6 +750,7 @@ private fun BirthCard(p: Profile, onPick: (java.time.LocalDate) -> Unit) {
             if (date != null) {
                 Text(date.format(fmt), style = MaterialTheme.typography.titleMedium)
                 Text("${p.currentAge()} años", style = MaterialTheme.typography.titleLarge, color = color)
+                if (p.currentAge() < com.forja.app.Store.MIN_AGE) Text("Forja es para mayores de ${com.forja.app.Store.MIN_AGE} años.", style = MaterialTheme.typography.bodyMedium, color = Fx.Danger)
             } else Text("Toca para elegirla", style = MaterialTheme.typography.titleMedium, color = Fx.Sub)
         }
         Icon(Icons.Rounded.EditCalendar, null, tint = color)

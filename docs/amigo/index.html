@@ -36,7 +36,7 @@ small{color:#6E6A64;font-size:13px}
   var ok=/^FORJA-[A-Z0-9]{4,8}$/.test(c);
   document.getElementById('code').textContent = ok ? c : 'Código no válido';
   var fallback = location.origin+location.pathname+'?nf=1&c='+encodeURIComponent(c);
-  var intent = 'intent://amigo/'+c+'#Intent;scheme=forja;package=com.forja.app;S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+  var intent = 'intent://amigo/'+c+'#Intent;scheme=forja;S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
   var deep = 'forja://amigo/'+c;
   var android=/Android/i.test(navigator.userAgent);
   var btn=document.getElementById('open');

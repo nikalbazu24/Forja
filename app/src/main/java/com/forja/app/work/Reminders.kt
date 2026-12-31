@@ -46,7 +46,7 @@ enum class Alert(val label: String, val sub: String) {
     STREAK("Racha en riesgo", "En la tarde, solo si aún no entrenas"),
     FOOD("Comida", "En la noche, y se responde ahí mismo"),
     MEASURE("Medidas", "Cuando toca volver a medirte"),
-    INJURY("Dolor o lesión", "Todos los días, mientras siga activa"),
+    INJURY("Molestias", "Todos los días, mientras siga activa"),
     MONTH("Resumen del mes", "El primer día de cada mes"),
 }
 

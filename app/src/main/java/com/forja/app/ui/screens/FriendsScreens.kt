@@ -113,7 +113,7 @@ fun FriendsScreen(nav: NavController) {
             }
             !loaded -> Unit
             account == null -> JoinView()
-            else -> TeamHome(nav)
+            else -> { TermsGate(); TeamHome(nav) }
         }
     }
 }
@@ -130,6 +130,7 @@ private fun JoinView() {
     var error by remember { mutableStateOf<String?>(null) }
     var recovering by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf("") }
+    var terms by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -143,10 +144,11 @@ private fun JoinView() {
             Text("Tu color", style = MaterialTheme.typography.titleSmall)
             ColorPicker(color) { color = it }
             InfoBox("Tus amigos verán tu nombre, foto, rachas, días activos, deportes y gustos. Nunca tu peso, salud, ánimo ni tu chequeo diario.", color = Fx.Lime, title = "Privacidad")
-            PrimaryButton(if (busy) "Creando…" else "Crear mi perfil", Modifier.fillMaxWidth(), enabled = !busy && name.isNotBlank()) {
+            TermsCheck(terms) { terms = it }
+            PrimaryButton(if (busy) "Creando…" else "Crear mi perfil", Modifier.fillMaxWidth(), enabled = !busy && terms && name.isNotBlank()) {
                 busy = true; error = null
                 scope.launch {
-                    runCatching { social.register(name.trim(), color) }.onFailure { error = it.message }
+                    runCatching { social.acceptTerms(); social.register(name.trim(), color) }.onFailure { error = it.message }
                     busy = false
                 }
             }
@@ -326,6 +328,7 @@ private fun MyProfileTab(me: FriendProfile, nav: NavController) {
         if (showRecovery) Text(account?.recovery.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Fx.Gold)
         else TextButton({ showRecovery = true }) { Text("Mostrar código", color = Fx.Ember) }
     }
+    TextButton({ nav.navigate("privacy") }, Modifier.fillMaxWidth()) { Text("Privacidad, bloqueados y borrar mi perfil", color = Fx.Sub) }
 }
 
 @Composable
@@ -431,7 +434,7 @@ fun FriendProfileScreen(id: String, onBack: () -> Unit) {
                 }
             }
             sent?.let { InfoBox(it, color = Fx.Lime) }
-            TextButton({ confirmRemove = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Quitar de amigos", color = Fx.Sub) }
+            FriendCare(f, onRemove = { confirmRemove = true }, onGone = onBack)
         }
     }
     if (confirmRemove) AlertDialog(

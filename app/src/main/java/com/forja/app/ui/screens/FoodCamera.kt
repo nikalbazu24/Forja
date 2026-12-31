@@ -161,7 +161,7 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
 
     val items = spots.map { it.item }
     val mark = if (level > 0) level else MealRules.autoLevel(items)
-    fun draft() = Draft(slot = slot, name = name, photo = shot?.thumb.orEmpty(), level = mark, items = items, auto = level == 0)
+    fun draft() = Draft(slot = slot, name = name, photo = shot?.thumb.orEmpty(), level = mark, items = items, auto = level == 0, read = ai && items.isNotEmpty())
     fun fail(m: String) { error = m; phase = CamPhase.FAILED }
     fun read(b: Bitmap?) {
         if (b == null) return fail("No se pudo sacar la foto. Prueba de nuevo.")

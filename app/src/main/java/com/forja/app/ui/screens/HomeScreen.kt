@@ -126,7 +126,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val homeDay = b?.takeIf { it.kind == PlanB.HOME && it.index == routineIndex && routineIndex >= 0 }?.home
     val undo = { scope.launch { repo.undoPlanB() }; Unit }
     val now: Today = when {
-        InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi informe", { nav.navigate("injury") })
+        InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi registro", { nav.navigate("injury") })
         w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Descartar esta sesión", { scope.launch { repo.settings.setWorkout(null) } })
         plan == null && profile.gymDays.isNotEmpty() -> Today("Armemos tu rutina", "Con tus objetivos, tus días y lo que tengas para entrenar. Toma un minuto.", "Crear mi rutina", { goToTab(1) }, "Registrar otra actividad", { showLog = true })
         trained && nextClass == null -> Today("Día cumplido", s.sessions.filter { it.epochDay == epoch }.let { l -> if (l.isEmpty()) "Ya marcaste tu entrenamiento de hoy." else l.joinToString(" y ") { it.title } + ", ${l.sumOf { it.minutes }} minutos." }, "Ver cómo voy", { goToTab(3) }, "Registrar otra actividad", { showLog = true })
@@ -293,7 +293,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 Text("Ir a", style = MaterialTheme.typography.titleLarge)
                 ForjaCard(padding = PaddingValues(horizontal = 10.dp, vertical = 18.dp)) {
                     listOf(
-                        listOf(Triple("Clases", Icons.Rounded.Event, "classes"), Triple("Registro", Icons.Rounded.EditCalendar, "diary"), Triple("Medidas", Icons.Rounded.Straighten, "measures"), Triple("Lesión", Icons.Rounded.Healing, "injury")),
+                        listOf(Triple("Clases", Icons.Rounded.Event, "classes"), Triple("Registro", Icons.Rounded.EditCalendar, "diary"), Triple("Medidas", Icons.Rounded.Straighten, "measures"), Triple("Molestias", Icons.Rounded.Healing, "injury")),
                         listOf(Triple("Equipo", Icons.Rounded.Groups, "team"), Triple("Ejercicios", Icons.Rounded.FitnessCenter, "exercises"), Triple("Mi mes", Icons.Rounded.CalendarMonth, "diary?tab=1"), Triple("Logros", Icons.Rounded.EmojiEvents, "achievements")),
                         listOf(Triple("Fuerza", Icons.Rounded.TrendingUp, "progress/strength"), Triple("Avisos", Icons.Rounded.Notifications, "alerts"), Triple("Widgets", Icons.Rounded.Widgets, "widgets"), Triple("Respaldo", Icons.Rounded.CloudUpload, "backup")),
                     ).forEachIndexed { i, row -> if (i > 0) Spacer(Modifier.height(16.dp)); Row { row.forEach { t -> ShortcutTile(t.first, t.second, Modifier.weight(1f)) { nav.navigate(t.third) } } } }
@@ -327,8 +327,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { CrashReporter.clear(context); crash = null },
             title = { Text("Forja se cerró la última vez") },
-            text = { Column { Text("¿Enviamos el reporte para arreglarlo? Se abrirá GitHub con el error ya escrito."); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("¿Qué estabas haciendo? (opcional)") }) } },
-            confirmButton = { TextButton({ CrashReporter.send(context, report, note); crash = null }) { Text("Enviar reporte") } },
+            text = { Column { Text("¿Envías el reporte para arreglarlo? Lleva el error, la versión de Forja y el modelo de tu teléfono."); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("¿Qué estabas haciendo? (opcional)") }) } },
+            confirmButton = { TextButton({ crash = null; scope.launch { runCatching { CrashReporter.send(context, report, note) } } }) { Text("Enviar reporte") } },
             dismissButton = { TextButton({ CrashReporter.clear(context); crash = null }) { Text("Ahora no") } },
         )
     }

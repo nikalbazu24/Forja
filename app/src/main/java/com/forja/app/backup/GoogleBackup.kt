@@ -120,7 +120,7 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
     }
 
     private fun explain(e: GetCredentialException): String = when (e) {
-        is NoCredentialException -> "Google no encontró una cuenta disponible. Revisa que tu Gmail esté como usuario de prueba y que el cliente Android tenga el paquete com.forja.app y la huella SHA-1 correcta. [${e.type}]"
+        is NoCredentialException -> "Google no encontró una cuenta en este teléfono. Revisa que tengas tu cuenta agregada en Android y prueba de nuevo. (Si recién publicamos esta versión, puede faltar registrar su firma en Google.)"
         else -> "Google respondió: ${e.message ?: e.type} [${e.javaClass.simpleName}]"
     }
 
@@ -146,6 +146,13 @@ class GoogleBackup(private val context: Context, private val repo: ForjaReposito
         val res = http("POST", "/auth/v1/token?grant_type=refresh_token", buildJsonObject { put("refresh_token", refresh) }.toString(), null)
         saveSession(res)
         return context.backupStore.data.first()[K.access]!!
+    }
+
+    /** Borra el respaldo y tu usuario del servidor, y cierra la sesión en este teléfono. */
+    suspend fun deleteRemote() {
+        job?.cancel()
+        http("POST", "/rest/v1/rpc/forja_backup_delete", "{}", token())
+        signOut()
     }
 
     suspend fun signOut() { context.backupStore.edit { it.clear() } }

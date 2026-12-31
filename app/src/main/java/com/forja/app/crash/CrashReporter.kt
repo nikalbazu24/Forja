@@ -1,19 +1,15 @@
 package com.forja.app.crash
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import com.forja.app.BuildConfig
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
-import java.net.URLEncoder
 
 /**
- * Reporte de errores sin servidores ni cuentas extra:
- * si la app se cae, guarda el error; al volver a abrirla ofrece enviarlo,
- * y se crea directamente un "issue" en el repositorio de GitHub del desarrollador.
+ * Reporte de errores:
+ * si la app se cae, guarda el error en el teléfono; al volver a abrirla ofrece enviarlo.
  */
 object CrashReporter {
     private const val FILE = "last_crash.txt"
@@ -42,16 +38,9 @@ object CrashReporter {
 
     fun clear(context: Context) { File(context.filesDir, FILE).delete() }
 
-    fun send(context: Context, report: String, userNote: String) {
-        val title = "Error en Forja ${BuildConfig.VERSION_NAME}: " + report.lineSequence()
-            .firstOrNull { it.contains("Exception") || it.contains("Error") }?.trim()?.take(80).orEmpty()
-        val body = buildString {
-            if (userNote.isNotBlank()) { appendLine("**Qué estaba haciendo:** $userNote"); appendLine() }
-            appendLine("```"); appendLine(report.take(5500)); appendLine("```")
-        }
-        val url = "https://github.com/${BuildConfig.REPO}/issues/new?labels=bug&title=" +
-            URLEncoder.encode(title, "UTF-8") + "&body=" + URLEncoder.encode(body, "UTF-8")
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    /** El error y lo que estabas haciendo llegan a quien administra Forja, sin cuentas ni páginas de por medio. */
+    suspend fun send(context: Context, report: String, note: String) {
+        (context.applicationContext as com.forja.app.ForjaApp).social.report("error", note.ifBlank { "Forja se cerró" }, report)
         clear(context)
     }
 }

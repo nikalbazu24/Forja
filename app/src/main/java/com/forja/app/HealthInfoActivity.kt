@@ -24,6 +24,7 @@ class HealthInfoActivity : ComponentActivity() {
                         "Qué no hace" to "Forja solo lee: no escribe ni borra nada en Health Connect. Tampoco hace diagnósticos ni reemplaza a un profesional de salud.",
                         "Cómo quitarlos" to "En Forja, entra a Tu cuerpo, toca Ajustes de la conexión y luego Desconectar. Ahí eliges si también borras lo importado.",
                     ).forEach { (t, x) -> Text(t, style = MaterialTheme.typography.titleLarge); Text(x, style = MaterialTheme.typography.bodyLarge) }
+                    com.forja.app.ui.components.SecondaryButton("Leer la política de privacidad", androidx.compose.ui.Modifier) { com.forja.app.ui.screens.Pages.open(this@HealthInfoActivity, com.forja.app.ui.screens.Pages.PRIVACY) }
                 }
             }
         }
