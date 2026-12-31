@@ -66,5 +66,13 @@ class PudoChatTest {
         find("Deshacer cambio").performClick()
         find("Listo, restauré tu rutina anterior.")
         assertEquals(before, runBlocking { repo.activeRoutine.first() })
+        fun type(message: String) {
+            rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message)
+            rule.onNodeWithContentDescription("Enviar").performClick()
+        }
+        type("Quiero una serie menos")
+        find("Dejar como está").performClick()
+        find("De acuerdo, tu rutina sigue igual.")
+        assertEquals(before, runBlocking { repo.activeRoutine.first() })
     }
 }

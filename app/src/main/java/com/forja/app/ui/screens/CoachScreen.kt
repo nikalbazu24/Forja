@@ -313,6 +313,21 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, engine: Co
 
     fun send(t: String) {
         val text = t.trim(); if (text.isEmpty() || c.typing) return
+        // Confirmation is deliberately exact. A model can never trigger a save.
+        val decision = com.forja.app.domain.LocalCoach.plain(text).trimEnd('.', '!')
+        val pending = c.messages.lastOrNull()?.proposal
+        if (pending != null && enabled && decision in setOf("aplicar cambio", "aplica el cambio", "si, aplica el cambio", "dejar como esta", "no", "cancelar")) {
+            c.input = ""
+            decide(pending, false, decision.contains("aplica"))
+            return
+        }
+        if (decision == "deshacer cambio") {
+            c.reversible?.let {
+                c.input = ""
+                decide(it, true, true)
+                return
+            }
+        }
         val history = c.messages.takeLast(4).map { (if (it.fromUser) "Tú: " else "Pudo: ") + it.text }
         c.messages += Msg(true, text); c.input = ""; c.typing = true
         scope.launch {
@@ -343,8 +358,8 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, engine: Co
                     Bubble(msg)
                     msg.proposal?.let { change ->
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(14.dp)) {
-                            Text("Rutina semanal", style = MaterialTheme.typography.titleSmall)
-                            Text(change.summary, style = MaterialTheme.typography.bodyLarge)
+                            Text("Rutina semanal", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
+                            Text(change.summary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 10.dp))
                             if (i == c.messages.lastIndex && !c.typing && enabled) {
                                 PrimaryButton("Aplicar cambio", Modifier.fillMaxWidth()) { decide(change, false, true) }
                                 TextButton({ decide(change, false, false) }) { Text("Dejar como está") }
@@ -361,7 +376,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, engine: Co
             }
             if (c.typing) item(key = "escribiendo") { TypingDots() }
             val suggestions = if (!enabled) questions else
-                listOf(Triple("Quiero una serie menos", "gym", TipArea.TRAIN)) + questions
+                listOf(Triple("Quiero una serie menos", "gym", TipArea.TRAIN), Triple("Cambia un ejercicio", "gym", TipArea.TRAIN)) + questions
             val left = if (c.typing || c.messages.lastOrNull()?.proposal != null) emptyList() else suggestions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }.take(if (c.messages.isEmpty()) 4 else 1)
             items(left, key = { "pregunta-" + it.first }) { (q, icon, area) ->
                 Row(Modifier.fillMaxWidth().pressable({ send(q) }).clip(Rx.Control).background(Fx.Surface).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Badge(tipIcon(icon), areaColor(area)); Spacer(Modifier.width(14.dp)); Text(q, style = MaterialTheme.typography.titleSmall) }

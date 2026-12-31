@@ -352,7 +352,8 @@ class ForjaRepository(
             if (context.plan.days.any { it.sport == null && it.estimatedMinutes > s.profile.minutesPerSession })
                 return "Hay días que superan el tiempo de tu perfil. Revisa la duración en Entrenar antes de cambiar series."
             if (options.isEmpty()) return "No encuentro un cambio seguro en tu rutina. Revisa tu plan y los días de entrenamiento."
-            "Te propongo quitar una serie de tu rutina semanal. El resto queda igual."
+            if (options.first().replacement != null) "Te propongo una variante sin equipo para tu rutina semanal. Mantengo las series y el descanso."
+            else "Te propongo quitar una serie de tu rutina semanal. El resto queda igual."
         } else CoachContextBuilder.fact(topic, m, context, s, basic.removePrefix("Al punto. ").removePrefix("Con calma. ").removePrefix("Miremos tus datos. ")) ?: return basic
         val thread = history.takeLast(4).joinToString("\n") { it.take(100) }
         val result = withTimeoutOrNull(7500) {

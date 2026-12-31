@@ -78,6 +78,16 @@ class PudoTest {
         assertFalse(RoutineValidator.valid(plan.copy(days = listOf(fake) + plan.days.drop(1)), s, engine))
     }
 
+    @Test fun replacementIsAvailableAndReversible() {
+        val monday = plan.days.first().copy(main = listOf(PlannedExercise("squat", 2, 10)), warmup = emptyList(), cooldown = emptyList())
+        val original = plan.copy(days = listOf(monday) + plan.days.drop(1))
+        val change = RoutineValidator.options(original, s, engine, "cambia la sentadilla el lunes").single()
+        assertEquals("chair_squat", change.replacement)
+        assertTrue(RoutineValidator.canApply(change, original, s, engine, false))
+        assertTrue(RoutineValidator.canApply(change, change.after, s, engine, true))
+        assertTrue(RoutineValidator.options(original, s, engine, "reemplaza el inventado").isEmpty())
+    }
+
     @Test fun answersFollowUpFromTheRightDay() {
         val question = CoachContextBuilder.contextualMessage("¿Y ayer?", listOf("Tú: ¿Cuánta agua tomé?", "Pudo: Hoy…"))
         val yesterday = DayEntry(s.today.toEpochDay() - 1, waterGlasses = 4)

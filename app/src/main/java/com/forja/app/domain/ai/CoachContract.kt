@@ -19,10 +19,12 @@ class CoachContract(personality: Personality, private val fact: String, changes:
         Personality.ZEN -> listOf("Vamos con calma.", "A tu ritmo.", "Paso a paso.")
         Personality.SCIENTIST -> listOf("Veamos los datos.", "Vamos por partes.", "Revisemos lo que sabemos.")
     }
-    private val endings = if (changes.isEmpty()) listOf("", " ¿Qué quieres revisar ahora?", " ¿Seguimos?")
+    private val endings = if (changes.isEmpty() && fact.endsWith("?")) listOf("")
+        else if (changes.isEmpty()) listOf("", " ¿Qué quieres revisar ahora?", " ¿Seguimos?")
         else listOf(" ¿Te sirve así?", " ¿Lo cambiamos?", " Tú decides.")
     private val actions = if (changes.isEmpty()) mapOf("null" to null) else changes.associateBy {
-        """{"op":"reducir","dia":${it.day},"id":"${it.id}","pos":${it.slot}}"""
+        if (it.replacement != null) """{"op":"sustituir","dia":${it.day},"id":"${it.id}","nuevo":"${it.replacement}","pos":${it.slot}}"""
+        else """{"op":"reducir","dia":${it.day},"id":"${it.id}","pos":${it.slot}}"""
     }
     private fun quote(s: String) = JsonPrimitive(s).toString()
     private fun alternatives(parts: Collection<String>) = parts.joinToString(" | ", "(", ")") { quote(it) }

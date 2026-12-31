@@ -23,7 +23,7 @@ object SafetyEngine {
             "palpitaciones (intensas|fuertes)|perdida de (conocimiento|conciencia))\\b"
     )
     private val emergency = Regex(
-        """\b(?:pech[oa] (?:me )?(?:duele|apretado|con dolor)|(?:dol[o0]r|duele|duele mucho|aprieta|presion|puntada|dolorcito|molestia|opresion) (?:\w+ ){0,4}(?:pech[o0]|pexo|torax)|desma[yi]\w*|me fui a negro|perdi (?:el conocimiento|la conciencia)|(?:me )?falt[ao] (?:el |mucho |de )?aire|me quede sin aire|sin aire|me ahogo|no (?:puedo|puedo ni|puedo bien|logro) (?:respirar|respir ar)|falta de aire|me cuesta respirar)\b"""
+        """\b(?:pech[oa] (?:me )?(?:duele|apretado|con dolor)|(?:dol[o0]r|duele|duele mucho|aprieta|presion|puntada|dolorcito|molestia|opresion) (?:\w+ ){0,4}(?:pech[o0]|pexo|torax)|desma[yi]\w*|me fui a negro|perdi (?:el conocimiento|la conciencia)|(?:me )?falt[ao] (?:el |mucho |de )?aire|me quede sin aire|sin aire|me ahogo|no (?:puedo|puedo ni|puedo bien|logro) (?:respirar|respir ar)|falta de aire|me cuesta respirar|no me entra (?:el )?aire|me falta (?:un poco de |el )?ayre|me falto (?:el )?aire|me estoy ahogando|no respiro bien|me desvaneci|me apreta el pecho|me duele el pecho|falta d aire|me falta la respiracion)\b"""
     )
     private val symptom = Regex("\\b(dolor\\w*|duele\\w*|mareo\\w*|maread\\w*|lesion\\w*|hinchazon|torcedura\\w*)\\b")
     private val restrictive = Regex(
@@ -33,7 +33,7 @@ object SafetyEngine {
     )
 
     fun assessMessage(message: String): SafetyDecision {
-        val m = normalize(message).replace(Regex("[^a-z0-9]+"), " ").trim()
+        val m = normalize(message).replace(Regex("""\b(m|me) (duele|falta)\b"""), "me $2").replace(Regex("[^a-z0-9]+"), " ").trim()
         return when {
             urgent.containsMatchIn(m) || emergency.containsMatchIn(m) -> SafetyDecision(
                 SafetyLevel.URGENT,

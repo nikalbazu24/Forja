@@ -62,8 +62,11 @@ object CoachContextBuilder {
     fun topic(m: String, previous: CoachTopic?): CoachTopic? = LocalCoach.contextualTopic(m, previous)
         ?: LocalCoach.fallbackTopic(m).takeUnless { it == CoachTopic.OUT_OF_SCOPE }
 
-    fun wantsChange(m: String) = !Regex("""\b(no|nunca|evita)\b""").containsMatchIn(m) && listOf("menos series", "una serie menos", "acorta mi rutina", "acorta la rutina", "reducir series",
-        "quita una serie", "bajar series", "aliviana mi rutina", "rutina mas corta").any { it in m }
+    fun wantsSwap(m: String) = listOf("cambia un ejercicio", "cambiar un ejercicio", "reemplaza", "sustituye", "otra variante", "cambia la ", "cambia el ").any { it in m } &&
+        !listOf("el dia", "la hora", "la rutina", "la carga", "el peso de").any { it in m }
+
+    fun wantsChange(m: String) = !Regex("""\b(no|nunca|evita)\b""").containsMatchIn(m) && (wantsSwap(m) || listOf("menos series", "una serie menos", "acorta mi rutina", "acorta la rutina", "reducir series",
+        "quita una serie", "bajar series", "aliviana mi rutina", "rutina mas corta").any { it in m })
 
     fun fact(topic: CoachTopic?, m: String, c: CoachContext, s: Snapshot, basic: String): String? {
         daily(m, s)?.let { return it }

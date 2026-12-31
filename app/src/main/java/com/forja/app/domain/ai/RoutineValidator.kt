@@ -10,9 +10,13 @@ data class PlanChange(val before: RoutinePlan, val after: RoutinePlan, val day: 
     private val old get() = before.days.single { it.weekday == day }.main[slot]
     private val new get() = after.days.single { it.weekday == day }.main[slot]
     val id get() = old.exerciseId
+    val replacement get() = new.exerciseId.takeIf { it != id }
     val label get() = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale("es", "CL")) +
         " · " + ExerciseLibrary.get(id)!!.name
-    val summary get() = "$label\nAntes: ${old.sets} series\nDespués: ${new.sets} " +
+    val summary get() = if (replacement != null) {
+        val weekday = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, Locale("es", "CL"))
+        "$weekday\nAntes: ${ExerciseLibrary.get(id)!!.name}\nDespués: ${ExerciseLibrary.get(new.exerciseId)!!.name}"
+    } else "$label\nAntes: ${old.sets} series\nDespués: ${new.sets} " +
         if (new.sets == 1) "serie" else "series"
 }
 
@@ -43,7 +47,10 @@ object RoutineValidator {
 
     fun options(plan: RoutinePlan?, s: Snapshot, engine: RoutineEngine, message: String): List<PlanChange> {
         if (plan == null || !valid(plan, s, engine)) return emptyList()
-        val m = LocalCoach.plain(message)
+        val m = CoachContextBuilder.normalize(message)
+        val swap = CoachContextBuilder.wantsSwap(m)
+        val target = ExerciseLibrary.all.filter { LocalCoach.plain(it.name) in m }.maxByOrNull { it.name.length }
+        if (swap && target == null && "un ejercicio" !in m && "otra variante" !in m) return emptyList()
         val gym = plan.days.filter { it.sport == null }
         val named = gym.filter {
             LocalCoach.plain(DayOfWeek.of(it.weekday).getDisplayName(TextStyle.FULL, Locale("es"))) in m
@@ -52,14 +59,28 @@ object RoutineValidator {
         if (named.isEmpty() && DayOfWeek.values().any {
             LocalCoach.plain(it.getDisplayName(TextStyle.FULL, Locale("es"))) in m
         }) return emptyList()
-        val weekday = named.singleOrNull()?.weekday ?: gym.minBy {
+        val possible = gym.filter { day -> target == null || day.main.any { it.exerciseId == target.id } }
+        if (possible.isEmpty()) return emptyList()
+        val weekday = named.singleOrNull()?.weekday ?: possible.minBy {
             Math.floorMod(it.weekday - s.today.dayOfWeek.value, 7)
         }.weekday
         val d = gym.single { it.weekday == weekday }
+        val used = (d.warmup + d.main + d.cooldown).map { it.exerciseId }.toSet()
+        val pool = ExerciseLibrary.available(s.profile)
         return d.main.mapIndexedNotNull { i, pe ->
-            if (pe.sets < 2 || !pe.exerciseId.matches(Regex("[a-zA-Z0-9_-]{1,80}"))) return@mapIndexedNotNull null
-            val reduced = d.copy(main = d.main.mapIndexed { j, e -> if (j == i) e.copy(sets = e.sets - 1) else e })
-            val next = reduced.copy(estimatedMinutes = engine.estimateMinutes(reduced))
+            if (target != null && pe.exerciseId != target.id) return@mapIndexedNotNull null
+            if ((!swap && pe.sets < 2) || !pe.exerciseId.matches(Regex("[a-zA-Z0-9_-]{1,80}"))) return@mapIndexedNotNull null
+            val updated = if (swap) {
+                val old = ExerciseLibrary.get(pe.exerciseId) ?: return@mapIndexedNotNull null
+                val alt = pool.firstOrNull {
+                    it.id !in used && it.pattern == old.pattern && it.kind == old.kind && it.timed == old.timed &&
+                        it.difficulty <= old.difficulty && !it.impact && it.equipment == Equipment.NONE &&
+                        it.primary.intersect(old.primary.toSet()).isNotEmpty()
+                } ?: return@mapIndexedNotNull null
+                pe.copy(exerciseId = alt.id, note = "", reason = "Alternativa que elegiste con Pudo.")
+            } else pe.copy(sets = pe.sets - 1)
+            val modified = d.copy(main = d.main.mapIndexed { j, e -> if (j == i) updated else e })
+            val next = modified.copy(estimatedMinutes = engine.estimateMinutes(modified))
             val after = plan.copy(days = plan.days.map { if (it == d) next else it })
             if (valid(after, s, engine)) PlanChange(plan, after, weekday, i) else null
         }.take(6)
@@ -70,6 +91,8 @@ object RoutineValidator {
             s.entry?.pain == true || s.injuries.any { it.active }) return false
         if (change.day !in 1..7) return false
         val day = DayOfWeek.of(change.day).getDisplayName(TextStyle.FULL, Locale("es"))
-        return change in options(change.before, s, engine, day)
+        return listOf(day, "cambia un ejercicio el $day").any {
+            change in options(change.before, s, engine, it)
+        }
     }
 }
