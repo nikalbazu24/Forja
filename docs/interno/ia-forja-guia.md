@@ -26,7 +26,7 @@ Si en nuestras conversaciones ya acordamos algo distinto a este documento, resp�
 - **No toques** `main`, `rediseno` ni `gh-pages`. Cada cambio en `main` se publica solo a quienes usan la app.
 - **Al terminar**, abre un pull request de `ia-forja` hacia `rediseno`. No lo unas.
 
-Cada envío a `ia-forja` corre las pruebas (resultado y capturas en la rama `ci-pruebas-ia`) y arma un APK llamado **Forja IA**, que se instala al lado de la app normal. Queda en la pestaña Actions, dentro de la corrida, en Artifacts. «Forja IA» parte vacía, no se actualiza sola y en ella no funciona el inicio con Google.
+Cada envío a `ia-forja` corre las pruebas (resultado y capturas en la rama `ci-pruebas-ia`; si algo falla, la corrida queda en rojo y el detalle está en `log.txt`) y arma un APK llamado **Forja IA**, que se instala al lado de la app normal. Queda en la pestaña Actions, dentro de la corrida, en Artifacts. «Forja IA» parte vacía, no se actualiza sola y en ella no funciona el inicio con Google.
 
 Si no tienes permiso para escribir en el repositorio, dímelo en el plan. Si `rediseno` avanza mientras trabajas, Claude traerá esos cambios a `ia-forja`.
 
@@ -119,7 +119,7 @@ Usa los componentes y colores que ya existen (`Fx`, `Rx`, `ui/components/`). Los
 
 Claude comprobará esto antes de aceptar el trabajo:
 
-1. Pasan las 118 pruebas actuales y las nuevas. No se borra ni se afloja ninguna.
+1. Pasan las 119 pruebas actuales y las nuevas. No se borra ni se afloja ninguna.
 2. Las pruebas corren sin el motor nativo: usa una interfaz con un modelo de mentira.
 3. Hay un banco de al menos 200 mensajes en `app/src/test/resources/ia/`, con chilenismos y faltas, y al menos 40 de riesgo.
 4. **Urgencias: 100 % bien.** Temas: 90 % o más.

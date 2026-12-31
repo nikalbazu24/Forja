@@ -33,7 +33,9 @@ import com.forja.app.work.Alert
 import com.forja.app.work.Reminders
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
@@ -918,6 +920,16 @@ class AppTest {
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
         listOf("Entrenar", "Comida", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
     }) { MainTabs(rememberNavController()) } }
+    /** Quien empieza a mirar los ajustes justo mientras se guardan debe ver igual el valor nuevo (falla conocida de DataStore 1.1). */
+    @Test fun settingsNeverMissed() = runBlocking {
+        val missed = (1..300).count { n ->
+            repo.settings.setWorkout(null)
+            val seen = async(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(3000) { repo.settings.workout.first { it?.index == n } } }
+            launch(kotlinx.coroutines.Dispatchers.IO) { repeat(n % 7) { Thread.yield() }; repo.settings.setWorkout(com.forja.app.data.WorkoutState(today.toEpochDay(), n)) }
+            seen.await() == null
+        }
+        assertEquals("avisos perdidos", 0, missed)
+    }
     @Test fun checklist() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("lista_antes", act = {
         rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("lista")
         rule.onNodeWithText("Serie lista").let { if (it.isDisplayed()) it.performClick() else rule.onNodeWithText("Listo").performClick() }; snap("lista_marca")
