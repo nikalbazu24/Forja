@@ -191,6 +191,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     Wordmark(25); Spacer(Modifier.weight(1f))
                     Box(Modifier.size(52.dp).pressable({ goToTab(5) }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 50.dp, lit = false) }
                 }
+                DuoInviteCard { nav.navigate("workout/-1?adapt=NORMAL") }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
                 if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))

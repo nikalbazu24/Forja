@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import com.forja.app.data.*
 import com.forja.app.domain.*
 import com.forja.app.ui.screens.*
+import androidx.compose.foundation.layout.Column
 import com.forja.app.ui.theme.ForjaTheme
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.ThemeMode
@@ -89,6 +90,63 @@ class AppTest {
         act()
     }
     private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
+
+    @Test fun together() {
+        seed()
+        val calls = mutableListOf<Pair<String, String>>()
+        var status = "active"
+        com.forja.app.data.SocialApi.transport = { fn, body ->
+            synchronized(calls) { calls.add(fn to body.toString()) }
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_friends" -> """[{"id":"b","code":"FORJA-BBBB","name":"Cami"}]"""
+                "forja_feed", "forja_duels", "forja_inbox" -> "[]"
+                "forja_duo_invite" -> "7"
+                "forja_duo_inbox" -> """{"id":9,"from":"Cami","title":"Empuje","plan":{"main":[{"exerciseId":"${com.forja.app.data.ExerciseLibrary.all.first().id}","sets":3,"reps":10}]}}"""
+                "forja_duo_sync" -> """{"status":"$status","partner":{"name":"Otro","n":1,"of":3,"done":1,"total":5}}"""
+                else -> "null"
+            }
+        }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking {
+                social.register("Nico", "#FF6A2B")
+                val day = repo.resolvedToday().day!!
+                social.duoInvite(com.forja.app.data.FriendProfile(id = "b", code = "FORJA-BBBB", name = "Cami"), repo.resolvedToday().index, day)
+            }
+            val sent = calls.first { it.first == "forja_duo_invite" }.second
+            assert(!sent.contains("weight") && !sent.contains("\"reason\":\"P")) { sent }
+            val index = runBlocking { repo.resolvedToday().index }
+            show("juntos_sesion", c = { WorkoutScreen(index) {} })
+            assert(calls.any { it.first == "forja_duo_sync" })
+            assert(runBlocking { social.duo.first()!!.joined })
+            assert(calls.filter { it.first == "forja_duo_sync" }.none { it.second.contains("weight") || it.second.contains("kg") })
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
+    @Test fun togetherGuest() {
+        seed()
+        com.forja.app.data.SocialApi.transport = { fn, _ ->
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_duo_inbox" -> """{"id":9,"from":"Cami","title":"Empuje","plan":{"main":[{"exerciseId":"${com.forja.app.data.ExerciseLibrary.all.first().id}","sets":3,"reps":10}]}}"""
+                "forja_duo_sync" -> """{"status":"active","partner":{}}"""
+                else -> "null"
+            }
+        }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { social.register("Nico", "#FF6A2B") }
+            var started = false
+            show("juntos_invitacion", c = { Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard { started = true } } })
+            rule.onNodeWithText("Entrenar juntos").performClick(); snap("x")
+            assert(started)
+            val link = runBlocking { social.duo.first()!! }
+            assertEquals(-1, link.index); assertEquals("Cami", link.partner)
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
 
     @Test fun migration() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()

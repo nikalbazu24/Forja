@@ -593,7 +593,10 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     var guided by rememberSaveable { mutableStateOf(false) }
     val daySwaps by repo.daySwaps.collectAsState(initial = null)
     val home = planB?.takeIf { it.kind == com.forja.app.domain.PlanB.HOME && it.index == dayIndex }?.home
-    val raw = home ?: plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
+    // -1: la rutina que te compartieron hoy.
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.forja.app.ForjaApp
+    val shared by app.social.duo.collectAsState(initial = null)
+    val raw = home ?: if (dayIndex < 0) shared?.plan else plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
     if (raw == null || prof == null || hurt == null || planB == null || daySwaps == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return
@@ -609,7 +612,7 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
         var todayIndex by remember { mutableIntStateOf(-1) }
         LaunchedEffect(Unit) { todayIndex = repo.resolvedToday().index }
         ChecklistWorkout(day, dayIndex, adaptation.name, onGuided = { guided = true }, onExercise = onExercise, onExit = onExit,
-            onNoMachines = if (home == null && todayIndex == dayIndex) onNoMachines else null)
+            onNoMachines = if (home == null && dayIndex >= 0 && todayIndex == dayIndex) onNoMachines else null)
     }
 }
 

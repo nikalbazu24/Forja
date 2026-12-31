@@ -120,9 +120,13 @@ class SocialException(message: String) : Exception(message)
 // ─────────────────────────── Servidor ───────────────────────────
 
 object SocialApi {
-    val enabled: Boolean get() = BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank()
+    /** Solo para las pruebas: responde en vez del servidor. */
+    internal var transport: (suspend (String, JsonObject) -> String)? = null
+
+    val enabled: Boolean get() = transport != null || (BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_KEY.isNotBlank())
 
     suspend fun rpc(fn: String, body: JsonObject): String = withContext(Dispatchers.IO) {
+        transport?.let { return@withContext it(fn, body) }
         val conn = (URL("${BuildConfig.SUPABASE_URL}/rest/v1/rpc/$fn").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true
             connectTimeout = 12_000; readTimeout = 20_000
@@ -162,6 +166,56 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val lastLevel = stringPreferencesKey("last_level")
         val teamName = stringPreferencesKey("team_name")
         val pact = androidx.datastore.preferences.core.intPreferencesKey("pact")
+        val duo = stringPreferencesKey("duo")
+    }
+
+    // ───────── Entrenar juntos ─────────
+
+    /** La sesión compartida de hoy, si la hay. */
+    val duo: Flow<DuoLink?> = context.socialStore.data.map { p ->
+        p[K.duo]?.let { runCatching { ForjaJson.decodeFromString(DuoLink.serializer(), it) }.getOrNull() }?.takeIf { it.day == repo.today().toEpochDay() }
+    }
+
+    private suspend fun saveDuo(d: DuoLink?) {
+        context.socialStore.edit { if (d == null) it.remove(K.duo) else it[K.duo] = ForjaJson.encodeToString(DuoLink.serializer(), d) }
+    }
+
+    suspend fun duoUpdate(change: (DuoLink) -> DuoLink) { duo.first()?.let { saveDuo(change(it)) } }
+
+    suspend fun duoInvite(friend: FriendProfile, index: Int, day: RoutineDay) {
+        fun clean(l: List<PlannedExercise>) = l.map { it.copy(note = "", reason = "") }
+        val plan = DuoPlan(day.focus, clean(day.warmup), clean(day.main), clean(day.cooldown), day.estimatedMinutes)
+        val res = SocialApi.rpc("forja_duo_invite", auth(acc()).withArgs("p_friend" to JsonPrimitive(friend.id), "p_title" to JsonPrimitive(day.title), "p_plan" to ForjaJson.encodeToJsonElement(DuoPlan.serializer(), plan)))
+        saveDuo(DuoLink(res.trim().toLong(), friend.name, repo.today().toEpochDay(), index))
+    }
+
+    /** La invitación que está esperando respuesta. */
+    suspend fun duoInbox(): DuoInvite? {
+        val a = account.first() ?: return null
+        val res = SocialApi.rpc("forja_duo_inbox", auth(a)).trim()
+        return if (res.isEmpty() || res == "null") null else ForjaJson.decodeFromString(DuoInvite.serializer(), res)
+    }
+
+    suspend fun duoAnswer(invite: DuoInvite, accept: Boolean) {
+        SocialApi.rpc("forja_duo_answer", auth(acc()).withArgs("p_duo" to JsonPrimitive(invite.id), "p_accept" to JsonPrimitive(accept)))
+        if (!accept) return
+        val p = invite.plan
+        val day = RoutineDay(invite.title, p.focus, repo.today().dayOfWeek.value, p.warmup, p.main, p.cooldown, p.minutes)
+        if (repo.settings.workout.first()?.index == -1) repo.settings.setWorkout(null)
+        saveDuo(DuoLink(invite.id, invite.from, repo.today().toEpochDay(), -1, day, joined = true))
+    }
+
+    /** Sube mi avance y trae el del otro. */
+    suspend fun duoSync(id: Long, state: DuoState?, end: Boolean = false): DuoReply {
+        var args = auth(acc()).withArgs("p_duo" to JsonPrimitive(id), "p_end" to JsonPrimitive(end))
+        if (state != null) args = args.withArgs("p_state" to ForjaJson.encodeToJsonElement(DuoState.serializer(), state))
+        return ForjaJson.decodeFromString(DuoReply.serializer(), SocialApi.rpc("forja_duo_sync", args))
+    }
+
+    /** Cancela la invitación o deja de mostrar al otro. */
+    suspend fun duoLeave(id: Long) {
+        runCatching { duoSync(id, null, end = true) }
+        duoUpdate { it.copy(over = true) }
     }
 
     val teamName: Flow<String> = context.socialStore.data.map { it[K.teamName] ?: "Los Brasas" }

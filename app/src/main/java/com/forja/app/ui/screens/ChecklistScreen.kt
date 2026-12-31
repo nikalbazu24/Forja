@@ -89,6 +89,12 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
     val snap by repo.snapshot.collectAsState(initial = null)
     val canShare by app.social.canShare.collectAsState(initial = false)
     LaunchedEffect(Unit) { repo.openWorkout(index, adapt, plan.title) }
+    val link by app.social.duo.collectAsState(initial = null)
+    val duo = link?.takeIf { it.index == index }
+    val bubble by repo.settings.duoBubble.collectAsState(initial = false)
+    var other by remember { mutableStateOf<DuoState?>(null) }
+    var declined by remember { mutableStateOf(false) }
+    var inviting by remember { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 
@@ -181,6 +187,17 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
     }
     BackHandler { if (finishing) finishing = false else leave() }
 
+    // Entrenar juntos: mientras la sesión está a la vista, envío mi avance y miro el del otro.
+    val cur = items.firstOrNull { it.key == open }
+    val mine = DuoState(cur?.ex?.name.orEmpty(), sets[cur?.key].orEmpty().count { it.done }, sets[cur?.key].orEmpty().size, doneCount, items.size)
+    DuoWatch(duo?.takeIf { !it.over && ready }, mine) { r ->
+        other = r.partner
+        val d = duo ?: return@DuoWatch
+        if (r.status == "active" && !d.joined) scope.launch { app.social.duoUpdate { it.copy(joined = true) } }
+        if (r.status == "declined" || r.status == "ended") { declined = r.status == "declined"; scope.launch { app.social.duoUpdate { it.copy(over = true) } } }
+    }
+    val together = duo?.takeIf { !it.over }
+
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (finishing) finishing = false else leave() }) { Icon(if (finishing) Icons.Rounded.ArrowBackIosNew else Icons.Rounded.Close, if (finishing) "Volver a la sesión" else "Salir y guardar", tint = Fx.Text) }
@@ -206,6 +223,18 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
         if (onNoMachines != null && ready && !any && !finishing && items.any { it.ex.equipment == com.forja.app.data.Equipment.GYM })
             TextButton({ scope.launch { repo.settings.setWorkout(null) }; onNoMachines() }, Modifier.align(Alignment.CenterHorizontally)) { Text("¿No tienes máquinas?", style = MaterialTheme.typography.labelLarge, color = Fx.Ember) }
 
+        if (ready && !finishing) {
+            if (together == null && index >= 0 && items.isNotEmpty()) TextButton({ inviting = true }, Modifier.align(Alignment.CenterHorizontally)) {
+                Text(if (declined) "${duo?.partner} no puede ahora. Invitar otra vez" else "Entrenar juntos", style = MaterialTheme.typography.labelLarge, color = Fx.Ember)
+            }
+            if (together != null && !together.joined) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Esperando a ${together.partner}. Que abra Forja en Inicio.", style = MaterialTheme.typography.bodySmall, color = Fx.Soft, modifier = Modifier.weight(1f))
+                TextButton({ scope.launch { app.social.duoLeave(together.id) } }) { Text("Cancelar", color = Fx.Ember) }
+            }
+            if (together != null && together.joined && bubble) DuoBubble(together.partner, mine, other)
+        }
+        val lanes: @Composable () -> Unit = { if (together != null && together.joined && !bubble) DuoLanes(together.partner, mine, other) }
+
         val prs = items.mapNotNull { prOf(it) }
         when {
             finishing -> {
@@ -213,13 +242,19 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 val vol = volume(sets, items)
                 FinishView(day, ((ws?.elapsedMs() ?: 0L) / 60000L).toInt().coerceAtLeast(1), { e -> Insights.afterWorkout(doneCount, items.size, prs.size, vol, e) }, extra = {
                     FinishExtras(doneCount, items.size, vol, prs)
+                    duo?.takeIf { it.joined }?.let { InfoBox("Solo tus series y tus kilos quedan en tu historial. ${it.partner} no ve tus pesos.", title = "Hecha con ${it.partner}") }
                     if (canShare) ForjaCard(Modifier.fillMaxWidth()) {
                         SwitchRow("Compartir con mi equipo", share, "Verán: ${shareText(prs, doneCount, items.size, day.title, showKilos)}") { share = it }
                         if (share && prs.any { it.to.weight > 0 }) SwitchRow("Mostrar los kilos", showKilos) { showKilos = it }
                     }
                 }) { minutes, effort, notes, feel ->
                     scope.launch {
-                        repo.finishRoutine(day.title, minutes, effort, notes, feel); RestNotice.cancel(context)
+                        val d = duo
+                        repo.finishRoutine(if (d != null && d.joined) "${day.title} · con ${d.partner}" else day.title, minutes, effort, notes, feel); RestNotice.cancel(context)
+                        if (d != null && !d.over) {
+                            val end = mine.copy(finished = true)
+                            app.appScope.launch { runCatching { app.social.duoSync(d.id, end, end = !d.joined) }; app.social.duoUpdate { it.copy(over = true) } }
+                        }
                         val fresh = prs.filter { it.item.key !in shared }
                         if (share && canShare && (prs.isEmpty() || fresh.isNotEmpty())) {
                             val text = shareText(fresh, doneCount, items.size, day.title, showKilos)
@@ -240,6 +275,7 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                     onList = { asList = true }, onSkipWarmup = { items.firstOrNull { it.block == "Principal" }?.let { open = it.key } },
                     onTip = { t -> update(i) { x -> x.map { y -> if (y.done) y else y.copy(weight = t.weight ?: y.weight, reps = t.reps ?: y.reps) } } },
                     onMoreRest = { ws?.let { rest(((it.restUntil - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0) + 15) } }, onEndRest = { endRest() },
+                    together = together?.joined == true && !bubble, lanes = lanes,
                 )
                 AnimatedVisibility(banner != null) { banner?.let { pr -> RecordRow(pr, canShare && pr.item.key !in shared, { shared = shared + pr.item.key; banner = null; val text = shareText(listOf(pr), 0, 0, day.title, showKilos); app.appScope.launch { runCatching { app.social.shareProgress("marca:${pr.item.key}", text) } } }) { banner = null } } }
                 val n = l.indexOfFirst { !it.done }
@@ -267,6 +303,7 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (items.isNotEmpty()) SecondaryButton("Ver de a uno", Modifier.fillMaxWidth(), icon = Icons.Rounded.DonutLarge) { asList = false }
                     if (items.isEmpty()) Empty(Icons.Rounded.Spa, "Hoy es mejor descansar", "Por tu lesión, no queda nada seguro que hacer en esta rutina. Si te sientes bien, camina suave y vuelve mañana.")
+                    lanes()
                     if (ws?.pausedAt ?: 0 > 0) InfoBox("El reloj está detenido. Tus series siguen guardadas.", title = "Sesión en pausa")
                     items.groupBy { it.block }.forEach { (block, list) ->
                         Text(block, style = MaterialTheme.typography.titleMedium, color = Fx.Soft, modifier = Modifier.padding(top = 4.dp))
@@ -312,6 +349,10 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
             if (!(always && repo.swapAlways(index, i.ex.id, to.id))) repo.updateWorkout { w -> if (w.added.any { it.exerciseId == i.ex.id }) w.copy(added = w.added.map { if (it.exerciseId == i.ex.id) it.copy(exerciseId = to.id) else it }) else w.copy(swaps = w.swaps + (i.planId to to.id)) }
         } },
         onRemove = { menu = null; scope.launch { repo.updateWorkout { w -> if (w.added.any { it.exerciseId == i.ex.id }) w.copy(added = w.added.filter { it.exerciseId != i.ex.id }) else w.copy(removed = w.removed + i.planId) } } }) }
+    if (inviting) DuoPicker(onDismiss = { inviting = false }) { friend ->
+        inviting = false; declined = false; other = null
+        app.social.duoInvite(friend, index, day)
+    }
     if (adding) ExercisePicker("Agregar a esta sesión", items.map { it.ex.id }.toSet(), { adding = false }) { ex ->
         adding = false
         scope.launch { repo.updateWorkout { w -> w.copy(added = w.added + PlannedExercise(ex.id, if (ex.kind == ExKind.CARDIO || ex.kind == ExKind.MOBILITY) 1 else 3, if (ex.timed || ex.kind == ExKind.CARDIO) 0 else 12, if (ex.kind == ExKind.CARDIO) 600 else if (ex.timed) 30 else 0), removed = w.removed - ex.id) } }
@@ -372,11 +413,12 @@ private fun Focus(
     i: Item, at: Int, total: Int, sets: List<SetUi>, last: Mark?, pr: Boolean, tip: Suggestion?, ws: WorkoutState?, allDone: Boolean, modifier: Modifier,
     onPrev: () -> Unit, onNext: () -> Unit, onMenu: () -> Unit, onTechnique: () -> Unit, onList: () -> Unit, onSkipWarmup: () -> Unit,
     onTip: (Suggestion) -> Unit, onMoreRest: () -> Unit, onEndRest: () -> Unit,
+    together: Boolean = false, lanes: @Composable () -> Unit = {},
 ) {
     val glow = Fx.Coach
     var muscles by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Fx.Bg, glow[1].copy(alpha = if (Fx.dark) 0.45f else 0.5f), Fx.Bg)))) {
-        val ring = minOf(maxHeight * 0.56f, 290.dp).coerceAtLeast(190.dp)
+        val ring = minOf(maxHeight * (if (together) 0.44f else 0.56f), 290.dp).coerceAtLeast(if (together) 160.dp else 190.dp)
         Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Icons.Rounded.ChevronLeft, "Ejercicio anterior", enabled = at > 0, onClick = onPrev)
@@ -401,6 +443,7 @@ private fun Focus(
                 else com.forja.app.ui.components.ExerciseAnim(i.ex.id, i.ex.name, Modifier.size(ring - 46.dp).clip(CircleShape).pressable(onTechnique), inset = 14.dp)
             }
             Text(i.ex.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            lanes()
             Text(
                 when { allDone -> "Completaste todo. Buen trabajo."; done == sets.size -> "Ejercicio listo"; sets.size > 1 -> "Serie ${done + 1} de ${sets.size}"; else -> dose(i.pe) } + if (pr) ". ¡Nueva marca!" else if (last != null && !allDone) ". La vez pasada: ${markText(i.ex, last.weight, last.reps)}" else "",
                 style = MaterialTheme.typography.bodyMedium, color = if (pr) Fx.Ember else Fx.Soft, textAlign = TextAlign.Center,

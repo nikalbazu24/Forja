@@ -73,6 +73,8 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
         Text("Cambiar ejercicios", style = MaterialTheme.typography.titleLarge)
         val swipe by repo.settings.swipeSwap.collectAsState(initial = false)
         Group { com.forja.app.ui.components.SwitchRow("Deslizar para cambiar", swipe, "Apagado, ves las opciones todas juntas") { v -> scope.launch { repo.settings.setSwipeSwap(v) } } }
+        val bubble by repo.settings.duoBubble.collectAsState(initial = false)
+        Group { com.forja.app.ui.components.SwitchRow("Entrenar juntos: burbuja", bubble, "Apagado, ves dos carriles bajo el ejercicio") { v -> scope.launch { repo.settings.setDuoBubble(v) } } }
         Text("Versión y ayuda", style = MaterialTheme.typography.titleLarge)
         Group {
             Entry(Icons.Rounded.SystemUpdate, if (checking) "Buscando…" else if (upToDate) "Tienes la última versión" else "Buscar actualizaciones", "Versión ${BuildConfig.VERSION_NAME}", Fx.Lime) {
