@@ -32,12 +32,16 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
         val plain = LocalCoach.plain(message).replace(Regex("[^a-z0-9]+"), " ").trim()
         if (plain.isEmpty()) return unsure(emptyList()) to memory
         follow(plain, message, memory)?.let { topic -> return reply(topic, message, tone, f) to PudoMemory(topic) }
-        val guesses = model.read(message); val top = guesses.first(); val second = guesses[1]
+        val guesses = model.read(withoutHello(message)); val top = guesses.first(); val second = guesses[1]
         // El modelo suma a las reglas de seguridad, nunca las reemplaza: aquí basta una sospecha.
         care(guesses)?.let { return PudoReply(it) to PudoMemory() }
         if (top.p < SURE && (top.p < MAYBE || top.p < second.p * 2)) return unsure(guesses) to memory
         return reply(top.topic, message, tone, f) to PudoMemory(top.topic.takeIf { it !in small } ?: memory.topic)
     }
+
+    private val hello = Regex("""^[¡!\s]*((hola+|holi|wena|hey|oye|ola)[\s,.!¡]+)?((muy )?buen[oa]?s? (d[ií]as?|tardes?|noches?)[\s,.!¡]+)?(pud(it)?[oú][\s,.!¡]+)?""", RegexOption.IGNORE_CASE)
+    /** «Hola, buenos días, ¿qué me toca?» pregunta por hoy: el saludo se aparta si después viene algo más. */
+    private fun withoutHello(message: String) = message.replaceFirst(hello, "").takeIf { it.trim().split(Regex("\\s+")).size >= 2 } ?: message
 
     private fun care(g: List<Guess>): String? {
         fun p(t: String) = g.firstOrNull { it.topic == t }?.p ?: 0f

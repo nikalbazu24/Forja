@@ -286,7 +286,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             when {
                 !repo.applyChange(change, undo) -> Msg(false, "No hice el cambio: tienes una sesión abierta o tu rutina ya no es la misma. Revísala en Entrenar y vuelve a pedírmelo.")
                 undo -> Msg(false, "Listo, tu rutina quedó como estaba.")
-                else -> Msg(false, "Listo, cambié tu rutina. ${change.summary}", undo = change)
+                else -> Msg(false, "Listo. ${change.summary}", undo = change)
             }
         }
     }

@@ -21,7 +21,7 @@ import java.util.Locale
 
 /** Un cambio de la rutina semanal, listo para mostrar. No guarda nada: lo aplicas tú. */
 data class PlanChange(val before: RoutinePlan, val after: RoutinePlan, val day: Int, val title: String, val from: String, val to: String) {
-    val summary get() = "${dayName(day).replaceFirstChar { it.uppercase() }}. Antes: $from. Después: $to."
+    val summary get() = if (title.startsWith("Quitar ")) "El ${dayName(day)} queda sin ${title.removePrefix("Quitar ")}." else if (to == title) "El ${dayName(day)} harás ${to.lowercase()} en lugar de ${from.lowercase()}." else "El ${dayName(day)}, ${title.lowercase()}: antes $from, ahora ${to.lowercase()}."
 }
 
 /** Lo que Pudo responde: texto, preguntas para tocar y cambios para elegir. */

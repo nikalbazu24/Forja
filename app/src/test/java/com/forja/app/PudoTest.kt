@@ -56,6 +56,7 @@ class PudoTest {
         assertTrue(ask("¿cuándo subo el peso?", facts(gym, plan, listOf(Injury(groups = listOf("rodilla"), names = listOf("Rodilla"), level = 1)))).first.text.contains("no subas la carga"))
         assertTrue(ask("qué me toca el miércoles").first.text.startsWith("El miércoles: ")); assertTrue(ask("y mañana", m = PudoMemory("TODAY")).first.text.startsWith("Mañana"))
         assertEquals(3, ask("lalala trululu").first.choices.size)
+        assertEquals(ask("qué me toca").first.text, ask("hola buenos días pudo, qué me toca").first.text); assertTrue(ask("hola buenos días").first.text.startsWith("¡Hola"))
     }
 
     /** Rutinas completas, tal como las arma Forja: casi siempre hay algo que ofrecer y nunca algo que no se pueda aplicar o deshacer. */
@@ -85,6 +86,15 @@ class PudoTest {
         // Nunca propone algo que exija una zona lesionada.
         val hurt = listOf(Injury(groups = listOf("rodilla"), names = listOf("Rodilla"), level = 1))
         ask("cambia la sentadilla", facts(gym, plan, hurt)).first.changes.forEach { c -> assertNull(InjuryRules.conflicts(ExerciseLibrary.everything.first { it.name == c.title }, hurt)) }
+    }
+
+    /** Cada nombre lleva a su ejercicio, y una palabra común no inventa uno («está ocupada la máquina», «cambia un ejercicio»). */
+    @Test fun findsExercises() {
+        ExerciseLibrary.everything.forEach { assertEquals(it.name.lowercase(), ExerciseFinder.find("cómo hago ${it.name}")?.name?.lowercase()) }
+        listOf("cambia un ejercicio", "cambio la rutina?", "está ocupada la máquina", "el miércoles termino muerto, sácale algo", "me molesta la rodilla", "menos series de pecho", "está muy cargada la semana", "cómo es la postura correcta", "cambia mi rutina completa")
+            .forEach { assertNull(it, ExerciseFinder.find(it)?.name) }
+        mapOf("buenos días, cuánto peso uso en sentadilla" to "Sentadilla", "cuánto cargo en press" to "Press de banca con mancuernas", "cómo hago las lagartijas" to "Flexión de brazos").forEach { (q, n) -> assertEquals(q, n, ExerciseFinder.find(q)?.name) }
+        assertTrue(ask("cambia un ejercicio").first.text.startsWith("¿Cuál quieres cambiar?"))
     }
 
     /** Pudo entiende modismos, pero habla en español neutro. */

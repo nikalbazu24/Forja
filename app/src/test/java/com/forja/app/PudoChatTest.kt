@@ -55,7 +55,7 @@ class PudoChatTest {
         type("cambia un ejercicio"); find("¿Cuál quieres cambiar?"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_cual.png")
         rule.onAllNodesWithText(chat.messages.last().reply!!.choices.first().label).onFirst().performScrollTo().performClick()
         find("Aplicar a mi rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_cambio.png"); assertEquals(before, now())
-        type("trululu lalala"); find("No"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_duda.png")
-        type("¿cuánta agua llevo?"); find("agua"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_agua.png")
+        type("trululu lalala"); find("No te entendí"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_duda.png")
+        type("¿cuánta agua llevo?"); find("Hoy llevas"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_agua.png")
     }
 }
