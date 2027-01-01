@@ -91,5 +91,5 @@ class PudoTest {
         val local = Regex("""\b(al tiro|altiro|cachai|bac[aá]n|pega|fome|polola?|caleta|porfa|po|wena|guata|once|liviano y anda|hno|bkn|dale|andas|chico|partes|partir|bota el aire|polera)\b""", RegexOption.IGNORE_CASE)
         (rows("examen.tsv") + rows("pudo.tsv")).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
     }
-    private companion object { const val MIN_EXAM = 0.6 }
+    private companion object { const val MIN_EXAM = 0.8 }
 }

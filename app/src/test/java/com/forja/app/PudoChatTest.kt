@@ -44,7 +44,7 @@ class PudoChatTest {
         }
         fun now() = runBlocking { repo.activeRoutine.first() }
         val chat = ChatState()
-        rule.setContent { ForjaTheme(ThemeMode.LIGHT) { CompositionLocalProvider(LocalRepo provides repo) { androidx.compose.material3.Surface(color = com.forja.app.ui.theme.Fx.Night) { Column(Modifier.fillMaxSize()) { Chat(chat, Personality.ZEN) } } } } }
+        rule.setContent { ForjaTheme(ThemeMode.LIGHT) { CompositionLocalProvider(LocalRepo provides repo) { androidx.compose.material3.Surface(color = com.forja.app.ui.theme.Fx.Bg) { Column(Modifier.fillMaxSize()) { Chat(chat, Personality.ZEN) } } } } }
         fun type(message: String) { rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message); rule.onNodeWithContentDescription("Enviar").performClick() }
         rule.waitForIdle(); captureScreenRoboImage("shots/pudo_inicio.png")
         type("quiero una serie menos"); find("Aplicar a mi rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_propuesta.png"); assertEquals(before, now())

@@ -2,7 +2,7 @@
 import sys
 import numpy as np
 import entrenar as e
-seeds = e.load(e.HERE / 'frases.txt'); known = {e.squash(e.fill(p)) for _ in range(30) for _, p in seeds}
+seeds = e.everything(); known = {e.squash(e.fill(p)) for _ in range(30) for _, p in seeds}
 e.rnd.seed(7); m, _ = e.train(seeds)
 for path in sys.argv[1:]:
     ex = e.load(path); new = [(k, p) for k, p in ex if e.squash(p) not in known]

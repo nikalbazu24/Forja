@@ -9,3 +9,4 @@ build/
 .cxx
 *.p12
 *.aab
+__pycache__/

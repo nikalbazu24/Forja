@@ -116,6 +116,11 @@ def load(path):
     return data
 
 
+def everything():
+    """Todo el material de estudio: escrito para Forja, modismos, y ejemplos escritos por un modelo abierto más grande."""
+    return [x for f in ('frases.txt', 'frases_coloquiales.txt', 'frases_qwen.txt') for x in load(HERE / f)]
+
+
 def fill(t):
     return re.sub(r'\{(\w+)\}', lambda m: rnd.choice(SLOTS[m.group(1)]), t)
 
@@ -194,7 +199,7 @@ def export(m, path):
 
 
 if __name__ == '__main__':
-    seeds = load(HERE / 'frases.txt')
+    seeds = everything()
     model, n = train(seeds)
     export(model, OUT)
     print(f'{len(seeds)} frases base, {n} con variaciones, {len(model.classes_)} temas, {OUT.stat().st_size / 1024:.0f} KB')

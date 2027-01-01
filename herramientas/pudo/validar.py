@@ -5,7 +5,7 @@ import entrenar as e
 
 
 def run(show=0):
-    s = e.load(e.HERE / 'frases.txt'); random.Random(1).shuffle(s)
+    s = e.everything(); random.Random(1).shuffle(s)
     ok = top3 = n = said = right = 0; bad = []
     for f in range(5):
         te = s[f::5]; tr = [x for i, x in enumerate(s) if i % 5 != f]

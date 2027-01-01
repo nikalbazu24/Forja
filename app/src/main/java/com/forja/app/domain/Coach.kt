@@ -78,7 +78,7 @@ class LocalCoach : CoachEngine {
                 null -> "Aún no haces el chequeo de hoy. Son 20 segundos en Inicio y con eso te digo si conviene entrenar normal, suave o descansar."
             }
             CoachTopic.SPORT -> c.profile.sportPlans.let { sp ->
-                if (sp.isEmpty()) "No tienes deportes en tu plan. Puedes agregarlos en Perfil, Mis datos."
+                if (sp.isEmpty()) "El deporte también cuenta como entrenamiento. Si hoy juegas, deja las piernas pesadas para otro día o haz la versión express. Agrega tu deporte en Perfil, Mis datos, y armo la semana pensando en él."
                 else "Tienes " + sp.joinToString(" y ") { "${it.sport.label.lowercase()} (${it.days.joinToString(", ") { d -> day(d) }})" } + ". Esos días el deporte es tu entrenamiento. En las últimas dos semanas registraste ${c.sports14}."
             }
             CoachTopic.ADAPTATION -> MoodRules.recommend(c.checkin?.mood ?: 0, c.checkin).let { r ->
@@ -86,7 +86,7 @@ class LocalCoach : CoachEngine {
                 else "Para cómo te sientes hoy, te propongo: ${r.label.lowercase()}. ${r.sub}"
             }
             CoachTopic.SOCIAL -> "En Equipo ves los avances de tus amigos y ellos ven solo lo que tú compartes. Nunca tu peso, tu salud ni tu ánimo."
-            CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Ajustes, Widgets."
+            CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina, tu agua o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Ajustes, Widgets."
             CoachTopic.ROUTINE -> c.plan?.let { p ->
                 "Tu plan reparte ${p.days.count { it.sport == null }} días de rutina" + (p.days.count { it.sport != null }.takeIf { it > 0 }?.let { " y $it de deporte" } ?: "") + ". " +
                     p.summary.ifBlank { "Está armado con tus objetivos, tu nivel y tu equipamiento." } + " En Entrenar puedes cambiar ejercicios, series o crear una rutina nueva."
@@ -100,7 +100,7 @@ class LocalCoach : CoachEngine {
             }
             CoachTopic.RESTART -> c.daysSinceLast?.takeIf { it >= 5 }?.let {
                 "Tu último registro fue hace $it días. Vuelve con la versión suave y un poco menos de peso; en una o dos sesiones retomas el ritmo. No hay nada que recuperar de golpe."
-            } ?: "Para retomar, la primera sesión va corta y suave. Lo importante es terminarla con ganas de volver."
+            } ?: "Faltar un día no borra lo que llevas: sigue con lo que toca hoy, sin hacer el doble para compensar.".takeIf { c.daysSinceLast != null } ?: "Para retomar, la primera sesión va corta y suave. Lo importante es terminarla con ganas de volver."
             CoachTopic.NUTRITION -> "Una base simple: medio plato de verduras, un cuarto de proteína (huevo, legumbres, pollo, pescado) y un cuarto de carbohidrato. Come lo suficiente: entrenar también gasta. Para algo específico, un nutricionista es la mejor ayuda."
             CoachTopic.MOTIVATION -> "Haz solo 10 minutos. Si después quieres parar, para. En Inicio tienes la versión express" + (if (c.days14 > 0) ", y en las últimas dos semanas ya te moviste ${days(c.days14)}: sabes hacerlo." else ".")
             CoachTopic.GREETING -> "¡Hola${c.profile.name.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}! " + (c.insights.firstOrNull()?.text ?: "¿Qué quieres revisar hoy: tu rutina, tu progreso o cómo recuperarte?")

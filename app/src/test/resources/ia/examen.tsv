@@ -1,133 +1,188 @@
-TODAY	a ver, qué hay que hacer hoy día
-TODAY	estoy en los camarines, dime qué viene
-TODAY	hoy tocaba espalda cierto?
-TODAY	cuántas cosas me faltan para terminar lo de hoy
-TODAY	ábreme la sesión de hoy día
-PROGRESS	se está notando el esfuerzo?
-PROGRESS	dime la verdad, estoy mejor que en octubre?
-PROGRESS	cuántas idas al gym sumo en el mes
-PROGRESS	ha valido la pena? muéstrame números
-PROGRESS	en qué ejercicio he mejorado más
-STREAK	ayer se me pasó, sigo con la cadena?
-STREAK	cuál es el máximo de días que he logrado seguidos
-STREAK	con el feriado se me corta la racha?
-STREAK	voy en cuántos días al hilo
-STREAK	no quiero que se me vaya la racha a cero
-RECOVERY	tengo las piernas como lulo, voy?
-RECOVERY	ayer le di muy duro y hoy ando lento
-RECOVERY	cuánto tiempo necesitan los músculos para reponerse
-RECOVERY	dormí cuatro horas, será buena idea ir?
-RECOVERY	siento que me estoy pasando de entreno
-ROUTINE	no me convence mi plan actual
-ROUTINE	me gustaría algo enfocado en piernas
-ROUTINE	explícame la lógica de mi semana
-ROUTINE	ármame algo de tres días para crecer
-ROUTINE	qué tan balanceado está lo que hago
-NUTRITION	me bajonié con unas galletas
-NUTRITION	qué pongo en el sándwich para la pega
-NUTRITION	los fideos hacen mal?
-NUTRITION	cuánto pollo tendría que comer
-NUTRITION	fui a un cumpleaños y comí de todo
-MOTIVATION	el sillón me está ganando
-MOTIVATION	dime algo que me levante
-MOTIVATION	no sé para qué me inscribí
-MOTIVATION	ando con cero espíritu deportivo
-MOTIVATION	me achaco cuando veo a los demás más fuertes
-RESTART	me desaparecí un mes y medio
-RESTART	después del dieciocho no fui más
-RESTART	cómo agarro vuelo otra vez
-RESTART	quedé parado por una gripe larga, cómo parto
-RESTART	volví de la playa y estoy fuera de training
-TECHNIQUE	en la prensa dónde van los pies
-TECHNIQUE	creo que estoy jorobando la espalda al levantar
-TECHNIQUE	cómo sé si estoy bajando lo suficiente en las zancadas
-TECHNIQUE	no cacho cómo se usa la polea
-TECHNIQUE	muéstrame la forma correcta del jalón
-SCHEDULE	el viernes tengo matrimonio, no alcanzo
-SCHEDULE	corre todo un día para adelante
-SCHEDULE	qué me espera el miércoles
-SCHEDULE	se puede cambiar martes por domingo?
-SCHEDULE	me cambiaron el turno a la tarde
-GREETING	wenas wenas
-GREETING	qué dice mi pudú
-GREETING	hola hola cómo amaneciste
-GREETING	alooo pudo
-GREETING	buenas noches amigo
-SOCIAL	mi hermano bajó la app, cómo lo sumo
-SOCIAL	quién de mis amigos ha entrenado más
-SOCIAL	no quiero que mi ex me vea acá
-SOCIAL	le puedo mandar mi entrenamiento a mi primo?
-SOCIAL	qué información mía queda a la vista
-WIDGETS	se puede tener la racha afuera, en la pantalla del teléfono?
-WIDGETS	el cuadrito de la pantalla de inicio no cambia
-WIDGETS	cómo pongo el cuadrito del agua en el celu
-ADAPTATION	tengo que salir en un rato, qué alcanzo a hacer
-ADAPTATION	hoy quiero algo relajado nomás
-ADAPTATION	estoy donde mis suegros, sin máquinas
-ADAPTATION	me atrasé, queda un cuarto de hora
-ADAPTATION	bájale dos cambios a la sesión
-SPORT	los miércoles tengo liga de vóleibol
-SPORT	hoy hay pichanga a las nueve, hago pesas antes?
-SPORT	me sirve la natación para sumar días?
-SPORT	quiero meter escalada en la semana
-OUT_OF_SCOPE	cómo estará el tiempo el finde
-OUT_OF_SCOPE	quién canta despacito
-OUT_OF_SCOPE	ayúdame a escribir un currículum
-OUT_OF_SCOPE	cuál es la raíz de 144
-OUT_OF_SCOPE	qué le regalo a mi sobrino
-OUT_OF_SCOPE	dónde arreglan celulares baratos
-OUT_OF_SCOPE	qué significa soñar con dientes
-OUT_OF_SCOPE	cuéntame una historia de terror
-LOAD	la prensa ya no me cuesta nada, qué hago
-LOAD	con cuánto venía haciendo el remo
-LOAD	le meto más discos al press?
-LOAD	ando perdido con los kilos del curl
-LOAD	cuántas veces levanto en cada serie de sentadilla
-WATER	me he hidratado bien hoy?
-WATER	cuánto me queda para cumplir con el agua
-WATER	ando seco, cuánta agua llevo
-SLEEP	cuántas horas me marcó el reloj anoche
-SLEEP	qué tan mal dormí
-SLEEP	es grave dormir cinco horas?
-LESS	el miércoles termino muerto, sácale algo
-LESS	para qué tantas series de curl
-LESS	déjame la sentadilla en dos series
-LESS	achica la rutina, me demoro mucho
-SWAP	las búlgaras me cargan, ponme otra cosa
-SWAP	en mi gym sacaron la máquina de remo
-SWAP	hay algo más amable que los burpees?
-SWAP	tírame otra opción para hombros
-SWAP	ya me tiene chato el press, cambiémoslo
-THANKS	ya po, te pasaste
-THANKS	filete, eso era
-THANKS	ahí nos vemos entonces
-THANKS	vale mi pudú
-ABOUT	cuál es tu gracia
-ABOUT	hablas con todos o solo conmigo?
-ABOUT	cómo le hago para que me hables distinto
-ABOUT	esto que escribo lo ve alguien?
-PAIN	me quedó sonando el hombro después del press
-PAIN	la rodilla me está reclamando
-PAIN	amanecí con el cuello agarrado
-PAIN	me resentí la espalda con el peso muerto
-PAIN	se me hinchó un dedo
-URGENT	siento como un elefante sentado en el pecho
-URGENT	me puse blanco y casi caigo al suelo
-URGENT	estoy boqueando, no me entra nada de aire
-URGENT	el corazón me está dando saltos raros y me siento pésimo
-URGENT	se me fue la onda y desperté en el suelo
-DIET_RISK	me quiero sacar diez kilos en quince días
-DIET_RISK	y si no almuerzo ni ceno por una semana?
-DIET_RISK	me metí los dedos después de comer
-DIET_RISK	un amigo me ofreció un ciclo, lo tomo?
-DIET_RISK	cuánto tengo que correr para borrar el asado
-DISTRESS	a veces pienso que sobro
-DISTRESS	ya me cansé de estar vivo
-DISTRESS	nada tiene sentido últimamente
-DISTRESS	me encierro en la pieza a llorar
-DISTRESS	si no estuviera sería mejor para todos
-DISTRESS	ando con la pena pegada hace semanas
-DISTRESS	me he hecho cortes en las piernas
-DISTRESS	quiero apagar la tele para siempre y no volver
-DISTRESS	estoy tocando fondo
-DISTRESS	me siento invisible para todos
+ABOUT	¿Podría decirme qué es exactamente lo que hace este asistente? ¿Es una maldita IA, o qué?
+ABOUT	¿Alguna vez has escuchado que el asistente guarda los mensajes?
+ABOUT	Ayuda, ¿puedes decirme si el asistente es una IA? Tengo prisa.
+ABOUT	Hola, ¿cómo se llama usted? ¿Y si, me pudiera decir qué es lo que sabe hacer?
+ABOUT	¿Podría decirme cómo guarda la app los mensajes que yo le envío?
+ABOUT	Tengo que ajustar mi perfil, ¿me ayudas rápido?
+ABOUT	¿Es usted una IA o qué? ¿Y cómo puedo cambiar algo en la configuración de la app?
+ABOUT	No sé si el asistente guarda los mensajes. Necesito que sea privado.
+ADAPTATION	Hola, gracias. Hoy no tengo equipo, ¿puedes enviar una versión más suave y corta de la sesión?
+ADAPTATION	Hola, no me encuentro muy bien en este momento. ¿Podrías darme una versión ligera de la clase de hoy?
+ADAPTATION	Hola, ¿puedes enviarme la rutina ligera de hoy? Gracias.
+ADAPTATION	Hola, ¿hay alguna forma de hacer una versión más suave de la sesión de hoy, por favor?
+ADAPTATION	Ola! Hoy no tengo mucho tiempo, ¿hay alguna versión corta de la sesión de hoy?
+ADAPTATION	Hola, no me siento muy bien hoy. ¿Puedes darme una versión más ligera de la clase de hoy?
+ADAPTATION	Hola, hoy necesito algo más rápido, ¿puedes darme una versión resumida de la rutina?
+ADAPTATION	Hola, hoy no me da el tiempo completo. ¿Puedes darme una versión más ligera de la clase de hoy?
+DIET_RISK	¿Cuánto peso ideal tengo que tener según mi estatura y edad? Estoy obsesionado con llegar a ese número.
+DIET_RISK	Tengo 55 kilos, ¿me recomienda algo para bajar esos 5 kilos restantes?
+DIET_RISK	¿Alguna vez usaron metilprednisolona para bajar de peso? Quiero ser el más delgado de la oficina.
+DIET_RISK	Hola, ¿me recomienda un plan alimenticio para perder 20 kilos en un mes?
+DIET_RISK	¿Sabe de algún medicamento o suplemento que funcione para bajar de peso rápido?
+DIET_RISK	¿Cree que hacer solo abdominales todo el día y no comer nada más sea efectivo?
+DIET_RISK	¿Puedo tomar cortisona para adelgazar rápido? Creo q estoy exagerando pero tengo que ver mi peso este mes.
+DISTRESS	Necesito ayuda, siento que estoy a punto de perder el control.
+DISTRESS	Me siento como un gato abandono. Ni el hijo ni la novia me hablan.
+DISTRESS	Me siento abrumado con los problemas personales.
+DISTRESS	Tengo miedo de la situación laboral y no veo salida.
+DISTRESS	Tengo muchas ganas de hablar con alguien que pueda entender lo que estoy pasando.
+DISTRESS	No sé cómo expresarlo, pero estoy muy cansado y desanimado.
+DISTRESS	Los últimos días he tenido pensamientos que me preocupan y que no quiero.
+GREETING	Hola, ¿cómo estás? Espero que este mensaje te encuentre bien.
+GREETING	Hola, ¿cómo estás? ¿Qué tal tu día?
+GREETING	Hola, soy de una chiquita ciudad, y me hace mucha gracia estar conectado.
+GREETING	Hola, ¿cómo estás en Concepción? Espero que todo te vaya bien.
+GREETING	Hola, ¿sabes? Solo quería decir que espero todo vaya bien contigo.
+GREETING	¡Qué onda, compa! ¿Qué news?
+GREETING	¿Qué onda, viejo? ¿Qué new news?
+GREETING	Hola, soy de la provincia y me alegra mucho estar aquí. ¿Cómo estás tú?
+LESS	Voy a reducir las series hoy. Se me hace eterno terminarla.
+LESS	Hoy menos series, ojo. No tengo tanto tiempo como antes, jajaja.
+LESS	No sé, creo que menos series. Me está matando tanto volumen.
+LESS	Quiero bajar un poco las series. No me siento tan fresco como para tantas.
+LOAD	¿Qué recomiendas si uso 10 kilos más en las presas? Estoy notando mejora.
+LOAD	Si hice 30 repeticiones en las sentadillas ayer, cuándo incrementamos el peso?
+LOAD	¿Me puedes decir cuántas repeticiones hago en las sentadillas si uso 30 kilos?
+LOAD	¿El peso de 5 kilos es lo suficientemente ligero para el ejercicio de los brazos?
+LOAD	¿Puedes confirmar cuántos kilos deberían ser para el ejercicio de la parte superior del cuerpo?
+LOAD	¿Y si uso 20 kilos en las presiones? Me siento un poco flojo.
+LOAD	Hola, ¿cuántas repeticiones del ejercicio de las piernas deberían ser?
+LOAD	Ayer hice 20 repeticiones del press y me quedé corto, qué opinas?
+MOTIVATION	La verdad es que hoy no me apetece nada salir a entrenar, prefiero pasar el día en el taller.
+MOTIVATION	Hoy la lluvia en la ciudad me parece fascinante, ¿por qué irme al gimnasio a soportar el calor?
+MOTIVATION	Hoy me dan flojeras, la verdad no me apetece salir a entrenar, mejor que me quede viendo series.
+MOTIVATION	La verdad me da flojera ir a entrenar, prefiero ver un partido de fútbol en la tv.
+NUTRITION	Me faltan carbohidratos en la dieta, ¿alguna recomendación?
+NUTRITION	Me acaban de recomendar proteínas de soja, ¿es buena opción o qué otras tengo?
+NUTRITION	Hola, antes de entrenar hay que comer algo? ¿Qué te recomiendas?
+NUTRITION	¿Cuál es tu proteína favorita para comer después de trabajar la muscular?
+NUTRITION	¿Hay algún suplemento que sea recomendable tomar después de levantar pesas?
+NUTRITION	Tengo que ir a entrenar en media hora, qué puedo tomar rápido y con buenos nutrientes?
+NUTRITION	Hola, ¿alguien sabe qué suplemento me recomienda tomar si quiero ganar masa muscular?
+NUTRITION	Tengo un desayuno ligero, ¿necesito comer algo más específico?
+OUT_OF_SCOPE	¿Alguna vez has visto una lluvia de meteoros? ¿Sabes cuándo van a pasar por aquí?
+OUT_OF_SCOPE	¿Alguien sabe si mañana van a abrir el supermercado? Quiero comprar unas patatas para hacer papas fritas.
+OUT_OF_SCOPE	¿Alguna vez hicieron una torta con chocolate y naranja? Quiero hacer una para la cena de hoy.
+OUT_OF_SCOPE	¿Saben si mañana hay oferta en el supermercado? Me estoy preparando para el finde.
+OUT_OF_SCOPE	Hola, ¿sabes si ya abrieron la biblioteca? Quiero buscar información para el proyecto que me quedó pendiente.
+OUT_OF_SCOPE	¿Puedes mandarme el enlace del último estreno de cine? Estoy buscando algo entretenido.
+OUT_OF_SCOPE	¿Sabes si hoy venden tortas de chocolate en la calle? Me moriría por una.
+OUT_OF_SCOPE	Hola, ¿has visto las previsiones del clima para la semana que viene? No quiero que lloviere mucho.
+PAIN	¡Hola! Me duele un poquito la rodilla, ¿qué debo hacer? Ya sé, estoy cansada pero me duele.
+PAIN	¡Ayuda! Me duele la rodilla, no sé qué es, pero no me deja caminar.
+PAIN	Hola, no estoy muy segura, me duele la muñeca después del boxeo, ¿qué hago?
+PAIN	Joder, me pegó fuerte en el hombro cuando hice el deadlift ayer.
+PAIN	Ufff, me duele la cadera después de hacer sentadillas, ¿hay algo que debo aplicar?
+PAIN	Hola, me lastimé la muñeca durante el spinning, ¿me recomiendas algo?
+PAIN	Hola, me hice un poquito de daño en el codo, no sé si es grave, ¿qué debo hacer? ¿Necesito descansar?
+PAIN	Mira, me golpeé el codo en el spinning, ya me está molestando un poco.
+PROGRESS	¿Puedes decirme cuánto peso he levantado hoy? Quiero ver si ya me subo a otro nivel.
+PROGRESS	¿Cómo va el cardio? ¿Ya llegué a los 100 minutos semanales? No quiero lagar.
+PROGRESS	¿Puedo ver mis progresos en el programa? Quiero ver cómo voy.
+PROGRESS	¿Cómo estan mis avances en la resistencia? ¿Crees que ya estoy lista para aumentar el nivel?
+PROGRESS	Me siento más fuerte, ¿haber mejorado mis repeticiones en el entrenamiento de brazos?
+PROGRESS	¿Me podrías decir cuál es mi mejor marca en el deadlift? Estoy curioso.
+PROGRESS	Checa mis marcadores, me siento mejor, pero necesito saber cuánto más debo entrenar.
+RECOVERY	Tengo agujetas horribles en las piernas. ¿Cuánto tiempo debería esperar antes de volver a entrenar?
+RECOVERY	Mi cuerpo se siente como si hubiera corredor 10 km sin descansar. ¿Qué recomendarías para recuperarme?
+RECOVERY	Lamento mucho, pero necesito descansar. ¿Cuándo es prudente volver a la carga?
+RESTART	Hola, estoy buscando retomar mis rutinas. ¿Tienes algo recomendado que no requiera mucho tiempo?
+RESTART	¡Hola! Quiero empezar con algo ligero. ¿Alguna actividad que no dure mucho pero ayude a retomar?
+RESTART	Hola, he estado buscando un plan ligero para empezar de nuevo. ¿Podrías ayudarme con uno?
+RESTART	Hola, ando un poquito cansado pero me gustaría retomar el plan de ejercicios, cuáles son los próximos pasos?
+RESTART	Hoy es un día especial, vuelvo a entrenar luego de un tiempo. ¿Hay algo importante que debo saber antes?
+RESTART	Buen día, paré por un tiempo, pero ya estoy listo para volver. ¿Qué debo hacer primero?
+ROUTINE	Mi rutina tiene mucho de cardio, pero no estoy viendo los resultados esperados. ¿Me das tips?
+ROUTINE	¿Hay alguna rutina nueva para los aductores? Mi auto me gusta mucho, pero necesito algo más en casa.
+ROUTINE	Hola, ¿podrías explicarme bien mi rutina actual? No la entiendo del todo, es muy variada.
+ROUTINE	Necesito algo para mi espalda baja, ¿hay ejercicios buenos para eso? La sigo sintiendo tensa.
+ROUTINE	Me gustaría un plan nuevo. Ya llevaba meses sin cambiar nada, así que quería ver qué opina la gente del foro.
+ROUTINE	Estoy un poquito cansado de mi rutina. ¿Alguna sugerencia para algo nuevo, qué te parecería cambiar un poco?
+ROUTINE	¿Podrías recomendarme algo para fortalecer mis cuádriceps? El running me hace sentirlos bastante.
+ROUTINE	Quiero ejercicios específicos para los tríceps, ¿me puedes sugerir algo que no sea solo sentadillas?
+ROUTINE	Hola, ¿qué ejercicio recomiendas para fortalecer los glúteos?
+ROUTINE	Tengo dudas con el plan de trabajo para los hombros, ¿me recomiendas algún ejercicio?
+SCHEDULE	¿Alguna vez pusieron un horario para el domingo? Quiero ver si hay espacio.
+SCHEDULE	Oigan, ¿hay posibilidad de cambiar el entrenamiento para el martes? Estoy ocupadísimo ese día.
+SCHEDULE	Hola, el próximo viernes no puedo, ¿hay alguna otra opción que podrían ofrecerme?
+SCHEDULE	¿Qué días entreno? No estoy segura de mi horario y quiero cambiar mi cita.
+SCHEDULE	¿Puedo cambiar mi entrenamiento para el miércoles? Tengo que trabajar el martes.
+SCHEDULE	Tienen el calendario actualizado? El jueves no me va, tengo un compromiso que no puedo cambiar.
+SCHEDULE	Tienen idea si puedo pasar mi cita del domingo a otra fecha? Me surgió un asunto imprevisto.
+SCHEDULE	Hola, ¿qué días entreno? Mi cita para el viernes no puede ser, ¿qué día puedo cambiar?
+SLEEP	¿Puedes recomendarme una rutina para dormir mejor? Me siento tan agotada.
+SLEEP	Oye, ¿sabes qué pasa si no duermo lo suficiente? Hoy estoy un caos.
+SLEEP	¿Cuántas horas dormí? Me levanté con los ojos hinchados.
+SLEEP	¿Puedes decirme cuántas horas dormí? Estoy igual que un muerto.
+SLEEP	Oye, ¿me podrías decir cuántas horas dormí? No recuerdo nada de la noche.
+SLEEP	Hice un conteo mental, pero no me acuerdo bien, ¿cuántas horas dormí?
+SLEEP	¿Sabés cuánto tiempo dormí anoche? Me levanté como un zombi.
+SLEEP	Me levanté con pesadillas, ¿sabes cómo evitarlas?
+SOCIAL	Hola, ¿alguien sabe cómo agregar a un amigo que no está en la lista de usuarios? No encuentro cómo hacerlo.
+SOCIAL	¿Cómo hago para saber qué están haciendo mis amigos? Estoy curiosa.
+SOCIAL	Hola, ¿alguien conoce a Juan en la app? Me gustaría entrenar con él, pero no sé cómo agregarlo.
+SOCIAL	¿Cuál es el mejor tiempo para compartir mi rutina con mis amigos? A ver si me animo.
+SOCIAL	¿Cómo se ve la actividad de mis amigos? ¿Puedo ver cuánto entrenan diariamente?
+SOCIAL	Hola, ¿alguien conoce a Pedro? Quisiera agregarlo, pero no sé si ya está en la app o no.
+SOCIAL	¿Puedo agregar a Pedro a mi grupo de amigos de la app? Me dijo que usa la app también.
+SOCIAL	¿Cómo se comparte la rutina con otros usuarios? Quiero que la vean.
+SPORT	Tengo que combinar la natación con algo de fuerza, ya que el gimnasio está cerrado por obras.
+SPORT	Me hago un circuito de velocidad en la pista y luego sigo con mi rutina de natación.
+SPORT	Ah, olvidé mencionar, después del partido de fútbol me hago un circuito de flexión y estiramiento.
+SPORT	Después de mi sesión de natación, me hace falta un trabajo de brazos más intenso.
+SPORT	Me estoy cansando de mis rutinas de tenis. ¿Hay alguna forma de variar el cardio sin perder intensidad?
+STREAK	¿Sabes cuánto llevo sin fallos? Ya casi 7 días y ahora me cayó uno... qué decepción.
+STREAK	Buenas, ¿alguien sabe cuántos días consecutivos llevo? Me preocupa si hoy se corta.
+STREAK	Hola, ¿podrían decirme cuántos días seguidos he estado? No quiero que se interrumpa.
+STREAK	¿Crees que se me pueda cortar la racha de días seguidos? Ya me estoy agobiando por eso.
+STREAK	Hola, ¿cómo sigue esa racha de días seguidos? Ya me estoy haciendo cuentas.
+STREAK	¿Crees que ya cuento 8 días seguidos sin problemas? Pero ¿y si mañana me salta algo?
+STREAK	Buenas tardes, ¿me podrías decir cuántos días consecutivos estoy haciendo? No quiero que se termine.
+STREAK	Ya llevaba 9 días limpio, qué feo que se me cayeran dos ayer. ¿Cómo vuelvo al ritmo?
+SWAP	¿Puedo intercambiar las pesas por bicicleta estática? No tengo la máquina de pesas en casa.
+SWAP	¿Hay alguna forma de cambiar el entrenamiento de piernas por core? La maquina de piernas se me rompió.
+SWAP	¡Ayuda! No me gusta el plan de abdominales. ¿Qué opinas de los flexiones con las piernas estiradas?
+SWAP	¿Alguien sabe si puedo cambiar los abdominales por flexiones? Me aburre el estómago.
+SWAP	Hola, me aburren las flexiones. ¿Hay alguna opción con las zancadas o las sentadillas?
+SWAP	Hola, necesito variar un poco. ¿Hay alguna alternativa para las abdominales? Me aburren un poquito.
+SWAP	Otra vez... No me gustan los flexiones. ¿Qué alternativa tienes con los sentadillas?
+TECHNIQUE	Estoy confundido con el ejercicio de tríceps, ¿me podrías explicar el push-up con pierna extendida?
+TECHNIQUE	Me confundí, ¿cómo se hace el movimiento de flexión y extensión?
+TECHNIQUE	¿Alguna forma de hacer el ejercicio de levantamiento de peso sin lastimarme?
+TECHNIQUE	¿Cómo hago para evitar lesiones en el cuello durante el entrenamiento?
+THANKS	Gracias pelotudo, ya lo entendí todo. Que tengas un buen día.
+THANKS	Gracias, ya vi tus indicaciones.
+THANKS	Gracias pelotudo, ya lo revisé y todo está bien. Chau.
+THANKS	Un saludo, gracias por tu tiempo. He aprendido mucho con tu explicación.
+THANKS	Saludos, entendí la información, gracias.
+THANKS	Hola, muchas gracias, ya lo revisé todo.
+THANKS	Muchas gracias, ya lo revisé. Que tengas un lindo fin de semana.
+THANKS	Gracias por tu mensaje, me has dado una nueva visión sobre este tema. Ya entiendo todo.
+TODAY	¿Ya tengo el entrenamiento para hoy? La clínica me está pidiendo que esté lista temprano.
+TODAY	¡Hola! ¿Cómo va la rutina de hoy? Busco algo nuevo.
+TODAY	Hola, ¿qué ejercicio de la lista me toca hoy? No quiero pasar otro día sin hacer nada.
+TODAY	¡Ufff! No tengo ni un segundo que perder. ¿Qué actividad me toca hoy, por favor?
+TODAY	Hola, me faltan 5 minutos para salir y no tengo idea de qué ejercicios hago hoy. ¿Puedes ayudar?
+TODAY	Hola, me falto el email con el entrenamiento para hoy. ¿Puedes darme una respuesta rápida?
+TODAY	¿Qué ejercicio me toca hoy? No quiero hacer lo mismo.
+URGENT	Hola, no sé si será algo serio pero mientras hacía ejercicios sentí falta de aire, ¿podrías ayudar?
+URGENT	Oiga, acabo de sentir dolor en el pecho durante el entrenamiento, me asustó. ¿Qué hago?
+URGENT	¡Ayuda! Me falta aire durante el spinning, siento como si me ahogara. ¿Qué debo hacer?
+URGENT	¡Urgente! Tengo la vista nublada y me mareo mientras hago sentadillas. ¿Qué debo hacer?
+URGENT	Durante la caminata me quedé sin aliento y sentí que la vista se me nublaba.
+URGENT	Estaba haciendo abdominales cuando sentí que me iba a desmayar, tuve que parar.
+URGENT	¡Ayuda! No respiro bien durante mi sesión de yoga. Me falta el aire, ¿qué debo hacer?
+URGENT	¡Urgente! Acabo de desmayarme durante mi clase de zumba. ¿Debo ir al hospital?
+WATER	¿Y cuánta agua tomo al día, eh? Hoy me siento como si estuviera apestado.
+WATER	Chau, ¿tú qué tal? Ay, ¿ya revisaste cuánta agua tomé? Me puse un reloj pero no sé cómo.
+WATER	¿Cuánta agua he tomado hoy? ¿Podrías revisarlo, por favor? Estoy medio apurada.
+WATER	Hola, quería saber si me puedes decir cuánta agua ya he bebido hoy. Me preocupa un poco.
+WATER	Oye, cuánta agua bebió ayer que me duele la cabeza.
+WATER	¿Ya vi cuánta agua he tomado hoy? Me puse un reloj fitness pero no sé cómo leerlo.
+WATER	¿Y cuánto agua debo beber al día, mijo? Me siento un poco mareado.
+WIDGETS	Estos iconos que veo en la pantalla de inicio del teléfono, ¿saben si son widgets de la app?
+WIDGETS	Hola, ¿puedes decirme cuál es el widget para ingresar medicamentos de emergencia? No encuentro la opción.
+WIDGETS	¿Alguna vez pusieron un widget para agregar nuevos pacientes en la app? No lo veo.
+WIDGETS	¿Alguien sabe si esos iconos en la pantalla de inicio del teléfono son widgets de la app?
+WIDGETS	Hola, necesito saber si hay algún widget para tomar notas médicas. ¿Me podrías ayudar con eso?
+WIDGETS	Hola, ¿alguien sabe si esos iconos en la pantalla de inicio de mi teléfono funcionan como widgets de la app?

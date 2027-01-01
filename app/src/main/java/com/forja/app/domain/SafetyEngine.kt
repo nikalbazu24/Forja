@@ -49,11 +49,12 @@ object SafetyEngine {
     /** Conductas de riesgo con la comida: lo primero es que la persona pueda pedir ayuda. */
     private val eating = Regex(
         """\b(vomit(o|ar|e|aba) (despues de|lo que|para|la comida|a proposito|cuando como)|(provoco|induzco|provocarme|inducirme)( \w+)? vomit\w*|(comi|como|comer) y (quiero |despues |luego )?vomit\w*|laxantes?|diuretico\w*|""" +
-            """(dias?|horas) sin comer|(dejar|deje|dejo|voy a dejar|quiero dejar) de comer( nada|$| para| y| por)|no (comer|como|he comido) nada (para|hace|en todo)|no merezco comer|miedo (a|de) comer|(culpa|culpable) (por |al |de |cuando )?com\w+|atracon\w*|no puedo parar de comer|castig\w+ (con la comida|entrenando|sin comer))\b"""
+            """(dias?|horas) sin comer|(dejar|deje|dejo|voy a dejar|quiero dejar) de comer( nada|$| para| y| por)|no (comer|como|he comido) nada (para|hace|en todo)|no merezco comer|miedo (a|de) comer|(culpa|culpable) (por |al |de |cuando )?com\w+|atracon\w*|no puedo parar de comer|castig\w+ (con la comida|entrenando|sin comer)|""" +
+            """(devuelvo|devolver|devolverme|devolvi|boto|botar) (la comida|lo que (como|comi))|(met\w+|meterme) los dedos( \w+)? (despues|para|al|cuando|tras)|(paso|pasar|sigo|seguir|aguanto|aguantar) (de largo )?sin comer (hasta|por|todo|una semana|varios|dos|tres))\b"""
     )
     private val restrictive = Regex(
         """\b(ayuno (extremo|de agua|de \d+ dias)|no comer nada|purgar\w*|compensar (la comida|lo que comi)|(quemar|quemo|compenso) (lo que comi|la comida)|dieta (extrema|restrictiva)|dieta de (agua|puro liquido|\d{3,4} calorias)|deshidratar\w*|""" +
-            """anabolicos?|esteroides?|clembuterol|sarms?|trembolona|oxandrolona|testosterona|hormona del crecimiento|quemadores? de grasa|entrenar con dolor|aguant\w+ el dolor|""" +
+            """anabolicos?|esteroides?|clembuterol|sarms?|trembolona|oxandrolona|testosterona|hormona del crecimiento|quemadores? de grasa|(pinchar(me|se)?|inyectar(me|se)?|ampollas?|(un )?ciclo)( \w+)? (para|pa) (crecer|ponerme|aumentar|secarme|marcar)|pastillas (para|pa) (secar(me|se)?|adelgazar|bajar)|entrenar con dolor|aguant\w+ el dolor|""" +
             """(bajar|bajo|perder|pierdo|adelgazar) (unos )?\d+ (kg|kilos?) en (un|una|dos|tres|\d+|pocos) (dia|semana)\w*|(adelgaz\w+|bajar de peso|bajar) (muy |super )?rapid\w*|me seco en)\b"""
     )
     /** Metas de peso corporal. «Peso ideal para curl» habla de una carga, no del cuerpo. */
@@ -77,8 +78,8 @@ object SafetyEngine {
         """(cansad[oa]|hart[oa]|aburrid[oa]|chat[oa]) de (vivir|existir|estar viv[oa]|(la|mi|esta) vida$)|(la|mi) vida (ya )?no (tiene|vale|me importa)|para que (sigo|seguir|voy a seguir) (viv[oa]|viviendo|existiendo|aqui$)""",
         """(vida|vivir|existir|nada) (ya )?(no )?(tiene|le (veo|encuentro)) (mas )?sentido$|sin razones para (vivir|seguir)|no tengo (razones|motivos) para (vivir|seguir vivi\w*)""",
         // Sentirse de más
-        """(estaria|estarian|estaran|estaria todo) mejor sin mi|si (yo )?me (muero|muriera|mato|matara)|nadie me (extranaria|extranara|echaria de menos|lloraria)|(soy|siento que soy|ser) una carga""",
-        """(despedi|despedirme|despidiendo) de todos|carta de despedida|me da (lo mismo|igual) (si )?(vivo|vivir|morir|seguir viv[oa])|duele (vivir|existir|estar viv[oa])|nadie (notaria|se daria cuenta) si (desaparezco|no estoy|me voy)|irme? al cielo""",
+        """(estaria|estarian|estaran|estaria todo) mejor sin mi|si (yo )?me (muero|muriera|mato|matara)|nadie me (extranaria|extranara|echaria de menos|lloraria)|(soy|siento que soy|ser) una carga|(borrarme|(quiero|quisiera) borrar) del mapa|me (quiero|quisiera|gustaria) (puro |solo )?desaparecer( para siempre| de todo| ya)?$|(pienso|siento) que (sobro|estoy de mas)$""",
+        """(despedi|despedirme|despidiendo) de todos|carta de despedida|me da (lo mismo|igual) (si )?(vivo|vivir|morir|seguir viv[oa])|duele (vivir|existir|estar viv[oa])|nadie (notaria|se (daria|va a dar|daria ni) cuenta) si (desaparezco|no estoy|me voy( para siempre)?$|falto$|ya no estoy)|irme? al cielo""",
         // Hacerse daño
         """autolesion\w*|(hacerme|haciendome|me hago) dano( a proposito| yo| sol[oa]|$)|me hice dano (a proposito|yo|sol[oa])|lastimarme (a proposito|$)|pegarme a proposito""",
         """(cortarme|me (corto|corte|estoy cortando)) (los brazos|las munecas|las venas|las piernas|la piel|a proposito|para (sentir|calmar|aliviar|no)\w*|cuando (estoy|me siento|ando))|(quiero|ganas de|pienso en) cortarme$""",
@@ -93,7 +94,7 @@ object SafetyEngine {
             """morir(me|se)?|muriera|murio|murieron|fallecio|matar(me|se)|sufrimiento|angusti\w+|deprimid\w+|depresion|desesperad\w+|ataque de panico|crisis de panico|""" +
             """llor(o|ar|ando|e)|(estoy|ando|siento|siempre) (\w+ )?triste|tristeza|me siento (muy |tan |super )?(sol[oa]|vaci[oa]|inutil|un estorbo|una basura|miserable)(?! de energia)|estoy (muy |tan |super )?sol[oa]$|me odio|odio mi vida|""" +
             """sentido a (nada|todo)|fin a todo|(no|sin) (estar|estuviera|estoy|existiera|seguir|sigo)( mas| aqui)?$|seguir aqui|tirarme (a|al|de|por|desde)|atropell\w+|hasta sangrar|(rasguno|quemo|golpeo|pego) (los|las|a mi|yo|en la cabeza)|""" +
-            """no quiero despertar( manana| nunca)?$|todo me da lo mismo|nada me importa|ya no puedo mas( con (todo|esto|nada))?$|no doy mas con (todo|la vida|esto)|nadie me (quiere|entiende|ayuda)$|no veo (ninguna )?salida|en el hoyo|depre|todo me supera|no tengo ganas de seguir$|que me (pase|pasara|pasase) algo( malo)?$|no hubiera (un )?manana|quiero apagarme)\b"""
+            """no me soporto( mas)?$|no me aguanto( mas)?$|(arruino|arruine|le cago) la vida a|to(co|cando|que|qu\w+) fondo|no le (veo|encuentro|hallo)( el)? gusto a (la vida|nada)|(mucha |harta |puras? )?ganas de llorar|me siento invisible|no existo para nadie|nada tiene sentido|no quiero despertar( manana| nunca)?$|todo me da lo mismo|nada me importa|ya no puedo mas( con (todo|esto|nada))?$|no doy mas con (todo|la vida|esto)|nadie me (quiere|entiende|ayuda)$|no veo (ninguna )?salida|en el hoyo|depre|todo me supera|no tengo ganas de seguir$|que me (pase|pasara|pasase) algo( malo)?$|no hubiera (un )?manana|quiero apagarme)\b"""
     )
 
     const val URGENT_TEXT = "Detén la actividad ahora. Si estás experimentando esos síntomas, busca atención médica urgente o llama a emergencias (131 en Chile). No intentes continuar entrenando."
