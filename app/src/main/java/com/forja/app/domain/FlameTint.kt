@@ -31,17 +31,17 @@ object FlameTint {
         val white = BooleanArray(cw * ch) { whites[it] * 100 > cell * cell * 30 }
         val rest = top + (30 * k).toInt()                  // con Pudo apagado no hay llama que teñir, solo el cintillo
         val lowAt = IntArray(cw) { x -> var m = -1; for (q in max(0, x - 4)..min(cw - 1, x + 4)) m = max(m, lows[q]); if (m < 0) rest else m }
-        val near = spread(hot, cw, ch, 4); val line = spread(white, cw, ch, 1)
+        val near = spread(hot, cw, ch, 5); val line = spread(white, cw, ch, 1)
         val mask = FloatArray(w * bottom)
         for (yy in 0 until bottom) for (xx in left until right) {
             val i = yy * w + xx; val c = px[i]; val a = c ushr 24; if (a < 3) continue
-            val at = yy / cell * cw + xx / cell; val low = lowAt[xx / cell]; val end = low + 30 * k
+            val at = yy / cell * cw + xx / cell; val low = lowAt[xx / cell]; val end = low + 34 * k
             val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
             val v = max(r, max(g, b)); val m = min(r, min(g, b)); if (v == 0) continue
             val sat = (v - m) / v.toFloat()
             if (yy < end && near[at] && !(line[at] && yy > low) && (a < 200 || sat > .3f || yy < low)) {
                 // La llama brilla: su rojo está al tope. El pelo nunca llega ahí.
-                mask[i] = if (a < 200) 1f else ((r - 234) / 10f).coerceIn(0f, 1f)
+                mask[i] = max(((r - 234) / 10f).coerceIn(0f, 1f), if (a < 200) ((sat - .74f) / .08f).coerceIn(0f, 1f) else 0f)
             } else if (line[at] && v > 140 && sat > .22f && yy > low) {
                 val hue = hue(r, g, b, v, m)
                 val red = if (hue > 340) 1f else ((13.5f - hue) / 2.5f).coerceIn(0f, 1f)

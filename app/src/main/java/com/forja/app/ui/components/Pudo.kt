@@ -43,6 +43,7 @@ import com.forja.app.domain.FlameTone
 import com.forja.app.domain.PudoMood
 import com.forja.app.ui.theme.Fx
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -154,10 +155,12 @@ private class Frame {
 @Composable
 private fun Film(d: AnimatedImageDrawable) {
     var tick by remember { mutableIntStateOf(0) }
+    val tone = Fx.look.flame
+    val own by rememberUpdatedState(tone != null)
     val main = remember { Handler(Looper.getMainLooper()) }
     DisposableEffect(d) {
         d.callback = object : Drawable.Callback {
-            override fun invalidateDrawable(who: Drawable) { tick++ }
+            override fun invalidateDrawable(who: Drawable) { if (!own) tick++ }
             override fun scheduleDrawable(who: Drawable, what: Runnable, at: Long) { main.postAtTime(what, at) }
             override fun unscheduleDrawable(who: Drawable, what: Runnable) { main.removeCallbacks(what) }
         }
@@ -165,8 +168,10 @@ private fun Film(d: AnimatedImageDrawable) {
         onDispose { d.stop(); d.callback = null }
     }
     // Fuera de la vista no gasta batería.
-    LifecycleResumeEffect(d) { d.start(); tick++; onPauseOrDispose { d.stop() } }
-    val tone = Fx.look.flame
+    var awake by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(d) { d.start(); tick++; awake = true; onPauseOrDispose { awake = false; d.stop() } }
+    // Dibujada en memoria para teñirla, la animación no pide sola el cuadro siguiente: se lo pedimos a su ritmo (24 cuadros en 1,56 s).
+    if (awake && tone != null) LaunchedEffect(d) { while (true) { delay(65); tick++ } }
     val frame = remember(d) { Frame() }
     Canvas(Modifier.fillMaxSize()) {
         tick
