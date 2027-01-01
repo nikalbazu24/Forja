@@ -30,7 +30,23 @@ Pesos oficiales Qwen2.5 Instruct GGUF Q4_K_M, licencia Apache 2.0. Tamaños anun
 | [0,5B](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) | 491 MB | 3 GB / 750 MB | `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db` |
 | [1,5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | 1,12 GB | 5 GB / 1,6 GB | `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` |
 
-## Comprobaciones
+## Verificación de la entrega
+
+El [commit 6a678d9](https://github.com/nikalbazu24/Forja/commit/6a678d9072a9765cfbd9fdbc9a93dbdfc7ca7023) compiló en local y en [GitHub Actions, ejecución 89](https://github.com/nikalbazu24/Forja/actions/runs/53058197629). En ambos entornos pasaron las 119 pruebas originales y las 7 nuevas de Pudo, sin omisiones. Se verificaron expresamente settingsNeverMissed y shareDoneRoutine. Ambas pasaron sin modificaciones. No se cambió ningún test previo. Una corrida satisfactoria no descarta fallos intermitentes futuros.
+
+Nicolás autorizó actualizar Kotlin y KSP. En el archivo Gradle raíz se alinearon Kotlin Android, Compose y serialización en 2.1.21, con KSP 2.1.21-2.0.2. Para el módulo app se seleccionó el procesador clásico porque KSP2 falló al procesar Room 2.6.1 con el error “unexpected jvm signature V”. Evaluar volver a KSP2 cuando se actualice Room. Se mantuvieron DataStore 1.3.0, Room 2.6.1 y el esquema 8. El archivo generado del esquema coincide byte a byte con el original.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas locales y remotas | 126 de 126 en cada entorno, sin motor nativo |
+| GitHub Release con motor local | Forja-IA-89.apk, 45.539.144 bytes, firma y alineación ZIP de 16 KB verificadas |
+| Compilación adicional del flujo de GitHub | Kotlin Play Debug y manifiesto Play Release correctos. Sin publicación |
+| Comparación de APK GitHub Debug con motor ARM64, sin pesos | Base c7193b4 con el mismo Gradle raíz, 61.622.088 bytes. Pudo, 61.654.915 bytes. Creció 32.827 bytes |
+| Bibliotecas en Debug | Segmentos LOAD alineados a 0x4000 y verificación ZIP de 16 KB correcta |
+
+SHA-256 del APK 89 de GitHub: FE7F7346C5EEEA35390A6DB9A24113EB4509A7668B2DFA7AF268EB93328378A1.
+
+## Antecedentes de las pruebas y alcance
 
 - En el commit `5412168`, con DataStore 1.2.1 temporal, pasaron 126 de 126 pruebas en una corrida aislada local sin motor nativo. Son 119 originales y 7 nuevas, sin omisiones. Se ejecutó `gradlew.bat testGithubDebugUnitTest -PforjaNativeAi=false -PforjaIa=true`. Un intento concurrente anterior sufrió errores de clases al interferir dos compilaciones. Se repitió por separado.
 - En [la ejecución 86](https://github.com/nikalbazu24/Forja/actions/runs/53047207641) del mismo commit, GitHub aprobó las 7 pruebas nuevas y 117 de las 119 originales. settingsNeverMissed perdió tres avisos. shareDoneRoutine no encontró la confirmación de envío en la pantalla de Equipo. No se ha determinado la causa de este segundo fallo. No se tocó Equipo ni se relajaron pruebas.
@@ -39,7 +55,6 @@ Pesos oficiales Qwen2.5 Instruct GGUF Q4_K_M, licencia Apache 2.0. Tamaños anun
 - La batería de 250 mensajes en `app/src/test/resources/ia/pudo.tsv` incluye modismos y faltas. Las cifras corresponden al banco local etiquetado y a las reglas. No son una evaluación independiente de Qwen.
 - Se probaron respuestas fuera del esquema, números y ejercicios falsos, ausencia de datos, sustitución, rechazo de cambios inválidos y planes obsoletos. No se detectaron invenciones en los casos probados. El texto preexistente de LocalCoach se mantiene como respaldo. No se certifica cada respuesta posible.
 - El ensayo de interfaz usa un modelo simulado con la base de datos de pruebas. La captura `pudo_propuesta.png` muestra una propuesta simulada. No se enviaron reportes reales.
-- APK temporal del commit 5412168, GitHub de depuración con motor ARM64, sin pesos. Base 61.350.695 bytes frente a 61.399.906 bytes, incremento de 49.211 bytes. La base necesitó la misma versión compatible de DataStore para compilar. El APK pasó `zipalign -c -P 16 -v 4` y todas las bibliotecas nativas examinadas mostraron segmentos LOAD alineados a 0x4000.
 - Sin teléfono físico conectado por ADB. Pendientes tiempo hasta la primera respuesta visible (meta inferior a 5 segundos), tiempo total, RAM, batería, funcionamiento real de ambos GGUF y degradación en equipos con pocos recursos. La compilación del motor no sustituye esa prueba. No se probaron una actualización sobre datos de producción ni la publicación en Play.
 
 ## Archivos
@@ -52,4 +67,4 @@ En CareUi, con autorización de Nicolás, solo Pudo excluye el dispositivo del r
 
 ## Estado para revisión
 
-El cambio de DataStore no es parte de la entrega. Con la versión restaurada de la rama, el compilador falla en KSP al leer metadatos 2.2.0. Falta autorización para actualizar Kotlin y KSP en el archivo Gradle raíz compartido. No integrar ni distribuir mientras no se resuelva y se repitan las pruebas y la comparación de APK en esa configuración.
+La compilación quedó resuelta. El PR permanece en borrador y sin fusionar para revisión de Claude. Antes de distribuir, falta probar los pesos reales y medir el rendimiento en un teléfono físico.
