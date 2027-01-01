@@ -211,7 +211,10 @@ class LocalModelManager(context: Context) {
     }
 
     /** No model-generated message is exposed. A missing/failed runtime returns null for deterministic fallback. */
-    suspend fun topic(message: String): CoachTopic? = withContext(Dispatchers.IO) {
+    suspend fun topic(message: String): CoachTopic? = CoachTopic.parse(infer(systemPrompt, message, ""))
+
+    suspend fun infer(system: String, message: String, schema: String): String? = withContext(Dispatchers.IO) {
+        if (lock.isLocked) return@withContext null
         lock.withLock {
             val active = mutableState.value.active ?: return@withLock null
             memoryIssue(active)?.let { update(it); return@withLock null }
@@ -244,7 +247,7 @@ class LocalModelManager(context: Context) {
                     return@withLock null
                 }
                 val result = try {
-                    NativeLocalAi.classify(file(active).absolutePath, systemPrompt, message)
+                    NativeLocalAi.generate(file(active).absolutePath, system, message, schema)
                 } finally {
                     prefs.edit().remove("native_inference_pending").commit()
                 }
@@ -259,6 +262,9 @@ class LocalModelManager(context: Context) {
                 update("Consulta cancelada."); throw e
             } catch (_: Exception) {
                 update("No se pudo utilizar el modelo; respuesta del coach básico.")
+                null
+            } catch (_: OutOfMemoryError) {
+                update("Falta memoria. Sigo con el coach básico.")
                 null
             } catch (_: LinkageError) {
                 update("Motor nativo no disponible; respuesta del coach básico.")

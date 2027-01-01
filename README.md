@@ -10,16 +10,17 @@ Cada cambio en `main` se compila solo y se publica en **Releases** como APK.
 - Room (días, sesiones, rutinas, series del checklist, medidas, lesiones) + DataStore (perfil, coach, widgets, horario del gimnasio, avisos)
 - WorkManager (cierre diario de rachas) + AlarmManager (avisos, en `work/Reminders.kt`)
 - `domain/DayResolver.kt` decide lo que toca cada día (rutina + clases + lesiones)
-- `domain/Injuries.kt` ajusta la rutina por dolor o lesión con reglas locales: `readNote` y `level` son los puntos donde conectar la IA
+- `domain/Injuries.kt` ajusta la rutina por molestias con reglas locales
 - Glance (widgets de pantalla de inicio)
-- Reporte de errores: al cerrarse inesperadamente, la app ofrece abrir un *issue* en este repo con el error.
+- Reportes: al cerrarse inesperadamente, la app ofrece enviar el error. Llegan a quien administra Forja, en Ajustes, Reportes recibidos.
 
-### Dónde se conecta la IA
-- `domain/RoutineEngine.kt` → interfaz `RoutineEngine` (hoy `LocalRoutineEngine`, con reglas).
-- `domain/Coach.kt` → interfaz `CoachEngine` (hoy `LocalCoach`).
-- Se inyectan en `data/Repository.kt` (`ForjaRepository(routineEngine = …, coach = …)`).
-- La clave de la API **no** debe ir en la app: usar un proxy (Cloudflare Worker o Supabase Edge Function).
+### La IA del coach
+Se desarrolla en la rama `ia-forja`, con las reglas de `docs/interno/ia-forja-guia.md`. Hoy el coach responde con reglas locales (`LocalCoach`) y el modelo opcional solo clasifica la pregunta.
 
+### Dos versiones, un mismo código
+- `github`: el APK de Releases, que se actualiza solo.
+- `play`: el paquete para Google Play (`com.forja.pudo`), sin instalador propio.
+Lo que cambia entre ambas está en `Store.kt`, dentro de `app/src/github` y `app/src/play`.
 
 ## Sistema visual "Aire"
 Todo sale de `ui/theme/Theme.kt` (`Fx` colores con tema claro y oscuro, `Rx` formas) y `ui/components/`.
@@ -31,4 +32,6 @@ Todo sale de `ui/theme/Theme.kt` (`Fx` colores con tema claro y oscuro, `Rx` for
 ## Ramas
 - `main`: publica una versión en Releases con cada cambio.
 - `rediseno` y `pruebas`: corren las pruebas y dejan capturas en `ci-pruebas`.
+- `ia-forja`: la IA del coach. Corre las pruebas (`ci-pruebas-ia`) y arma el APK de prueba «Forja IA».
+- `gh-pages`: las páginas públicas (privacidad, condiciones, borrar cuenta, contacto, invitación). Se copian desde `docs/`.
 - `estable-0.1.19`: última versión antes del rediseño.

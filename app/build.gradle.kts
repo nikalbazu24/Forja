@@ -8,6 +8,8 @@ plugins {
 
 // Motor local opcional del coach (llama.cpp). Sin NDK: -PforjaNativeAi=false; el coach sigue funcionando con sus reglas.
 val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("true").get().toBoolean()
+// Versión de prueba de la IA: se instala al lado de Forja, con otro nombre, y no toca sus datos.
+val iaTest = providers.gradleProperty("forjaIa").orElse("false").get().toBoolean()
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
@@ -32,6 +34,7 @@ android {
         buildConfigField("boolean", "FORJA_NATIVE_AI", nativeAi.toString())
         // Solo limita el motor: en teléfonos de 32 bits la app instala igual y el coach usa sus reglas.
         if (nativeAi) externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared"; abiFilters += "arm64-v8a" } }
+        buildConfigField("boolean", "IA_TEST", iaTest.toString())
         buildConfigField("String", "REPO", "\"nikalbazu24/Forja\"")
         // Servidor de Amigos (Supabase). La clave pública "anon" es segura en la app: las tablas solo se usan vía funciones protegidas.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"200829008659-hbio851s0f41sag3g7spd9acliq2rnpm.apps.googleusercontent.com\"")
@@ -60,9 +63,11 @@ android {
     // github: el APK de siempre, que se actualiza solo. play: el paquete para Google Play, sin instalador propio.
     flavorDimensions += "tienda"
     productFlavors {
-        create("github") { dimension = "tienda"; isDefault = true; signingConfig = signingConfigs.getByName("forja") }
+        create("github") { dimension = "tienda"; isDefault = true; signingConfig = signingConfigs.getByName("forja"); if (iaTest) applicationIdSuffix = ".ia" }
         create("play") { dimension = "tienda"; applicationId = "com.forja.pudo"; signingConfig = signingConfigs.findByName("play") }
     }
+
+    if (iaTest) sourceSets.getByName("github").res.srcDir("src/ia/res")
 
     buildTypes {
         release {
@@ -105,7 +110,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")

@@ -32,7 +32,7 @@ data class CoachContext(
 
 /**
  * Coach local: reglas propias sobre tus datos reales, sin internet.
- * El modelo opcional (data/ai) solo ayuda a entender qué preguntaste; las respuestas salen de aquí.
+ * Respaldo independiente del modelo opcional de Pudo.
  */
 interface CoachEngine {
     fun reply(message: String, personality: Personality, c: CoachContext): String

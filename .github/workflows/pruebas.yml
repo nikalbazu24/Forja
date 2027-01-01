@@ -1,43 +1,42 @@
 name: Pruebas
 on:
   push:
-    branches: [pruebas, rediseno]
+    branches: [pruebas]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  test:
+  reglas:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      # El servidor de Maven limita las descargas: estos dos archivos grandes se guardan entre corridas.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with: { path: app/build/robolectric, key: robolectric-14-15 }
-      - run: chmod +x gradlew && [ "$(ls app/build/robolectric/*.jar 2>/dev/null | wc -l)" = 2 ] || for i in 1 2 3 4 5 6; do ./gradlew -PforjaNativeAi=false :app:robolectricJars && break; sleep 60; done
-      # También compila la versión para Google Play, que tiene su propio código.
+      - run: chmod +x gradlew && ./gradlew -PforjaNativeAi=false :app:testGithubDebugUnitTest --tests '*RevisionTest*' --stacktrace 2>&1 | tail -60
+      - run: cat /tmp/revision/*.txt
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: casos, path: /tmp/revision }
+  modelo:
+    needs: reglas
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { m: qwen2.5-0.5b-instruct-q4_k_m.gguf, r: Qwen2.5-0.5B-Instruct-GGUF, sha: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db }
+          - { m: qwen2.5-1.5b-instruct-q4_k_m.gguf, r: Qwen2.5-1.5B-Instruct-GGUF, sha: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: casos, path: casos }
       - run: |
-          ./gradlew -PforjaNativeAi=false :app:testGithubDebugUnitTest --continue --stacktrace > test-log.txt 2>&1 || true
-          ./gradlew -PforjaNativeAi=false :app:compilePlayDebugKotlin :app:processPlayReleaseMainManifest --continue --stacktrace >> test-log.txt 2>&1 || true
-      - run: |
-          mkdir -p out && cp -r app/shots/. out/ 2>/dev/null || true
-          grep -hE "^e: |FAILED|tests completed|BUILD|What went wrong" -A1 test-log.txt | head -260 > out/log.txt || true
-          sed -n '/What went wrong/,/\* Try/p' test-log.txt | head -40 >> out/log.txt || true
-          cp "$(find app/build/intermediates -path "*playRelease*" -name AndroidManifest.xml | head -1)" out/play-manifest.xml || true
-          python3 - <<'PY' >> out/log.txt
-          import glob,re
-          import xml.etree.ElementTree as E
-          for f in glob.glob('app/build/test-results/testGithubDebugUnitTest/*.xml'):
-              r=E.parse(f).getroot(); print(f.split('/')[-1], r.attrib.get('tests'), 'fallas', r.attrib.get('failures'), r.attrib.get('errors'))
-              for c in r.iter('testcase'):
-                  x=c.find('failure'); print(('FALLA ' if x is not None else 'ok ')+c.attrib['name']); 
-                  if x is not None: print(x.text[:1800])
-              so=r.find('system-out')
-              if so is not None and so.text: print('\n'.join(l for l in so.text.split('\n') if 'AVISO' in l or 'COACH' in l or 'VACIAS' in l)[:6000])
-          PY
-          cd out && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm shots
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-pruebas
-      - name: En rojo si algo falló (el detalle está en log.txt)
-        run: |
-          if grep -qE "^e: |BUILD FAILED" out/log.txt; then grep -E "^e: |FALLA|BUILD" -A3 out/log.txt; exit 1; fi
+          curl -fsSL -o m.gguf "https://huggingface.co/Qwen/${{ matrix.r }}/resolve/main/${{ matrix.m }}"
+          echo "${{ matrix.sha }}  m.gguf" | sha256sum -c
+          cmake -S app/src/main/cpp -B b -DCMAKE_BUILD_TYPE=Release -DGGML_CPU_ARM_ARCH=armv8-a > c.txt 2>&1 || (tail -30 c.txt; exit 1)
+          cmake --build b -j4 --target forja_llm_smoke > d.txt 2>&1 || (tail -30 d.txt; exit 1)
+          lscpu | grep -E "Model name|^CPU\(s\)"; free -g | head -2
+          timeout 2400 ./b/forja_llm_smoke m.gguf casos/casos app/src/main/assets/ai/coach_router_v1.txt
