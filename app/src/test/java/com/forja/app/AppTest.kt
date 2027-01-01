@@ -370,15 +370,16 @@ class AppTest {
     }
     @Test fun receiveDoneRoutine() {
         seed(); val ids = com.forja.app.data.ExerciseLibrary.all.filter { it.kind == ExKind.STRENGTH }.take(3)
-        var seen = false; val gone = mutableSetOf<Int>()
+        var seen = false; val gone = mutableSetOf<Int>(); var old = ",{\"id\":\"c\",\"name\":\"Cami\",\"away\":true}"
         com.forja.app.data.SocialApi.transport = { fn, body ->
             when (fn) {
                 "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
                 "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
                 "forja_duo_inbox" -> """{"id":9,"from":"Pipe","title":"Empuje","plan":{"done":true,"main":[${ids.joinToString(",") { "{\"exerciseId\":\"${it.id}\",\"sets\":3,\"reps\":10}" }}]}}"""
                 "forja_shared" -> "[" + listOf(9 to "Empuje", 7 to "Tren inferior", 6 to "Espalda", 4 to "Cuerpo completo").filter { it.first !in gone }.joinToString(",") { (n, t) -> """{"id":$n,"from":"Cami","title":"$t","day":"2026-12-31","fresh":${n == 9 && !seen},"plan":{"done":true,"main":[${ids.joinToString(",") { "{\"exerciseId\":\"${it.id}\",\"sets\":3,\"reps\":10}" }}]}}""" } + "]"
+                "forja_remove_friend" -> { if ("\"p_friend\":\"c\"" in body.toString()) old = ""; "" }
                 "forja_shared_mark" -> { if ("\"p_keep\":true" in body.toString()) seen = true else gone += 9; "" }
-                "forja_friends" -> """[{"id":"b","name":"Cami","streak":4},{"id":"c","name":"Cami","away":true}]"""
+                "forja_friends" -> """[{"id":"b","name":"Cami","streak":4}$old]"""
                 else -> "[]"
             }
         }
@@ -389,9 +390,10 @@ class AppTest {
             show("recibir_rutina", c = { val nav = rememberNavController(); key(page) { when (page) { 0 -> Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard({ asked = it }) {} }; 1 -> { com.forja.app.ui.screens.SessionFlags.social = 1; com.forja.app.ui.screens.SocialTab(nav) {} }; else -> com.forja.app.ui.screens.SharedScreen(9, nav) { page = 1 } } } })
             rule.onNodeWithText("Ver la rutina").performClick(); snap("x"); assertEquals(9L, asked)
             page = 1; snap("amigos_rutinas"); rule.onNodeWithText("Rutinas que te compartieron").assertExists(); rule.onNodeWithText("Nueva").assertExists(); rule.onNodeWithText("Amigos (1)").assertExists()
+            assertEquals(listOf("Cami", "Cami, perfil antiguo"), social.friends.value.map { com.forja.app.ui.screens.friendLabel(it, social.friends.value) })
+            rule.onNodeWithContentDescription("Eliminar a Cami, perfil antiguo").performScrollTo().performClick(); snap("amigos_eliminar"); rule.onNodeWithText("Eliminar").performClick(); snap("x"); assertEquals(listOf("b"), social.friends.value.map { it.id })
             page = 2; snap("rutina_recibida"); assertTrue(seen); rule.onNodeWithText("Hacerla ahora").performScrollTo().assertExists()
             rule.onNodeWithText("Quitar de mi lista").performScrollTo().performClick(); snap("x"); assertTrue(9 in gone); rule.onAllNodesWithText("Empuje").assertCountEquals(0)
-            val all = social.friends.value; assertEquals(listOf("Cami", "Cami, perfil antiguo"), all.map { com.forja.app.ui.screens.friendLabel(it, all) })
         } finally { com.forja.app.data.SocialApi.transport = null }
     }
 

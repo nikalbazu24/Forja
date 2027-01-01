@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -216,7 +217,7 @@ private fun TeamHome(nav: NavController, section: Int?) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 error?.let { InfoBox(it, color = Fx.Gold) }
-                if (t == 0) SharedList(nav)
+                if (t == 0) { SharedList(nav); FriendRows(friends, nav) { error = it } }
                 if (t == 0) TeamTab(me, friends, feed, nav, onAdd = { showAdd = true }, onReact = { id, k -> scope.launch { runCatching { social.react(id, k) } } },
                     onNudge = { id -> scope.launch { runCatching { social.nudge(id, "animo") } } })
                 else me?.let { MyProfileTab(it, nav) }
@@ -224,6 +225,38 @@ private fun TeamHome(nav: NavController, section: Int?) {
         }
     }
     if (showAdd) AddFriendDialog(me?.code.orEmpty(), me?.name.orEmpty(), initial = invited) { showAdd = false; invited = "" }
+}
+
+/** Tus amigos en una lista: tocar abre su perfil y el botón del lado lo quita. Los perfiles que ya no se usan van al final. */
+@Composable
+private fun FriendRows(friends: List<FriendProfile>, nav: NavController, onError: (String?) -> Unit) {
+    if (friends.isEmpty()) return
+    val social = social(); val scope = rememberCoroutineScope()
+    var drop by remember { mutableStateOf<FriendProfile?>(null) }
+    SectionTitle("Tus amigos")
+    com.forja.app.ui.components.Group {
+        friends.sortedBy { it.away }.forEachIndexed { i, f ->
+            if (i > 0) com.forja.app.ui.components.Hair()
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).pressable({ nav.navigate("friend/${f.id}") }), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(f.name, f.photo, f.color, 44.dp, f.streak, lit = f.trainedToday); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name, style = MaterialTheme.typography.titleSmall)
+                        Text(friendLabel(f, friends).removePrefix(f.name).removePrefix(", ").replaceFirstChar { it.uppercase() }.ifBlank { if (f.trainedToday) "Hoy ya entrenó" else if (f.streak > 0) "Racha de ${com.forja.app.domain.GroupRules.days(f.streak)}" else "Por empezar su racha" },
+                            style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    }
+                }
+                com.forja.app.ui.components.RoundButton(Icons.Rounded.PersonRemove, "Eliminar a ${friendLabel(f, friends)}", color = Fx.Surface2, tint = Fx.Danger) { drop = f }
+            }
+        }
+    }
+    drop?.let { f -> AlertDialog(
+        onDismissRequest = { drop = null }, containerColor = Fx.Surface,
+        title = { Text("¿Eliminar a ${friendLabel(f, friends)}?") },
+        text = { Text("Dejan de ver sus rachas y su actividad. No le avisamos, y pueden volver a agregarse con el código. Si comparten un grupo, ahí siguen los dos.") },
+        confirmButton = { TextButton({ drop = null; scope.launch { runCatching { social.removeFriend(f.id) }.onSuccess { onError(null) }.onFailure { onError(problem(it)) } } }) { Text("Eliminar", color = Fx.Danger) } },
+        dismissButton = { TextButton({ drop = null }) { Text("Cancelar", color = Fx.Sub) } },
+    ) }
 }
 
 @Composable
