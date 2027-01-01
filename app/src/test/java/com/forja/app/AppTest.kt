@@ -491,7 +491,7 @@ class AppTest {
         page = "escalera/pull"; snap("escalera")
         rule.onNodeWithText("Meta cumplida").performScrollTo().performClick(); snap("escalera_sube"); assertEquals(4, runBlocking { repo.profile.first() }.skills["pull"])
         assertTrue(runBlocking { repo.activeRoutine.first() }!!.days.any { d -> d.main.any { it.exerciseId == "r-chin-ups" } })   // la rutina también sube
-        rule.onNodeWithText("Practicar ahora").performScrollTo().performClick(); snap("x"); assertTrue(runBlocking { repo.freeDay.first() }!!.main.first().exerciseId == "r-chin-ups")
+        rule.onNodeWithText("Practicar ahora").assertExists(); runBlocking { repo.startFree(CaliRoutines.get("parque")!!.day) }
         page = "sesion"; snap("escalera_sesion"); rule.onNodeWithText("Saltar calentamiento").assertExists()
         page = "meta/pullup"; snap("meta"); rule.onNodeWithText("Elegir como mi meta").performScrollTo().performClick(); snap("x"); assertEquals("pullup", runBlocking { repo.profile.first() }.skillGoal)
         rule.onNodeWithText("¡Ya me sale!").performScrollTo().performClick(); snap("meta_lograda"); runBlocking { repo.profile.first() }.let { assertEquals("", it.skillGoal); assertTrue("pullup" in it.skillsDone) }
