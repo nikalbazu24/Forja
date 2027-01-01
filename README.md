@@ -29,7 +29,7 @@ Todo sale de `ui/theme/Theme.kt` (`Fx` colores con tema claro y oscuro, `Rx` for
 - **Firma:** el anillo por tramos (`SegRing`: días de la semana o series) y el cuerpo (`BodyFigure`, `BodyThumb`: músculos que se trabajan).
 - **Grupos:** hasta 12 personas con una racha compartida, meta semanal, un comodín por semana, ánimos y reacciones. La racha la calcula el servidor (`supabase/forja_grupos.sql`, con sus pruebas en `supabase/pruebas/grupos.sql`).
 - **Calistenia:** 18 escaleras, 14 metas, 22 rutinas listas, 12 guías y una prueba de nivel (`domain/Calisthenics.kt`, `domain/CaliContent.kt`).
-- **Navegación:** Inicio, Entrenar, Comida, Progreso, Coach y Grupo en la barra flotante. El perfil se abre tocando tu foto en Inicio; Amigos y el resto de los apartados, desde Inicio, "Ir a", y desde el perfil. El tema, los avisos, los widgets y las actualizaciones están en Perfil, Ajustes.
+- **Navegación:** Inicio, Entrenar, Comida, Progreso, Coach y Amigos (grupo, amigos y rutinas compartidas) en la barra flotante. El perfil se abre tocando tu foto en Inicio; el resto de los apartados, desde Inicio, "Ir a", y desde el perfil. El tema, los avisos, los widgets y las actualizaciones están en Perfil, Ajustes.
 
 ## Ramas
 - `main`: publica una versión en Releases con cada cambio.

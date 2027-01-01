@@ -52,7 +52,7 @@ object InviteCard {
         val dot = Paint().apply { color = ink }
         for (x in 0 until m.width) for (y in 0 until m.height) if (m[x, y]) c.drawRect((left + x * cell).toFloat(), (top + y * cell).toFloat(), (left + (x + 1) * cell).toFloat(), (top + (y + 1) * cell).toFloat(), dot)
         text(code, W / 2f, 1140f, 92f, stencil, ember, 800f, Paint.Align.CENTER)
-        text(if (group != null) "Escanéalo o escribe el código en Grupo" else "Escanéalo o escribe el código en Amigos", W / 2f, 1212f, 36f, semi, soft, 820f, Paint.Align.CENTER)
+        text(if (group != null) "Escanéalo o escribe el código en Amigos, Grupo" else "Escanéalo o escribe el código en Amigos", W / 2f, 1212f, 36f, semi, soft, 820f, Paint.Align.CENTER)
         return out
     }
 

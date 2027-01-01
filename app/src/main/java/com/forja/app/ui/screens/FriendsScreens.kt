@@ -100,7 +100,8 @@ private val fieldColors @Composable get() = OutlinedTextFieldDefaults.colors(foc
 // ─────────────────────────── Pestaña Amigos ───────────────────────────
 
 @Composable
-fun FriendsScreen(nav: NavController) {
+/** [section]: dentro de la pestaña Amigos, 0 tus amigos y 1 tu perfil. Sin ella, la pantalla trae sus propios botones. */
+fun FriendsScreen(nav: NavController, section: Int? = null) {
     val social = social()
     val account by social.account.collectAsState(initial = null)
     var loaded by remember { mutableStateOf(false) }
@@ -113,7 +114,7 @@ fun FriendsScreen(nav: NavController) {
             }
             !loaded -> Unit
             account == null -> JoinView()
-            else -> { TermsGate(); TeamHome(nav) }
+            else -> { TermsGate(); TeamHome(nav, section) }
         }
     }
 }
@@ -132,7 +133,7 @@ internal fun JoinView(title: String = "Entrena con tus amigos", text: String = "
     var recovery by remember { mutableStateOf("") }
     var terms by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).imePadding(),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = com.forja.app.ui.theme.LocalBarSpace.current).imePadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(title, style = MaterialTheme.typography.headlineLarge)
@@ -179,13 +180,13 @@ internal fun ColorPicker(selected: String, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun TeamHome(nav: NavController) {
+private fun TeamHome(nav: NavController, section: Int?) {
     val social = social()
     val scope = rememberCoroutineScope()
     val me by social.me.collectAsState()
     val friends by social.friends.collectAsState()
     val feed by social.feed.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var own by rememberSaveable { mutableIntStateOf(0) }; val tab = section ?: own
     var error by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -196,25 +197,26 @@ private fun TeamHome(nav: NavController) {
         com.forja.app.Invite.code?.let { invited = it; com.forja.app.Invite.code = null; showAdd = true }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (tab == 0) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = if (section == null) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (friends.size == 1) "1 amigo" else "${friends.size} amigos", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
-                Text("Para cuidar una racha juntos, entra a Grupo", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text("Entrenen juntos y compartan sus rutinas", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
             TextButton({ showAdd = true }) {
                 Icon(Icons.Rounded.PersonAdd, null, tint = Fx.Ember); Spacer(Modifier.width(6.dp)); Text("Invitar", color = Fx.Ember)
             }
         }
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Amigos", tab == 0, Modifier.weight(1f)) { tab = 0 }
-            Pill("Mi perfil", tab == 1, Modifier.weight(1f)) { tab = 1 }
+        if (section == null) Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Amigos", tab == 0, Modifier.weight(1f)) { own = 0 }
+            Pill("Mi perfil", tab == 1, Modifier.weight(1f)) { own = 1 }
         }
         AnimatedContent(tab, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "friends", modifier = Modifier.weight(1f)) { t ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(if (section == null) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 20.dp).padding(top = if (section == 1) 12.dp else 0.dp, bottom = 24.dp + com.forja.app.ui.theme.LocalBarSpace.current),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 error?.let { InfoBox(it, color = Fx.Gold) }
+                if (t == 0) SharedList(nav)
                 if (t == 0) TeamTab(me, friends, feed, nav, onAdd = { showAdd = true }, onReact = { id, k -> scope.launch { runCatching { social.react(id, k) } } },
                     onNudge = { id -> scope.launch { runCatching { social.nudge(id, "animo") } } })
                 else me?.let { MyProfileTab(it, nav) }

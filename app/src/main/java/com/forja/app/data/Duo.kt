@@ -17,6 +17,12 @@ data class DuoPlan(
 @Serializable
 data class DuoInvite(val id: Long, val from: String, val title: String, val plan: DuoPlan)
 
+/** Una rutina que alguien ya hizo y te mandó. Queda 30 días en Amigos. */
+@Serializable
+data class SharedRoutine(val id: Long, val from: String = "", val color: String = "#FF6A2B", val title: String = "", val day: String = "", val plan: DuoPlan = DuoPlan(), val fresh: Boolean = false) {
+    fun routine() = RoutineDay(title, plan.focus, 1, plan.warmup, plan.main, plan.cooldown, plan.minutes)
+}
+
 /** Cuánto lleva cada uno: nombre del ejercicio y series contadas. Nada más. */
 @Serializable
 data class DuoState(val name: String = "", val n: Int = 0, val of: Int = 0, val done: Int = 0, val total: Int = 0, val finished: Boolean = false)

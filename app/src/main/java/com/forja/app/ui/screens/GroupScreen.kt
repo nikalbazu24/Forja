@@ -79,7 +79,57 @@ private fun GroupBadge(color: String, size: Dp) = Box(Modifier.size(size).clip(R
     Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color.White, modifier = Modifier.size(size * 0.58f))
 }
 
-// ─────────────────────────── Pestaña Grupo ───────────────────────────
+// ─────────────────────────── Pestaña Amigos ───────────────────────────
+
+/** Todo lo que se comparte, en un solo lugar: el grupo, tus amigos con lo que te mandaron, y tu perfil. */
+@Composable
+fun SocialTab(nav: NavController, goToTab: (Int) -> Unit) {
+    val shared by social().shared.collectAsState(); val n = shared.count { it.fresh }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Grupo", if (n > 0) "Amigos ($n)" else "Amigos", "Mi perfil").forEachIndexed { i, t -> Pill(t, SessionFlags.social == i) { SessionFlags.social = i } }
+        }
+        Box(Modifier.weight(1f)) { if (SessionFlags.social == 0) GroupScreen(nav, goToTab) else FriendsScreen(nav, SessionFlags.social - 1) }
+    }
+}
+
+/** Las rutinas que te mandaron. */
+@Composable
+internal fun SharedList(nav: NavController) {
+    val social = social(); val list by social.shared.collectAsState()
+    var all by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { social.refreshShared() } }
+    if (list.isEmpty()) return
+    Text("Rutinas que te compartieron", style = MaterialTheme.typography.titleLarge)
+    Group {
+        list.take(if (all) 30 else 3).forEachIndexed { i, r ->
+            if (i > 0) Hair()
+            LineRow(Icons.Rounded.FitnessCenter, r.title, "De ${r.from}, ${r.day.split("-").let { if (it.size == 3) "${it[2]}-${it[1]}" else r.day }}", if (r.fresh) Fx.Ember else Fx.Sub, value = if (r.fresh) "Nueva" else null, onClick = { nav.navigate("compartida/${r.id}") })
+        }
+    }
+    if (list.size > 3 && !all) TextButton({ all = true }, Modifier.fillMaxWidth()) { Text("Ver las ${list.size}", color = Fx.Ember) }
+}
+
+/** Una rutina recibida: mirarla, hacerla o ponerla en tu semana. */
+@Composable
+fun SharedScreen(id: Long, nav: NavController, onBack: () -> Unit) {
+    val social = social(); val repo = LocalRepo.current; val scope = rememberCoroutineScope()
+    val list by social.shared.collectAsState(); val p by repo.profile.collectAsState(initial = com.forja.app.data.Profile())
+    var looked by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }
+    val r = list.firstOrNull { it.id == id }
+    LaunchedEffect(Unit) { if (r == null) runCatching { social.refreshShared() }.onFailure { error = problem(it) }; looked = true }
+    LaunchedEffect(r?.id) { if (r?.fresh == true) runCatching { social.markShared(r.id, keep = true) } }
+    ScreenScaffold(if (r == null) "Rutina compartida" else r.title, onBack) {
+        if (r == null) { if (looked) InfoBox(error ?: "Esta rutina ya no está en tu lista."); return@ScreenScaffold }
+        val (day, notes) = remember(r.id, p) { com.forja.app.domain.CaliRoutines.fit(r.routine(), p, checkGear = false) }
+        Text("${r.from} la hizo y te la mandó. Van los ejercicios, las series y las repeticiones, nunca los kilos.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+        Notes(notes); DayList(day, nav)
+        if (day.main.isNotEmpty()) StartOrPlace(day, nav)
+        TextButton({ scope.launch { runCatching { social.markShared(r.id, keep = false) } }; onBack() }, Modifier.fillMaxWidth()) { Text("Quitar de mi lista", color = Fx.Sub) }
+    }
+}
+
+// ─────────────────────────── Grupo ───────────────────────────
 
 @Composable
 fun GroupScreen(nav: NavController, goToTab: (Int) -> Unit) {
@@ -105,7 +155,7 @@ fun GroupScreen(nav: NavController, goToTab: (Int) -> Unit) {
             TermsGate()
             val list = groups.orEmpty(); val g = list.firstOrNull { it.id == open } ?: list.firstOrNull()
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp + LocalBarSpace.current),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp + LocalBarSpace.current),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 error?.let { InfoBox(it, color = Fx.Gold) }
@@ -116,7 +166,6 @@ fun GroupScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     }
                     key(g.id) { GroupPage(g, nav, { error = it }, { nav.navigate("group_new") }, { join = "" }, goToTab) }
                 }
-                Group { LineRow(Icons.Rounded.People, "Mis amigos", "Sus fichas, ánimos y entrenar juntos", Fx.Blue, onClick = { nav.navigate("team") }) }
             }
         }
     }

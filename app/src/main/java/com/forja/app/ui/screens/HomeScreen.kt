@@ -54,6 +54,8 @@ import kotlinx.coroutines.launch
 object SessionFlags {
     var askedNotifications = false
     var invite: String? = null
+    /** Qué se ve en la pestaña Amigos: 0 el grupo, 1 tus amigos, 2 tu perfil. */
+    var social by mutableStateOf(0)
     /** Hay un campo de texto con el cursor puesto: la barra flotante deja espacio al teclado. */
     var typing by mutableStateOf(false)
     /** Lo que una notificación pidió abrir en Inicio: "comida" o "cambiar". */
@@ -197,11 +199,11 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     Wordmark(25, Modifier.align(Alignment.Center))
                     Box(Modifier.align(Alignment.CenterEnd).size(52.dp).pressable({ nav.navigate("me") }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 46.dp, lit = false) }
                 }
-                DuoInviteCard({ nav.navigate("exercise/$it") }) { nav.navigate("workout/-1?adapt=NORMAL") }
+                DuoInviteCard({ nav.navigate("compartida/$it") }) { nav.navigate("workout/-1?adapt=NORMAL") }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
                 Text(now.title, style = MaterialTheme.typography.displayMedium.copy(fontSize = if (now.title.length > 22) 27.sp else 32.sp, lineHeight = 35.sp, letterSpacing = (-0.8).sp), textAlign = TextAlign.Center)
                 if (now.sub.isNotBlank()) Text(now.sub, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                GroupHome(date) { goToTab(5) }
+                GroupHome(date) { SessionFlags.social = 0; goToTab(5) }
                 // Tu semana es el anillo; lo que toca hoy, el cuerpo; tu racha, la llama encima de los dos.
                 val flame = when {
                     stop -> StreakMood.PAUSED
@@ -270,7 +272,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                     Text(statusLine(s, streak), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
                 }
 
-                GroupInvite { goToTab(5) }
+                GroupInvite { SessionFlags.social = 0; goToTab(5) }
                 HealthHome(s, now.version, version, nav)
 
                 Text("Tus hábitos de hoy", style = MaterialTheme.typography.titleLarge)
@@ -304,7 +306,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                         listOf(Triple("Clases", Icons.Rounded.Event, "classes"), Triple("Registro", Icons.Rounded.EditCalendar, "diary"), Triple("Medidas", Icons.Rounded.Straighten, "measures"), Triple("Molestias", Icons.Rounded.Healing, "injury")),
                         listOf(Triple("Amigos", Icons.Rounded.Groups, "team"), Triple("Ejercicios", Icons.Rounded.FitnessCenter, "exercises"), Triple("Mi mes", Icons.Rounded.CalendarMonth, "diary?tab=1"), Triple("Logros", Icons.Rounded.EmojiEvents, "achievements")),
                         listOf(Triple("Fuerza", Icons.Rounded.TrendingUp, "progress/strength"), Triple("Avisos", Icons.Rounded.Notifications, "alerts"), Triple("Widgets", Icons.Rounded.Widgets, "widgets"), Triple("Respaldo", Icons.Rounded.CloudUpload, "backup")),
-                    ).forEachIndexed { i, row -> if (i > 0) Spacer(Modifier.height(16.dp)); Row { row.forEach { t -> ShortcutTile(t.first, t.second, Modifier.weight(1f)) { nav.navigate(t.third) } } } }
+                    ).forEachIndexed { i, row -> if (i > 0) Spacer(Modifier.height(16.dp)); Row { row.forEach { t -> ShortcutTile(t.first, t.second, Modifier.weight(1f)) { if (t.third == "team") { SessionFlags.social = 1; goToTab(5) } else nav.navigate(t.third) } } } }
                 }
                 // Solo datos que registraste: lo que no existe, no aparece.
                 val weight by repo.measures.collectAsState(initial = emptyList())

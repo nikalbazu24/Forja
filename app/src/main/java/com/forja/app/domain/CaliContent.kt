@@ -166,13 +166,13 @@ object CaliRoutines {
 
     /**
      * La rutina a tu medida: lo que no puedes hacer por equipo o por salud cambia por un escalón accesible de la misma escalera, o sale.
-     * Devuelve también qué cambió, para decírtelo.
+     * Devuelve también qué cambió, para decírtelo. Sin [checkGear] solo mira la salud: sirve para la rutina que te mandó otra persona.
      */
-    fun fit(day: RoutineDay, p: Profile): Pair<RoutineDay, List<String>> {
+    fun fit(day: RoutineDay, p: Profile, checkGear: Boolean = true): Pair<RoutineDay, List<String>> {
         val notes = mutableListOf<String>()
         fun ok(pe: PlannedExercise): Boolean {
             val ex = ExerciseLibrary.get(pe.exerciseId) ?: return false
-            val gear = ex.equipment == Equipment.NONE || Equipment.GYM in p.equipment || (Equipment.BAR in p.equipment && ex.id in Calisthenics.barMoves) || (ex.equipment != Equipment.GYM && ex.equipment in p.equipment)
+            val gear = !checkGear || ex.equipment == Equipment.NONE || Equipment.GYM in p.equipment || (Equipment.BAR in p.equipment && ex.id in Calisthenics.barMoves) || (ex.equipment != Equipment.GYM && ex.equipment in p.equipment)
             return gear && ex.avoidIf.none { it in p.conditions } && !(ex.impact && p.noImpact) && !((p.gentleOnly || p.age >= 65) && ex.difficulty >= 3)
         }
         val used = mutableSetOf<String>()

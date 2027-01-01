@@ -79,6 +79,7 @@ data class FriendProfile(
     val week: List<Boolean> = emptyList(),
     @SerialName("trained_today") val trainedToday: Boolean = false,
     @SerialName("perfect_today") val perfectToday: Boolean = false,
+    val away: Boolean = false,    // más de una semana sin abrir Forja
     val station: String = "",     // dónde entrenó hoy: rack · court · cardio · mat
 ) {
     val weekActive: Int get() = week.count { it }
@@ -246,7 +247,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
     suspend fun deleteAccount() {
         SocialApi.rpc("forja_delete_account", auth(acc()))
         context.socialStore.edit { it.clear() }
-        _me.value = null; _friends.value = emptyList(); _feed.value = emptyList(); _duels.value = emptySet(); _groups.value = null
+        _me.value = null; _friends.value = emptyList(); _feed.value = emptyList(); _duels.value = emptySet(); _groups.value = null; _shared.value = emptyList()
         repo.onChanged?.invoke()
     }
 
@@ -269,8 +270,30 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         return SocialApi.rpc("forja_duo_invite", auth(acc()).withArgs("p_friend" to JsonPrimitive(friend.id), "p_title" to JsonPrimitive(day.title), "p_plan" to ForjaJson.encodeToJsonElement(DuoPlan.serializer(), plan)))
     }
 
-    /** Le manda a un amigo una rutina que ya hiciste. Le aparece en Inicio hasta 7 días. */
+    /** Le manda a un amigo una rutina que ya hiciste. Le aparece en Inicio hasta que la abra, y queda en Amigos. */
     suspend fun sendRoutine(friend: FriendProfile, day: RoutineDay) { sendPlan(friend, day, done = true) }
+
+    /** A todo el grupo. Devuelve a cuántas personas les llegó. */
+    suspend fun sendRoutine(group: TeamGroup, day: RoutineDay): Int {
+        val to = group.members.filter { !it.me && !it.blocked }; var last: Throwable? = null
+        val ok = to.count { m -> runCatching { sendPlan(FriendProfile(m.id, name = m.name), day, done = true) }.onFailure { last = it }.isSuccess }
+        if (ok == 0) throw last ?: SocialException("En este grupo todavía no hay nadie más.")
+        return ok
+    }
+
+    private val _shared = MutableStateFlow<List<SharedRoutine>>(emptyList())
+    /** Lo que te compartieron, de lo más nuevo a lo más antiguo. */
+    val shared: StateFlow<List<SharedRoutine>> = _shared
+    suspend fun refreshShared() {
+        val a = account.first() ?: return
+        val res = SocialApi.rpc("forja_shared", auth(a)).trim()
+        _shared.value = if (res.isEmpty() || res == "null") emptyList() else ForjaJson.decodeFromString(ListSerializer(SharedRoutine.serializer()), res)
+    }
+    /** [keep]: la viste y sigue en tu lista; si no, sale de ella. */
+    suspend fun markShared(id: Long, keep: Boolean) {
+        _shared.value = if (keep) _shared.value.map { if (it.id == id) it.copy(fresh = false) else it } else _shared.value.filter { it.id != id }
+        SocialApi.rpc("forja_shared_mark", auth(acc()).withArgs("p_shared" to JsonPrimitive(id), "p_keep" to JsonPrimitive(keep)))
+    }
 
     suspend fun duoInvite(friend: FriendProfile, index: Int, day: RoutineDay) {
         val res = sendPlan(friend, day, done = false)
@@ -621,7 +644,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             val pi = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
                 .setContentTitle(if (i.plan.done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar")
-                .setContentText("${i.title}. Ábrela en Inicio.")
+                .setContentText("${i.title}. Ábrela en Inicio${if (i.plan.done) " o en Amigos" else ""}.")
                 .setLargeIcon(com.forja.app.ui.components.PudoArt.portrait(context, com.forja.app.domain.PudoMood.STRONG))
                 .setContentIntent(pi).setAutoCancel(true).build()
             runCatching { NotificationManagerCompat.from(context).notify(98, n) }

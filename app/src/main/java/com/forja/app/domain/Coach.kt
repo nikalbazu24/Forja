@@ -85,8 +85,8 @@ class LocalCoach : CoachEngine {
                 if ((c.checkin?.mood ?: 0) == 0) "Dime en Inicio cómo te sientes y te propongo una versión: completa, express, suave o descanso activo. Todas cuentan."
                 else "Para cómo te sientes hoy, te propongo: ${r.label.lowercase()}. ${r.sub}"
             }
-            CoachTopic.SOCIAL -> if ("grupo" in message.lowercase()) "En Grupo creas uno o entras con un código. El día cuenta si entrenan los suficientes, y hay un comodín por semana. El grupo ve tu nombre, tu foto, tu racha y qué días entrenaste. Nunca tu peso, tu salud, tu ánimo ni lo que comes."
-                else "Tus amigos ven tu perfil, tu racha y los entrenamientos que terminas. En Grupo, además, cuidan una racha juntos. Nadie ve tu peso, tu salud ni tu ánimo."
+            CoachTopic.SOCIAL -> if ("grupo" in message.lowercase()) "En Amigos, Grupo, creas uno o entras con un código. El día cuenta si entrenan los suficientes, y hay un comodín por semana. El grupo ve tu nombre, tu foto, tu racha y qué días entrenaste. Nunca tu peso, tu salud, tu ánimo ni lo que comes."
+                else "Tus amigos ven tu perfil, tu racha y los entrenamientos que terminas. En Amigos, Grupo, además cuidan una racha juntos. Nadie ve tu peso, tu salud ni tu ánimo."
             CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina, tu agua o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Ajustes, Widgets."
             CoachTopic.ROUTINE -> c.plan?.let { p ->
                 "Tu plan reparte ${p.days.count { it.sport == null }} días de rutina" + (p.days.count { it.sport != null }.takeIf { it > 0 }?.let { " y $it de deporte" } ?: "") + ". " +

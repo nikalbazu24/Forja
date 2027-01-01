@@ -42,7 +42,7 @@ private val tabs = listOf(
     TabItem("Comida", Icons.Rounded.Restaurant),
     TabItem("Progreso", Icons.Rounded.BarChart),
     TabItem("Coach", Icons.Rounded.ChatBubble),
-    TabItem("Grupo", Icons.Rounded.Groups),
+    TabItem("Amigos", Icons.Rounded.Groups),
 )
 
 @Composable
@@ -50,8 +50,11 @@ fun MainTabs(nav: NavController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
     // Un enlace de invitación abre el equipo una sola vez.
-    LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; nav.navigate("team") } } }
-    LaunchedEffect(com.forja.app.Invite.group) { if (com.forja.app.Invite.group != null) tab = 5 }
+    LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; SessionFlags.social = 1; tab = 5 } } }
+    LaunchedEffect(com.forja.app.Invite.group) { if (com.forja.app.Invite.group != null) { SessionFlags.social = 0; tab = 5 } }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.forja.app.ForjaApp
+    val shared by app.social.shared.collectAsState()
+    LaunchedEffect(tab == 0) { if (com.forja.app.data.SocialApi.enabled) runCatching { app.social.refreshShared() } }
     NewsOnOpen()
     val fresh by com.forja.app.LocalRepo.current.newTips.collectAsState(initial = 0)
     BackHandler(tab != 0) { tab = 0 }
@@ -73,18 +76,18 @@ fun MainTabs(nav: NavController) {
                         2 -> FoodScreen(nav)
                         3 -> ProgressScreen(nav)
                         4 -> CoachScreen(nav) { tab = it }
-                        else -> GroupScreen(nav) { tab = it }
+                        else -> SocialTab(nav) { tab = it }
                     }
                 }
             }
-            if (!(tab == 4 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, fresh > 0, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            if (!(tab == 4 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, setOfNotNull(4.takeIf { fresh > 0 }, 5.takeIf { shared.any { it.fresh } }), Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }
 
 /** Barra flotante: la pestaña abierta muestra su nombre; las demás, solo el ícono. */
 @Composable
-private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
+private fun BottomBar(selected: Int, news: Set<Int>, modifier: Modifier, onSelect: (Int) -> Unit) {
     Row(
         modifier.navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp).widthIn(max = 460.dp).fillMaxWidth()
             .shadow(14.dp, Rx.Round, ambientColor = Color(0x55000000), spotColor = Color(0x55000000)).clip(Rx.Round).background(Fx.Bar).padding(6.dp),
@@ -101,7 +104,7 @@ private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect
             ) {
                 Box {
                     Icon(item.icon, contentDescription = if (on) null else item.label, tint = c, modifier = Modifier.size(24.dp))
-                    if (i == 4 && news && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).semantics { contentDescription = "Consejos nuevos" }.clip(CircleShape).background(Fx.Bar).padding(2.dp).clip(CircleShape).background(Fx.Action))
+                    if (i in news && !on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).semantics { contentDescription = if (i == 4) "Consejos nuevos" else "Te compartieron una rutina" }.clip(CircleShape).background(Fx.Bar).padding(2.dp).clip(CircleShape).background(Fx.Action))
                 }
                 if (on) { Spacer(Modifier.width(7.dp)); Text(item.label, style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1, softWrap = false) }
             }

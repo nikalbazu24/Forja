@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -123,11 +124,11 @@ internal fun DuoPicker(onDismiss: () -> Unit, onPick: suspend (FriendProfile) ->
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("¿Con quién?", style = MaterialTheme.typography.headlineSmall)
-            if (account == null) Text("Primero crea tu perfil en Equipo y agreguen sus códigos.", color = Fx.Soft)
+            if (account == null) Text("Primero crea tu perfil en Amigos y agreguen sus códigos.", color = Fx.Soft)
             else {
                 Text("Cada uno marca sus series y kilos en su teléfono. De ti solo ve en qué ejercicio y serie vas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                friends.forEach { f -> SecondaryButton(f.name, Modifier.fillMaxWidth()) { run { onPick(f) } } }
-                OutlinedTextField(code, { code = it.uppercase().take(10) }, Modifier.fillMaxWidth(), label = { Text("Agregar por código (FORJA-XXXX)") }, singleLine = true)
+                friends.sortedBy { it.away }.forEach { f -> SecondaryButton(friendLabel(f, friends), Modifier.fillMaxWidth()) { run { onPick(f) } } }
+                OutlinedTextField(code, { code = it.uppercase().take(12) }, Modifier.fillMaxWidth(), label = { Text("Agregar por código") }, singleLine = true)
                 if (code.length >= 6) PrimaryButton("Agregar", Modifier.fillMaxWidth()) { run { app.social.addFriend(code); code = "" } }
             }
             if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
@@ -137,7 +138,7 @@ internal fun DuoPicker(onDismiss: () -> Unit, onPick: suspend (FriendProfile) ->
 
 /** En Inicio: aparece cuando alguien te invita. */
 @Composable
-internal fun DuoInviteCard(onExercise: (String) -> Unit = {}, onStart: () -> Unit) {
+internal fun DuoInviteCard(onShared: (Long) -> Unit = {}, onStart: () -> Unit) {
     if (!SocialApi.enabled) return
     val app = LocalContext.current.applicationContext as ForjaApp
     val owner = LocalLifecycleOwner.current
@@ -157,17 +158,15 @@ internal fun DuoInviteCard(onExercise: (String) -> Unit = {}, onStart: () -> Uni
         error = ""
         runCatching { app.social.duoAnswer(i, yes) }.onSuccess { invite = null; if (yes) onStart() }.onFailure { error = it.message ?: "No se pudo conectar." }
     }
-    var look by remember(i.id) { mutableStateOf(false) }
     val done = i.plan.done
     ForjaCard(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(if (done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar", style = MaterialTheme.typography.titleLarge)
         Text("${i.title}, ${i.plan.main.size} ${if (i.plan.main.size == 1) "ejercicio" else "ejercicios"}", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         Spacer(Modifier.height(10.dp))
-        PrimaryButton(if (done) "Ver la rutina" else "Entrenar juntos", Modifier.fillMaxWidth()) { if (done) look = true else answer(true) }
+        PrimaryButton(if (done) "Ver la rutina" else "Entrenar juntos", Modifier.fillMaxWidth()) { if (done) { invite = null; onShared(i.id) } else answer(true) }
         TextButton({ answer(false) }, Modifier.align(Alignment.CenterHorizontally)) { Text(if (done) "No, gracias" else "Ahora no", color = Fx.Sub) }
         if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
     }
-    if (look) RoutinePeek(RoutineDay(i.title, i.plan.focus, 1, i.plan.warmup, i.plan.main, i.plan.cooldown, i.plan.minutes), onExercise, { look = false; answer(true) }) { look = false }
 }
 
 /** Mandar una rutina ya hecha: a un amigo de Forja, o como texto por otra app. */
@@ -179,6 +178,7 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val account by app.social.account.collectAsState(initial = null)
     val friends by app.social.friends.collectAsState()
+    val groups by app.social.groups.collectAsState()
     var day by remember { mutableStateOf<RoutineDay?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(setOf<String>()) }
@@ -193,16 +193,25 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
             val d = day
             if (loaded && d == null) { Text("Este entreno se marcó sin ejercicios, así que no hay una rutina que enviar.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft); return@Column }
             Text("${session.title.substringBefore(" · con ")}. Van los ejercicios, las series y las repeticiones, nunca tus kilos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-            friends.forEach { f ->
+            groups.orEmpty().filter { g -> g.members.any { !it.me && !it.blocked } }.forEach { g ->
+                val ok = g.id in sent
+                SecondaryButton(if (ok) "Enviada a ${g.name}" else if (busy == g.id) "Enviando…" else "Todo el grupo: ${g.name}", Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else Icons.Rounded.Groups) {
+                    if (ok || busy.isNotEmpty() || d == null) return@SecondaryButton
+                    busy = g.id; error = ""
+                    scope.launch { runCatching { app.social.sendRoutine(g, d) }.onSuccess { sent = sent + g.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
+                }
+            }
+            friends.sortedBy { it.away }.forEach { f ->
                 val ok = f.id in sent
-                SecondaryButton(if (ok) "Enviada a ${f.name}" else if (busy == f.id) "Enviando…" else f.name, Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else null) {
+                SecondaryButton(if (ok) "Enviada a ${f.name}" else if (busy == f.id) "Enviando…" else friendLabel(f, friends), Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else null) {
                     if (ok || busy.isNotEmpty() || d == null) return@SecondaryButton
                     busy = f.id; error = ""
                     scope.launch { runCatching { app.social.sendRoutine(f, d) }.onSuccess { sent = sent + f.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
                 }
             }
-            if (account == null) Text("Para enviarla dentro de Forja, crea tu perfil en Equipo y agrega a tus amigos.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-            else if (friends.isEmpty()) Text(if (looking) "Buscando a tus amigos…" else "Aún no tienes amigos agregados en Equipo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            if (sent.isNotEmpty()) Text("La verán al abrir Forja, en Inicio, y quedará 30 días en Amigos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Lime)
+            if (account == null) Text("Para enviarla dentro de Forja, crea tu perfil en Amigos y agrega a tu gente.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            else if (friends.isEmpty()) Text(if (looking) "Buscando a tus amigos…" else "Aún no tienes amigos agregados.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             if (error.isNotBlank()) Text(error, color = Fx.Danger, style = MaterialTheme.typography.bodySmall)
             if (d != null) TextButton({
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, routineText(d)), "Compartir rutina"))
@@ -210,6 +219,10 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** Si un perfil lleva tiempo sin usarse se dice aquí: así nadie le escribe a la cuenta antigua de alguien. */
+internal fun friendLabel(f: FriendProfile, all: List<FriendProfile>): String = if (!f.away) f.name
+    else if (all.any { it.id != f.id && !it.away && it.name.trim().equals(f.name.trim(), true) }) "${f.name}, perfil antiguo" else "${f.name}, hace días que no entra"
 
 internal fun routineText(d: RoutineDay): String = buildString {
     append("Mi rutina de hoy en Forja: ${d.title}\n")

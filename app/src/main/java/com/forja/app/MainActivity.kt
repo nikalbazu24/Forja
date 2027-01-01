@@ -116,7 +116,7 @@ private fun AppNav() {
             "hoy" -> repo.todayRoute()
             "corta" -> repo.todayRoute(express = true)
             "inicio" -> { com.forja.app.work.DeepLink.tab = 0; null }
-            "grupo" -> { com.forja.app.work.DeepLink.tab = 5; null }
+            "grupo" -> { com.forja.app.ui.screens.SessionFlags.social = 0; com.forja.app.work.DeepLink.tab = 5; null }
             "comida", "cambiar" -> { com.forja.app.ui.screens.SessionFlags.openOnHome = asked; null }
             else -> asked
         }
@@ -174,6 +174,7 @@ private fun AppNav() {
         }
         composable("team") { com.forja.app.ui.screens.TeamScreen(nav) { nav.popBackStack() } }
         composable("group_new") { com.forja.app.ui.screens.GroupNewScreen { nav.popBackStack() } }
+        composable("compartida/{id}") { com.forja.app.ui.screens.SharedScreen(it.arguments?.getString("id")?.toLongOrNull() ?: 0L, nav) { nav.popBackStack() } }
         composable("calistenia") { com.forja.app.ui.screens.CalisthenicsScreen(nav) { nav.popBackStack() } }
         composable("escalera/{id}") { com.forja.app.ui.screens.LadderScreen(it.arguments?.getString("id").orEmpty(), nav) { nav.popBackStack() } }
         composable("cali_rutina/{id}") { com.forja.app.ui.screens.CaliRoutineScreen(it.arguments?.getString("id").orEmpty(), nav) { nav.popBackStack() } }

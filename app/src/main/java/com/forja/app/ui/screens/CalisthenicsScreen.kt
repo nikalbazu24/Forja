@@ -334,10 +334,10 @@ fun CaliRoutineScreen(id: String, nav: NavController, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Notes(list: List<String>) { if (list.isNotEmpty()) InfoBox(list.joinToString(" "), color = Fx.Gold, title = "La ajusté para ti") }
+internal fun Notes(list: List<String>) { if (list.isNotEmpty()) InfoBox(list.joinToString(" "), color = Fx.Gold, title = "La ajusté para ti") }
 
 @Composable
-private fun DayList(d: RoutineDay, nav: NavController) = ForjaCard(padding = PaddingValues(10.dp)) {
+internal fun DayList(d: RoutineDay, nav: NavController) = ForjaCard(padding = PaddingValues(10.dp)) {
     listOf("Calentar" to d.warmup, "Principal" to d.main, "Calma" to d.cooldown).forEach { (t, l) ->
         if (l.isNotEmpty()) Text(t, style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp))
         l.forEach { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { ex ->
@@ -351,7 +351,7 @@ private fun DayList(d: RoutineDay, nav: NavController) = ForjaCard(padding = Pad
 }
 
 @Composable
-private fun StartOrPlace(day: RoutineDay, nav: NavController) {
+internal fun StartOrPlace(day: RoutineDay, nav: NavController) {
     val repo = LocalRepo.current; val scope = rememberCoroutineScope()
     val plan by repo.activeRoutine.collectAsState(initial = null)
     var pick by remember { mutableStateOf(false) }; var note by remember { mutableStateOf<String?>(null) }

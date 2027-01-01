@@ -370,21 +370,28 @@ class AppTest {
     }
     @Test fun receiveDoneRoutine() {
         seed(); val ids = com.forja.app.data.ExerciseLibrary.all.filter { it.kind == ExKind.STRENGTH }.take(3)
-        com.forja.app.data.SocialApi.transport = { fn, _ ->
+        var seen = false; val gone = mutableSetOf<Int>()
+        com.forja.app.data.SocialApi.transport = { fn, body ->
             when (fn) {
                 "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
                 "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
                 "forja_duo_inbox" -> """{"id":9,"from":"Pipe","title":"Empuje","plan":{"done":true,"main":[${ids.joinToString(",") { "{\"exerciseId\":\"${it.id}\",\"sets\":3,\"reps\":10}" }}]}}"""
+                "forja_shared" -> "[" + listOf(9 to "Empuje", 7 to "Tren inferior", 6 to "Espalda", 4 to "Cuerpo completo").filter { it.first !in gone }.joinToString(",") { (n, t) -> """{"id":$n,"from":"Cami","title":"$t","day":"2026-12-31","fresh":${n == 9 && !seen},"plan":{"done":true,"main":[${ids.joinToString(",") { "{\"exerciseId\":\"${it.id}\",\"sets\":3,\"reps\":10}" }}]}}""" } + "]"
+                "forja_shared_mark" -> { if ("\"p_keep\":true" in body.toString()) seen = true else gone += 9; "" }
+                "forja_friends" -> """[{"id":"b","name":"Cami","streak":4},{"id":"c","name":"Cami","away":true}]"""
                 else -> "[]"
             }
         }
         try {
             val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
             runBlocking { if (social.account.first() == null) social.register("Nico", "#FF6A2B") }
-            var started = false
-            show("recibir_rutina", c = { Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard { started = true } } })
-            rule.onNodeWithText("Ver la rutina").performClick(); snap("recibir_rutina_ver")
-            rule.onNodeWithText("Empezar").performScrollTo().performClick(); snap("x"); assertTrue(started)
+            runBlocking { social.acceptTerms() }; var asked = 0L; var page by mutableStateOf(0)
+            show("recibir_rutina", c = { val nav = rememberNavController(); key(page) { when (page) { 0 -> Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard({ asked = it }) {} }; 1 -> { com.forja.app.ui.screens.SessionFlags.social = 1; com.forja.app.ui.screens.SocialTab(nav) {} }; else -> com.forja.app.ui.screens.SharedScreen(9, nav) { page = 1 } } } })
+            rule.onNodeWithText("Ver la rutina").performClick(); snap("x"); assertEquals(9L, asked)
+            page = 1; snap("amigos_rutinas"); rule.onNodeWithText("Rutinas que te compartieron").assertExists(); rule.onNodeWithText("Nueva").assertExists(); rule.onNodeWithText("Amigos (1)").assertExists()
+            page = 2; snap("rutina_recibida"); assertTrue(seen); rule.onNodeWithText("Hacerla ahora").performScrollTo().assertExists()
+            rule.onNodeWithText("Quitar de mi lista").performScrollTo().performClick(); snap("x"); assertTrue(9 in gone); rule.onAllNodesWithText("Empuje").assertCountEquals(0)
+            val all = social.friends.value; assertEquals(listOf("Cami", "Cami, perfil antiguo"), all.map { com.forja.app.ui.screens.friendLabel(it, all) })
         } finally { com.forja.app.data.SocialApi.transport = null }
     }
 
@@ -1063,7 +1070,7 @@ class AppTest {
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun focusPhone() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_fono", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_fono2") }) { WorkoutScreen(idx) {} } }
     @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun tabsSmall() { seed(); show("pestanas_chica") { MainTabs(rememberNavController()) } }
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
-        listOf("Entrenar", "Comida", "Progreso", "Coach", "Grupo").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
+        listOf("Entrenar", "Comida", "Progreso", "Coach", "Amigos").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
     }) { MainTabs(rememberNavController()) } }
     /** Quien empieza a mirar los ajustes justo mientras se guardan debe ver igual el valor nuevo (falla conocida de DataStore 1.1). */
     @Test fun settingsNeverMissed() = runBlocking {
