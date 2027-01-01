@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- La copia automática de Android no incluye la sesión de Google: se vuelve a iniciar en el teléfono nuevo. -->
-<data-extraction-rules>
-    <cloud-backup><exclude domain="file" path="datastore/forja_backup.preferences_pb" /></cloud-backup>
-    <device-transfer><exclude domain="file" path="datastore/forja_backup.preferences_pb" /></device-transfer>
-</data-extraction-rules>
