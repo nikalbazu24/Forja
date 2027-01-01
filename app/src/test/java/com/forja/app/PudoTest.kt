@@ -97,10 +97,53 @@ class PudoTest {
         assertTrue(ask("cambia un ejercicio").first.text.startsWith("¿Cuál quieres cambiar?"))
     }
 
+    /** Cada tema de ciencia que el modelo reconoce tiene su ficha, con práctica, evidencia y fuentes. */
+    @Test fun science() {
+        assertEquals(Science.facts.size, Science.facts.map { it.topic }.toSet().size)
+        Science.facts.forEach { f -> assertTrue(f.topic, f.sources.isNotEmpty() && f.says.length in 30..420 && f.use.length in 20..200 && f.sources.all { it.url.startsWith("https://") }) }
+        val known = model.read("hola").map { it.topic }.filter { it.startsWith("K_") }.toSet()
+        assertEquals(Science.facts.map { it.topic }.toSet(), known)
+        ask("¿hay que llegar al fallo?").first.let { assertEquals("K_FAILURE", it.fact?.topic) }
+        ask("¿cuántas series por músculo a la semana?").first.let { assertEquals("K_VOLUME", it.fact?.topic); assertTrue(it.text, "En tu rutina: " in it.text) }
+        // Una urgencia nunca se responde con una ficha.
+        assertNull(ask("me duele el pecho al hacer cardio").first.fact)
+        ask("revisa mi rutina").first.let { assertTrue(it.text, it.text.startsWith("Revisé tu rutina") && "Bien: " in it.text) }
+    }
+
+    /** Ninguna rutina queda vacía, larga o con algo que no puedes hacer; y cada meta cumplida sube un escalón. */
+    @Test fun calisthenics() = runBlocking {
+        Calisthenics.ladders.flatMap { it.steps }.forEach { assertNotNull(it.id, it.exercise) }
+        val bar = setOf(Equipment.NONE, Equipment.BAR)
+        for (st in listOf(Style.CALISTHENICS, Style.MIXED)) for (lv in Level.entries) for (eq in listOf(setOf(Equipment.NONE), bar, setOf(Equipment.GYM))) for (m in listOf(20, 45, 90)) for (days in listOf(listOf(2, 5), listOf(1, 3, 5), listOf(1, 2, 4, 5))) for (c in listOf(emptySet(), setOf(Condition.WRIST), setOf(Condition.SHOULDER), setOf(Condition.KNEE), setOf(Condition.PREGNANCY))) {
+            val p = Profile(level = lv, goal = Goal.MUSCLE, style = st, equipment = eq, minutesPerSession = m, trainingDays = days, conditions = c)
+            engine.generate(p).days.forEach { d ->
+                val t = "$st $lv $eq $m $days $c ${d.main.map { it.exerciseId }}"; val ex = d.main.map { ExerciseLibrary.get(it.exerciseId)!! }
+                assertTrue(t, d.main.size >= 2 && d.estimatedMinutes <= m && ex.toSet().size == ex.size && ex.none { e -> e.avoidIf.any { it in c } })
+                assertTrue(t, ex.all { e -> e.equipment != Equipment.GYM || Equipment.GYM in eq || (Equipment.BAR in eq && e.id in Calisthenics.barMoves) })
+            }
+        }
+        val p = Profile(level = Level.BEGINNER, goal = Goal.MUSCLE, style = Style.CALISTHENICS, equipment = bar, minutesPerSession = 45); val first = engine.generate(p)
+        val done = first.copy(days = first.days.map { d -> d.copy(main = d.main.map { pe -> Calisthenics.find(pe.exerciseId)?.let { (l, i) -> l.steps[i] }?.let { if (it.timed) pe.copy(seconds = it.goal) else pe.copy(reps = it.goal) } ?: pe }) })
+        val logs = done.days.flatMap { it.main }.flatMap { pe -> (0 until pe.sets).map { SetLog(d0 - 2, pe.exerciseId, it, 0f, maxOf(pe.reps, pe.seconds)) } }
+        val (next, why) = engine.evolve(done, p, listOf(SessionEntry(1, d0 - 4, "ROUTINE", "A", 40, 6), SessionEntry(2, d0 - 2, "ROUTINE", "B", 40, 6)), logs)
+        assertTrue(why.toString(), why.any { "Subes de escalón" in it }); val q = Calisthenics.remember(next, p)
+        assertTrue(Calisthenics.current(Calisthenics.ladders.first(), q) > Calisthenics.current(Calisthenics.ladders.first(), p))
+        ask("cómo saco el muscle up", facts(p, first)).first.let { assertTrue(it.text, "escalón" in it.text && "muscle-ups" in it.text) }
+        // Músculo en 4 días: cada zona, dos veces por semana.
+        PlanReview.of(engine.generate(gym.copy(trainingDays = listOf(1, 2, 4, 5), minutesPerSession = 60)), gym).let { assertTrue(it.once.toString(), it.once.isEmpty()) }
+    }
+
+    /** Las novedades existen, son claras y están en español neutro. */
+    @Test fun news() {
+        val l = News.parse(File("src/main/assets/novedades.json").readText())
+        assertEquals(l.map { it.id }, l.map { it.id }.distinct()); assertTrue(l.all { n -> n.title.length in 8..60 && n.items.size in 1..6 && n.items.all { it.text.length in 15..220 } })
+        assertEquals(emptyList<NewsEntry>(), News.fresh(l, l.first().id)); assertEquals(l.first(), News.fresh(l, 0).first())
+    }
+
     /** Pudo entiende modismos, pero habla en español neutro. */
     @Test fun speaksNeutral() {
         val local = Regex("""\b(al tiro|altiro|cachai|bac[aá]n|pega|fome|polola?|caleta|porfa|po|wena|guata|once|liviano y anda|hno|bkn|dale|andas|chico|partes|partir|bota el aire|polera)\b""", RegexOption.IGNORE_CASE)
-        (rows("examen.tsv") + rows("pudo.tsv")).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
+        (rows("examen.tsv") + rows("pudo.tsv") + Science.facts.map { "x\t${it.question}" }).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
     }
     private companion object { const val MIN_EXAM = 0.8 }
 }

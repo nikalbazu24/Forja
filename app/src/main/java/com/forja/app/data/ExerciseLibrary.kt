@@ -674,6 +674,7 @@ object ExerciseLibrary {
     fun available(profile: Profile, from: List<Exercise> = all): List<Exercise> = from.filter { ex ->
         val hasEquipment = ex.equipment == Equipment.NONE ||
             ex.equipment in profile.equipment ||
+            (Equipment.BAR in profile.equipment && ex.id in com.forja.app.domain.Calisthenics.barMoves) ||
             (Equipment.GYM in profile.equipment)
         val safe = ex.avoidIf.none { it in profile.conditions }
         val impactOk = !(ex.impact && profile.noImpact)

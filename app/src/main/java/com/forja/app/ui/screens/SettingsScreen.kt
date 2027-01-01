@@ -51,6 +51,8 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
     val theme by repo.settings.theme.collectAsState(initial = "SYSTEM")
     val intro by repo.settings.intro.collectAsState(initial = true)
     var problem by remember { mutableStateOf(false) }
+    var news by remember { mutableStateOf(false) }
+    if (news) NewsSheet(remember { com.forja.app.data.News.read(context).take(8) }) { news = false }
     val reports = rememberReportCount()
     ScreenScaffold("Ajustes", onBack) {
         Text("Colores de la app", style = MaterialTheme.typography.titleLarge)
@@ -77,6 +79,7 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
         Text("Versión y ayuda", style = MaterialTheme.typography.titleLarge)
         Group {
             com.forja.app.Store.VersionEntry(); Hair()
+            Entry(Icons.Rounded.AutoAwesome, "Novedades", "Qué cambió en las últimas versiones", Fx.Ember) { news = true }; Hair()
             Entry(Icons.Rounded.BugReport, "Reportar un problema", "Se envía con la versión y el modelo de tu teléfono", Fx.Gold) { problem = true }
             if (reports != null) { Hair(); Entry(Icons.Rounded.Inbox, "Reportes recibidos", if (reports == 0) "Nada por revisar" else "$reports por revisar", Fx.Danger) { nav.navigate("reports") } }
         }

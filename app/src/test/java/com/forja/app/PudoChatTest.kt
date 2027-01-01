@@ -57,5 +57,8 @@ class PudoChatTest {
         find("Aplicar a mi rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_cambio.png"); assertEquals(before, now())
         type("trululu lalala"); find("No te entendí"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_duda.png")
         type("¿cuánta agua llevo?"); find("No veo agua anotada hoy"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_agua.png")
+        type("¿hay que llegar al fallo?"); find("Evidencia sólida"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_ciencia.png")
+        rule.onAllNodesWithText("Evidencia sólida").onLast().performClick(); find("ACSM"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_fuentes.png")
+        type("revisa mi rutina"); find("Revisé tu rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_revision.png")
     }
 }

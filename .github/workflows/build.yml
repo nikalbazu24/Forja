@@ -14,6 +14,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Ninguna versión sale sin contar qué cambió: se escribe en app/src/main/assets/novedades.json.
+      - name: Novedades
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          F=app/src/main/assets/novedades.json
+          TAG=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name || true)
+          gh api "repos/${{ github.repository }}/contents/$F?ref=$TAG" -H "Accept: application/vnd.github.raw" > /tmp/antes.json 2>/dev/null || echo '[]' > /tmp/antes.json
+          python3 - "$F" "${{ github.event_name }}" <<'PY'
+          import json, sys
+          top = lambda p: max(json.load(open(p)) or [{'id': 0}], key=lambda n: n['id'])
+          new, old = top(sys.argv[1]), top('/tmp/antes.json')
+          if sys.argv[2] == 'push' and new['id'] <= old['id']:
+              sys.exit('Falta escribir las novedades de esta versión en ' + sys.argv[1])
+          open('novedades.md', 'w').write('## ' + new['title'] + '\n\n' + '\n'.join(f"- **{i['title']}.** {i['text']}" for i in new['items']) + '\n')
+          PY
+          cat novedades.md
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,9 +69,7 @@ jobs:
         with:
           tag_name: v0.1.${{ github.run_number }}
           name: Forja v0.1.${{ github.run_number }}
-          body: |
-            Versión automática de Forja compilada desde el commit ${{ github.sha }}.
-            ${{ github.event.head_commit.message }}
+          body_path: novedades.md
           files: out/*.apk
           make_latest: true
 

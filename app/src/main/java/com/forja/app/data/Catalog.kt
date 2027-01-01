@@ -43,6 +43,6 @@ object ExerciseCatalog {
 
     /** Con qué se hace, con más detalle que el equipamiento del perfil. */
     fun gear(ex: Exercise): String = entries[ex.id]?.gear ?: file.ownGear[ex.id] ?: when (ex.equipment) {
-        Equipment.NONE -> "Sin nada"; Equipment.DUMBBELLS -> "Mancuernas"; Equipment.BANDS -> "Banda"; Equipment.GYM -> "Máquina"
+        Equipment.NONE -> "Sin nada"; Equipment.DUMBBELLS -> "Mancuernas"; Equipment.BANDS -> "Banda"; Equipment.BAR -> "Barra"; Equipment.GYM -> "Máquina"
     }
 }

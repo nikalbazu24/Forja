@@ -28,12 +28,13 @@ class LocalRoutineEngine : RoutineEngine {
     private data class DayTemplate(val title: String, val focus: String, val slots: List<Pattern>, val cardioMinutes: Int = 0)
 
     override suspend fun generate(profile: Profile): RoutinePlan {
-        val pool = ExerciseLibrary.available(profile)
+        val calisthenics = profile.style == com.forja.app.data.Style.CALISTHENICS; val mixed = profile.style == com.forja.app.data.Style.MIXED
+        val pool = ExerciseLibrary.available(profile).let { l -> if (calisthenics) l.filter { it.equipment == com.forja.app.data.Equipment.NONE || it.kind == ExKind.CARDIO } else l }
         val gymDays = profile.gymDays.ifEmpty { if (profile.sportPlans.isEmpty() && profile.classPlans.none { it.weekly }) scheduleDays(profile, profile.daysPerWeek.coerceIn(2, 6)) else emptyList() }
         val count = gymDays.size.coerceAtMost(6)
         val secondary = profile.allGoals.drop(1)
         val wantsCardio = secondary.any { it == Goal.LOSE_WEIGHT || it == Goal.ENDURANCE }
-        val templates = if (count == 0) emptyList() else templatesFor(profile.goal, count.coerceAtLeast(2), if (profile.level == com.forja.app.data.Level.BEGINNER) com.forja.app.data.Split.AUTO else profile.split).take(count).map { t ->
+        val templates = if (count == 0) emptyList() else templatesFor(profile.goal, count.coerceAtLeast(2), if (profile.level == com.forja.app.data.Level.BEGINNER) com.forja.app.data.Split.AUTO else profile.split).let { if (calisthenics) caliTemplates(profile.goal, count.coerceAtLeast(2)) else it }.take(count).map { t ->
             if (wantsCardio && t.cardioMinutes == 0) t.copy(cardioMinutes = 10) else t
         }
         val dose = doseFor(profile)
@@ -53,8 +54,13 @@ class LocalRoutineEngine : RoutineEngine {
         val gymPlanned = assigned.mapIndexed { i, (t, weekday) ->
             val main = mutableListOf<PlannedExercise>()
             t.slots.forEachIndexed { slotIndex, pattern ->
+                // Calistenia: cada movimiento sale de su escalera, en tu escalón. En la mixta, el primero de empuje, tirón y fondos de cada día.
+                val arms = if (pattern != Pattern.ARMS) null else if (t.title.startsWith("Tirón") || t.title.startsWith("Espalda")) com.forja.app.data.Muscle.BICEPS else if (t.title.startsWith("Empuje") || t.title.startsWith("Pecho")) com.forja.app.data.Muscle.TRICEPS else null
+                val own = calisthenics || (mixed && pattern in setOf(Pattern.PUSH, Pattern.PULL, Pattern.ARMS) && arms != com.forja.app.data.Muscle.BICEPS && t.slots.indexOf(pattern) == slotIndex)
+                val step = if (own) Calisthenics.pick(profile, pattern, main.map { it.exerciseId }) else null
+                if (step != null) { main += ladderPlan(step, dose, profile); return@forEachIndexed }
                 val machines = t.title.startsWith("Cuerpo completo") && com.forja.app.data.Equipment.GYM in profile.equipment
-                pick(pool, pattern, profile.level, seed = i * 7 + slotIndex, exclude = main.map { it.exerciseId }, gymFirst = machines)?.let { ex ->
+                pick(if (arms == null) pool else pool.filter { it.pattern != Pattern.ARMS || arms in it.primary }, pattern, profile.level, seed = i * 7 + slotIndex, exclude = main.map { it.exerciseId }, gymFirst = machines)?.let { ex ->
                     main += planFor(ex, dose, profile)
                 }
             }
@@ -63,6 +69,7 @@ class LocalRoutineEngine : RoutineEngine {
                 if (main.size >= 4) break
                 pick(pool, extra, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex -> main += planFor(ex, dose, profile) }
             }
+            if (calisthenics && legScore(t) <= 2) Calisthenics.static(profile, main.map { it.exerciseId })?.let { main += ladderPlan(it, dose.copy(sets = 2), profile) }
             prepFor(profile, pool, main.map { it.exerciseId }, i)?.let { ex -> main += planFor(ex, dose, profile) }
             if (t.cardioMinutes > 0) {
                 pick(pool, Pattern.CARDIO, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex ->
@@ -111,6 +118,9 @@ class LocalRoutineEngine : RoutineEngine {
         if (profile.noImpact && !profile.gentleOnly) notes += "Rutina sin impacto (sin saltos) para cuidar rodillas y tobillos."
         profile.conditions.forEach { notes += "${it.label}: ${it.advice}" }
         if (profile.bmi() >= 30f) notes += "Empezamos con cardio de bajo impacto y fuerza: es la combinación más efectiva y segura."
+        if (calisthenics && com.forja.app.data.Equipment.BAR !in profile.equipment && com.forja.app.data.Equipment.GYM !in profile.equipment)
+            notes += "Sin una barra no hay cómo trabajar bien la espalda. Una barra de plaza o de puerta bien fija cambia mucho esta rutina: si la consigues, márcala en Mis datos."
+        if (profile.style != com.forja.app.data.Style.CLASSIC) notes += "En calistenia subes de escalón cuando completas la meta de todas las series. Toca «Evolucionar» y te propongo el siguiente."
         if (profile.sportPlans.isNotEmpty()) notes += "Tus días de deporte reemplazan al gimnasio. Antes del partido, calienta 10 minutos; después, estira."
         val consecutive = allDays.zipWithNext().count { (a, b) -> b.weekday - a.weekday == 1 }
         if (allDays.size >= 5 && consecutive >= 4) notes += "Tienes muchos días seguidos: si sientes las piernas cargadas, cambia un día por descanso activo."
@@ -194,7 +204,13 @@ class LocalRoutineEngine : RoutineEngine {
             val target = if (pe.seconds > 0) pe.seconds else pe.reps
             val full = last.size >= pe.sets && last.all { it.reps >= target }
             val short = last.count { it.reps < target * 0.8 } * 2 > last.size
+            val step = Calisthenics.find(pe.exerciseId)?.takeIf { profile.style != com.forja.app.data.Style.CLASSIC }?.let { (l, i) -> l.steps[i] }
+            if (step != null && full && effort < 8.5 && target >= step.goal) Calisthenics.next(pe.exerciseId, profile)?.let { up ->
+                reasons += "Subes de escalón: de ${ex.name.lowercase()} a ${up.exercise?.name?.lowercase()}. Completaste ${step.goalText(pe.sets)}."
+                return Calisthenics.planned(up, pe.sets, profile.copy(level = Level.BEGINNER), if (up.id in perSide) "Por cada lado." else "", pe.reason)
+            }
             val n = when {
+                step != null && full && effort < 8.5 -> if (step.timed) pe.copy(seconds = (pe.seconds + 5).coerceAtMost(step.goal)) else pe.copy(reps = (pe.reps + if (effort <= 6) 2 else 1).coerceAtMost(maxOf(step.goal, pe.reps)))
                 full && effort < 8.5 -> when {
                     ex.kind == ExKind.CARDIO -> pe.copy(seconds = (pe.seconds * 1.08).toInt().coerceAtMost(3600))
                     pe.seconds > 0 -> pe.copy(seconds = (pe.seconds + 5).coerceAtMost(120))
@@ -253,8 +269,28 @@ class LocalRoutineEngine : RoutineEngine {
         return d
     }
 
-    private val perSide = setOf("split_squat", "db_row", "side_plank", "lateral_lunge", "step_up", "bulgarian_split",
+    private val perSide = setOf("r-single-leg-glute-bridge", "r-cossack-squat", "r-shrimp-squat", "r-pistol-squat", "r-archer-push-ups", "r-archer-pull-ups", "r-single-leg-calf-raise",
+        "split_squat", "db_row", "side_plank", "lateral_lunge", "step_up", "bulgarian_split",
         "single_leg_rdl", "pallof_press", "band_shoulder_warmup", "hip_flexor_stretch", "thoracic_rotation", "ankle_mobility")
+
+    private fun ladderPlan(s: com.forja.app.domain.Step, d: Dose, p: Profile): PlannedExercise {
+        val ex = s.exercise!!; val l = Calisthenics.find(s.id)!!.first
+        val up = Calisthenics.next(s.id, p)?.exercise?.name?.lowercase()
+        return Calisthenics.planned(s, d.sets.coerceAtMost(4), p, if (s.id in perSide) "Por cada lado." else "",
+            "Escalera de ${l.name.lowercase()}." + if (up != null) " Cuando completes ${s.goalText(d.sets.coerceAtMost(4))}, sigue ${up}." else " Es el escalón más alto disponible para ti.")
+    }
+
+    /** Semanas de calistenia: tirón y empuje primero, cuando estás fresco; piernas y tronco siempre presentes. */
+    private fun caliTemplates(goal: Goal, days: Int): List<DayTemplate> {
+        fun t(title: String, focus: String, vararg slots: Pattern, cardio: Int = 0) = DayTemplate(title, focus, slots.toList(), cardio)
+        val a = t("Calistenia A", "Dominadas, flexiones, piernas y core", Pattern.PULL, Pattern.PUSH, Pattern.SQUAT, Pattern.HINGE, Pattern.ARMS, Pattern.CORE)
+        val b = t("Calistenia B", "Parada de manos, dominadas, piernas y core", Pattern.OVERHEAD, Pattern.PULL, Pattern.LUNGE, Pattern.PUSH, Pattern.HINGE, Pattern.CORE)
+        val upper = t("Calistenia: tren superior", "Dominadas, flexiones y fondos", Pattern.PULL, Pattern.PUSH, Pattern.OVERHEAD, Pattern.PULL, Pattern.ARMS, Pattern.PUSH, Pattern.CORE)
+        val lower = t("Calistenia: piernas y core", "Una pierna a la vez y tronco firme", Pattern.SQUAT, Pattern.HINGE, Pattern.LUNGE, Pattern.HINGE, Pattern.CALF, Pattern.CORE, Pattern.CORE)
+        val finisher = if (goal == Goal.LOSE_WEIGHT || goal == Goal.ENDURANCE) 12 else 0
+        val base = if (days <= 3) listOf(a, b) else listOf(upper, lower)
+        return (0 until days).map { base[it % base.size] }.map { it.copy(cardioMinutes = finisher) }
+    }
 
     private fun planFor(ex: Exercise, d: Dose, p: Profile): PlannedExercise {
         val side = if (ex.id in perSide) "Por cada lado." else ""
@@ -362,7 +398,7 @@ class LocalRoutineEngine : RoutineEngine {
         val list = when (goal) {
             Goal.LOSE_WEIGHT -> listOf(fullA, cardio, circuit, fullB, cardio, core)
             Goal.TONE -> listOf(lower, upper, circuit, lower, upper, cardio)
-            Goal.MUSCLE -> if (days <= 3) listOf(fullA, fullB, fullC) else listOf(upper, lower, push, pull, lower, upper)
+            Goal.MUSCLE -> if (days <= 3) listOf(fullA, fullB, fullC) else if (days == 4) listOf(upper, lower, upper, lower) else listOf(upper, lower, push, pull, lower, upper)   // cada grupo 2 veces por semana (ACSM 2026)
             Goal.ENDURANCE -> listOf(cardio.copy(cardioMinutes = 30), circuit, cardio.copy(title = "Fondo largo", cardioMinutes = 40), fullA, cardio, core)
             Goal.HEALTH -> listOf(fullA, cardio.copy(cardioMinutes = 30), fullB, core, cardio, fullC)
         }

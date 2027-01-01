@@ -92,7 +92,7 @@ private val names = listOf("lunes", "martes", "miércoles", "jueves", "viernes",
 
 /** ¿Cambió algo que obliga a armar la rutina de nuevo? Nombre, peso o sueño no la cambian. */
 internal fun changesRoutine(a: Profile, b: Profile) =
-    a.allGoals != b.allGoals || a.level != b.level || a.split != b.split || a.trainingDays != b.trainingDays || a.minutesPerSession != b.minutesPerSession ||
+    a.allGoals != b.allGoals || a.level != b.level || a.split != b.split || a.style != b.style || a.trainingDays != b.trainingDays || a.minutesPerSession != b.minutesPerSession ||
         a.equipment != b.equipment || a.conditions != b.conditions || a.medicalRestriction != b.medicalRestriction || a.sportPlans != b.sportPlans
 
 /** Mis datos: todo lo que Forja sabe de ti, con el mismo diseño del resto de la app. */
@@ -162,7 +162,12 @@ fun ProfileScreen(onBack: () -> Unit) {
                 Section("Tu nivel") {
                     Level.entries.forEach { l -> val (icon, color) = levelLook(l); Option(icon, color, l.label, l.sub, p.level == l) { p = p.copy(level = l, split = if (l == Level.BEGINNER) Split.AUTO else p.split) } }
                 }
-                AnimatedVisibility(p.level != Level.BEGINNER) {
+                Section("Cómo quieres entrenar") {
+                    com.forja.app.data.Style.entries.forEach { st -> val (icon, color) = styleLook(st); Option(icon, color, st.label, st.sub, p.style == st) { p = p.copy(style = st) } }
+                    if (p.style != com.forja.app.data.Style.CLASSIC && Equipment.BAR !in p.equipment && Equipment.GYM !in p.equipment)
+                        Text("Para dominadas y fondos necesitas una barra. Si tienes una en casa o en una plaza, márcala en «Con qué entrenas».", style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+                }
+                AnimatedVisibility(p.level != Level.BEGINNER && p.style != com.forja.app.data.Style.CALISTHENICS) {
                     Section("Cómo repartes los músculos") {
                         Split.entries.forEach { sp -> val (icon, color) = splitLook(sp); Option(icon, color, sp.label, if (sp == Split.AUTO) "Recomendado. ${sp.sub}" else sp.sub, p.split == sp) { p = p.copy(split = sp) } }
                         val n = p.gymDays.size.coerceIn(2, 6); val week = splitWeek(p.split, n)

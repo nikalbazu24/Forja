@@ -51,6 +51,7 @@ fun MainTabs(nav: NavController) {
     LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
     // Un enlace de invitación abre el equipo una sola vez.
     LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; nav.navigate("team") } } }
+    NewsOnOpen()
     val fresh by com.forja.app.LocalRepo.current.newTips.collectAsState(initial = 0)
     BackHandler(tab != 0) { tab = 0 }
     CompositionLocalProvider(LocalBarSpace provides 84.dp) {

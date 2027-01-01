@@ -83,10 +83,55 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
                 return if (options.isEmpty()) PudoReply("Ahí no queda nada que quitar sin dejar el día muy corto. Si hoy tienes poco tiempo, en Inicio puedes elegir la versión express.")
                 else PudoReply("Puedo aliviar tu ${dayName(options.first().day)} así. El resto de la semana queda igual.", changes = options)
             }
+            "REVIEW" -> return if (plan == null) PudoReply("Aún no tienes rutina. En Entrenar la armo con tus objetivos, tus días y lo que tengas para entrenar.")
+                else PudoReply(PlanReview.of(plan, c.profile).text(), listOf(Choice("¿Por qué 10 series?", "¿Cuántas series por músculo a la semana?"), Choice("Cambiar un ejercicio", "Cambia un ejercicio")), fact = Science.get("K_VOLUME"))
+            "LADDER" -> return ladder(m, f)
             "OUT_OF_SCOPE" -> return PudoReply(coach.reply(message, tone, c.copy(topic = CoachTopic.OUT_OF_SCOPE)), listOf("TODAY", "PROGRESS", "ABOUT").map { ask.getValue(it) })
         }
+        Science.get(factFor(topic, m))?.let { x -> return PudoReply(listOfNotNull(x.says, "En la práctica: ${x.use}", Science.forYou(x, c)).joinToString("\n\n"), fact = x) }
         own(topic, m, f)?.let { return PudoReply(it) }
         return PudoReply(coach.reply(message, tone, c.copy(topic = CoachTopic.parse(topic) ?: CoachTopic.OUT_OF_SCOPE)))
+    }
+
+    /** Preguntas de comida que tienen una ficha con estudios. */
+    private fun factFor(topic: String, m: String) = when {
+        topic != "NUTRITION" -> topic
+        has(m, "creatina") -> "K_CREATINE"
+        has(m, "cafeina", "pre entreno") -> "K_CAFFEINE"
+        has(m, "proteina") && has(m, "cuanta", "cuanto", "gramos", "cantidad") -> "K_PROTEIN"
+        else -> topic
+    }
+
+    /** Calistenia: en qué escalón vas, cuál es la meta y qué sigue. */
+    private fun ladder(m: String, f: PudoFacts): PudoReply {
+        val p = f.context.profile
+        val id = when {
+            has(m, "dominada", "muscle", "colgar", "pull up", "barra") -> "pull"
+            has(m, "parada de manos", "pararme de manos", "pararse de manos", "pino", "handstand", "vertical") -> "handstand"
+            has(m, "pistol", "una pierna", "sentadilla") -> "leg"
+            has(m, "front lever", "l sit", "l-sit", "estatic", "dragon") -> "static"
+            has(m, "fondo", "paralela", "dips") -> "dip"
+            has(m, "flexion", "lagartija", "push", "plancha") -> "push"
+            has(m, "abdom", "core") -> "core"
+            else -> null
+        }
+        if (id == null) return PudoReply(
+            if (p.style == com.forja.app.data.Style.CLASSIC) "En calistenia la fuerza se gana pasando a versiones más difíciles de cada movimiento. Para que arme tu rutina así, ve a Perfil, Mis datos, «Cómo quieres entrenar», y elige Calistenia o Las dos."
+            else "Tu rutina ya es de calistenia. Cada movimiento tiene su escalera: cuando completas la meta en todas las series, toca «Evolucionar» en Entrenar y subes.",
+            listOf(Choice("Mis dominadas", "¿En qué escalón voy en dominadas?"), Choice("Mis flexiones", "¿En qué escalón voy en flexiones?"), Choice("Parada de manos", "¿Cómo logro la parada de manos?")))
+        val l = com.forja.app.domain.Calisthenics.ladders.first { it.id == id }; val cali = com.forja.app.domain.Calisthenics
+        val at = cali.current(l, p); val now = (at downTo 0).map { l.steps[it] }.firstOrNull { cali.canDo(it, p) }
+        val goal = if (has(m, "escalon")) null else (at + 1..l.steps.lastIndex).firstOrNull { i -> l.steps[i].exercise?.name?.lowercase()?.let { n -> LocalCoach.plain(n).let { x -> x in m || (x == "muscle-ups" && "muscle" in m) } } == true }
+        if (now == null) return PudoReply(
+            if (l.steps.any { s -> s.exercise?.avoidIf.orEmpty().any { it in p.conditions } }) "Por lo que marcaste en tu salud, no te recomiendo esta escalera. Coméntalo con un kinesiólogo o tu médico y trabajamos otra."
+            else "Para ${l.name.lowercase()} necesitas una barra o unas paralelas. Si tienes una en casa o en una plaza, márcala en Perfil, Mis datos.")
+        val next = cali.next(now.id, p); val n = l.steps.indexOf(now)
+        return PudoReply(listOfNotNull(
+            "${l.name}: ${if (l.id in p.skills) "vas" else "según tu nivel, empiezas"} en el escalón ${n + 1} de ${l.steps.size}, ${now.exercise?.name?.lowercase()}. Tu meta: ${now.goalText()}.",
+            if (next != null) "Cuando la completes con buena técnica, sigue ${next.exercise?.name?.lowercase()}." else "Es el escalón más alto que puedes hacer con lo que tienes hoy.",
+            goal?.takeIf { it - n > 1 }?.let { "Para llegar a «${l.steps[it].exercise?.name?.lowercase()}» te faltan ${it - n} escalones. Toma meses, y cada uno cuenta." },
+            if (p.style == com.forja.app.data.Style.CLASSIC) "Para que lo sume a tu rutina, elige Calistenia o Las dos en Perfil, Mis datos." else null,
+        ).joinToString("\n\n"), listOf(Choice("Cómo se hace", "¿Cómo se hace ${now.exercise?.name?.lowercase()}?")), fact = Science.get("K_BODYWEIGHT"))
     }
 
     private fun has(m: String, vararg w: String) = w.any { it in m }
@@ -109,7 +154,7 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
                 has(m, "ia", "inteligencia", "robot", "persona", "humano", "chatgpt", "real", "bot", "maquina", "equivoc", "doctor", "profesor", "trainer").let { it && Regex("""\b(ia|inteligencia|robot|persona|humano|chatgpt|real|bot|maquina|equivocarte|equivocas|doctor|profesor|trainer)\b""").containsMatchIn(m) } ->
                     "Soy Pudo, un programa. Entiendo tu pregunta con un modelo pequeño hecho para Forja y respondo con reglas y tus registros. Puedo equivocarme, y no reemplazo a un profesional de salud."
                 has(m, "pudu", "animal", "ciervo", "te llamas", "nombre") -> "Soy Pudo, un pudú: el ciervo más pequeño del mundo, y vive en el sur de Chile."
-                else -> "Soy Pudo, el pudú de Forja. Puedo decirte qué toca hoy, cómo vas, cuánto peso usar, cómo se hace un ejercicio y si conviene descansar. También puedo cambiar un ejercicio o quitar series de tu rutina, si tú lo apruebas."
+                else -> "Soy Pudo, el pudú de Forja. Sé de gimnasio y preparación física: respondo con estudios y te muestro las fuentes. También te digo qué toca hoy, cómo vas y cuánto peso usar, reviso tu rutina y la cambio si tú lo apruebas."
             }
             "WATER" -> {
                 val ml = entry?.waterMl ?: 0
@@ -198,7 +243,8 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
         private val small = setOf("GREETING", "THANKS", "ABOUT", "OUT_OF_SCOPE")
         private val dated = setOf("WATER", "SLEEP", "PROGRESS", "NUTRITION", "SCHEDULE", "TODAY")
         /** Cómo se ofrece cada tema cuando hay dudas. */
-        private val ask = mapOf(
+        private val ask = Science.facts.associate { it.topic to Choice(it.question) } + mapOf(
+            "REVIEW" to Choice("Revisar mi rutina", "Revisa mi rutina"), "LADDER" to Choice("Calistenia", "Quiero hacer calistenia"),
             "TODAY" to Choice("Lo que toca hoy", "¿Qué me toca hoy?"), "PROGRESS" to Choice("Mi progreso", "¿Cómo voy?"), "STREAK" to Choice("Mi racha", "¿Cómo va mi racha?"),
             "RECOVERY" to Choice("Cansancio y descanso", "Estoy cansado, ¿entreno igual?"), "ROUTINE" to Choice("Mi rutina", "¿Cómo es mi rutina?"), "NUTRITION" to Choice("Qué comer", "¿Qué como antes de entrenar?"),
             "MOTIVATION" to Choice("No tengo ganas", "No tengo ganas de entrenar"), "RESTART" to Choice("Volver a entrenar", "Quiero volver a entrenar"), "TECHNIQUE" to Choice("Cómo se hace un ejercicio", "¿Cómo hago bien un ejercicio?"),

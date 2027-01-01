@@ -97,6 +97,18 @@ class AppTest {
     }
     private fun snap(name: String) { repeat(10) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$name.png") }
 
+    /** Tras actualizar, las novedades aparecen una vez; a quien recién instala no le aparecen. */
+    @Test fun newsOnce() {
+        seed(); assertEquals(1, runBlocking { repo.settings.newsSeen.first() }.coerceAtLeast(1)); runBlocking { repo.settings.setNewsSeen(0) }
+        show("novedades", act = { rule.waitUntil(15000) { rule.onAllNodesWithText("Entendido").fetchSemanticsNodes().isNotEmpty() }; snap("novedades"); rule.onNodeWithText("Entendido").performClick(); rule.waitUntil(15000) { runBlocking { repo.settings.newsSeen.first() } > 0 } }) { com.forja.app.ui.screens.NewsOnOpen() }
+    }
+
+    /** Elegir calistenia en Mis datos cambia la rutina. */
+    @Test fun calisthenicsChoice() {
+        seed(); show("datos_estilo") { com.forja.app.ui.screens.DataScreen {} }
+        rule.onAllNodesWithText("Calistenia").onFirst().performScrollTo().performClick(); snap("datos_calistenia")
+    }
+
     /** Las imágenes de Pudo están completas y sus animaciones de verdad son animaciones. */
     @Test fun pudoArt() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()

@@ -35,6 +35,7 @@ class Settings(private val context: Context) {
         val bestFood = intPreferencesKey("best_food")
         val reminders = booleanPreferencesKey("reminders")
         val tourDone = booleanPreferencesKey("tour_done")
+        val news = intPreferencesKey("news_seen")
         val swipeSwap = booleanPreferencesKey("swap_swipe")
         val duoBubble = booleanPreferencesKey("duo_bubble")
         val pudoMet = booleanPreferencesKey("pudo_met")
@@ -66,6 +67,9 @@ class Settings(private val context: Context) {
 
     private val ds get() = context.dataStore
 
+    /** La última novedad que viste. */
+    val newsSeen: Flow<Int> = ds.data.map { it[K.news] ?: 0 }
+    suspend fun setNewsSeen(id: Int) = ds.edit { it[K.news] = id }
     val onboarded: Flow<Boolean> = ds.data.map { it[K.onboarded] ?: false }
     val profile: Flow<Profile> = ds.data.map { p ->
         p[K.profile]?.let { runCatching { ForjaJson.decodeFromString<Profile>(it) }.getOrNull() } ?: Profile()
@@ -176,6 +180,7 @@ class Settings(private val context: Context) {
 
     suspend fun saveProfile(p: Profile) = ds.edit {
         it[K.profile] = ForjaJson.encodeToString(p)
+        if (it[K.onboarded] != true) it[K.news] = runCatching { News.read(context).maxOf { n -> n.id } }.getOrDefault(0)   // recién instalada: nada que anunciar
         it[K.onboarded] = true
     }
     suspend fun setPersonality(p: Personality) = ds.edit { it[K.personality] = p.name }

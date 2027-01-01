@@ -1,0 +1,13 @@
+[
+  {
+    "id": 1,
+    "title": "Pudo estudió y llegó la calistenia",
+    "items": [
+      { "title": "Pregúntale a Pudo con confianza", "text": "Series, descanso, proteína, cardio, estiramientos y más. Te responde con estudios, te dice qué tan firme es la evidencia y te muestra las fuentes." },
+      { "title": "Revisión de tu rutina", "text": "Escríbele «revisa mi rutina» y la compara con lo que recomiendan la ACSM y la OMS." },
+      { "title": "Calistenia", "text": "Elige entrenar con tu propio peso en Mis datos. Hay escaleras de flexiones, dominadas, fondos, parada de manos y más." },
+      { "title": "Mejores rutinas de músculo", "text": "La de 4 días ahora trabaja piernas dos veces por semana. Vuelve a armar la tuya para tenerla." },
+      { "title": "Cambios desde el chat", "text": "Pudo te propone quitar una serie o cambiar un ejercicio, tú decides y puedes deshacer." }
+    ]
+  }
+]

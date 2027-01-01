@@ -118,7 +118,7 @@ def load(path):
 
 def everything():
     """Todo el material de estudio: escrito para Forja, modismos, y ejemplos escritos por un modelo abierto más grande."""
-    return [x for f in ('frases.txt', 'frases_coloquiales.txt', 'frases_qwen.txt') for x in load(HERE / f)]
+    return [x for f in ('frases.txt', 'frases_coloquiales.txt', 'frases_qwen.txt', 'frases_ciencia.txt') for x in load(HERE / f)]
 
 
 def fill(t):

@@ -21,6 +21,14 @@ enum class Split(val label: String, val sub: String) {
     GROUPS("Por grupos musculares", "Pecho y tríceps, espalda y bíceps, piernas, hombros. Más volumen por músculo."),
 }
 
+/** Con qué se construye la fuerza: cargas o versiones cada vez más difíciles de tu propio peso. */
+@Serializable
+enum class Style(val label: String, val sub: String) {
+    CLASSIC("Clásica", "Pesas, máquinas o ejercicios en casa, según lo que tengas."),
+    CALISTHENICS("Calistenia", "Tu propio peso, con versiones cada vez más difíciles."),
+    MIXED("Las dos", "Pesas o máquinas, más flexiones, dominadas y fondos."),
+}
+
 @Serializable
 enum class Level(val label: String, val sub: String, val rank: Int) {
     BEGINNER("Principiante", "Nunca o casi nunca entreno", 1),
@@ -33,6 +41,7 @@ enum class Equipment(val label: String) {
     NONE("Sin equipamiento (en casa)"),
     DUMBBELLS("Mancuernas"),
     BANDS("Bandas elásticas"),
+    BAR("Barra o paralelas"),
     GYM("Gimnasio completo"),
 }
 
@@ -71,6 +80,8 @@ data class Profile(
     val sportPlans: List<SportPlan> = emptyList(),   // deportes que se suman al plan
     val split: Split = Split.AUTO,                     // cómo repartir los músculos (intermedio+)
     val classPlans: List<ClassPlan> = emptyList(),    // clases del gimnasio (semanales o de un solo día)
+    val style: Style = Style.CLASSIC,                  // pesas, calistenia o las dos
+    val skills: Map<String, Int> = emptyMap(),         // escalón de cada escalera de calistenia
 ) {
     val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
     /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */

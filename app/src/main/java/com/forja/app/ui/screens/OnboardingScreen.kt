@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.SportsGymnastics
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -260,7 +261,7 @@ private fun PlanPreview(p: Profile, onAdjust: () -> Unit, onProfileChange: (Prof
         Text(if (plan != null && shown > plan!!.days.size) "Tu plan está listo" else "Armando tu plan…", style = MaterialTheme.typography.headlineLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf(p.allGoals.joinToString(" + ") { it.label }, "${p.gymDays.size} días" + if (p.sportPlans.isNotEmpty()) " + deporte" else "", "~${p.minutesPerSession} min") +
-                listOfNotNull(p.split.takeIf { it != com.forja.app.data.Split.AUTO && p.level != Level.BEGINNER }?.label)).forEach {
+                listOfNotNull(p.split.takeIf { it != com.forja.app.data.Split.AUTO && p.level != Level.BEGINNER && p.style != com.forja.app.data.Style.CALISTHENICS }?.label, p.style.takeIf { it != com.forja.app.data.Style.CLASSIC }?.let { if (it == com.forja.app.data.Style.MIXED) "Pesas y calistenia" else it.label })).forEach {
                 Text(it, style = MaterialTheme.typography.labelMedium, color = Fx.Soft, modifier = Modifier.clip(Rx.Control).background(Fx.Surface).padding(horizontal = 11.dp, vertical = 6.dp))
             }
         }
@@ -435,7 +436,7 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             Title("Tu nivel actual", "Empezar suave es la forma más rápida de avanzar sin lesiones.")
             Level.entries.forEach { l ->
                 val (icon, color) = levelLook(l)
-                LevelRow(l, icon, color, p.level == l) { onChange(p.copy(level = l, split = if (l == Level.BEGINNER) com.forja.app.data.Split.AUTO else p.split)) }
+                LevelRow(l.label, l.sub, icon, color, p.level == l, l.rank) { onChange(p.copy(level = l, split = if (l == Level.BEGINNER) com.forja.app.data.Split.AUTO else p.split)) }
             }
             AnimatedVisibility(p.level != Level.BEGINNER, enter = fadeIn() + expandVertically()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
@@ -465,7 +466,10 @@ fun ProfileStep(step: Int, p: Profile, onChange: (Profile) -> Unit) {
             WeeklyMeter(p)
         }
         5 -> {
-            Title("¿Con qué entrenas?", "Marca todo lo que tengas a mano.")
+            Title("¿Cómo quieres entrenar?", "Lo cambias cuando quieras en Mis datos.")
+            com.forja.app.data.Style.entries.forEach { st -> val (icon, color) = styleLook(st); LevelRow(st.label, st.sub, icon, color, p.style == st) { onChange(p.copy(style = st)) } }
+            Text("¿Con qué entrenas?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
+            Text("Marca todo lo que tengas a mano.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             Equipment.entries.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { e ->
@@ -608,10 +612,17 @@ internal fun levelLook(l: Level): Pair<ImageVector, Color> = when (l) {
     Level.ADVANCED -> Icons.Rounded.EmojiEvents to Fx.Ember
 }
 
+internal fun styleLook(s: com.forja.app.data.Style): Pair<ImageVector, Color> = when (s) {
+    com.forja.app.data.Style.CLASSIC -> Icons.Rounded.FitnessCenter to Fx.Ember
+    com.forja.app.data.Style.CALISTHENICS -> Icons.Rounded.SportsGymnastics to Fx.Violet
+    com.forja.app.data.Style.MIXED -> Icons.Rounded.SwapVert to Fx.Sky
+}
+
 internal fun gearLook(e: Equipment): Pair<ImageVector, Color> = when (e) {
     Equipment.NONE -> Icons.Rounded.Home to Fx.Lime
     Equipment.DUMBBELLS -> Icons.Rounded.FitnessCenter to Fx.Gold
     Equipment.BANDS -> Icons.Rounded.Cable to Fx.Pink
+    Equipment.BAR -> Icons.Rounded.SportsGymnastics to Fx.Violet
     Equipment.GYM -> Icons.Rounded.Domain to Fx.Sky
 }
 
@@ -658,7 +669,7 @@ private fun OptionTile(title: String, sub: String, icon: ImageVector, color: Col
 }
 
 @Composable
-private fun LevelRow(l: Level, icon: ImageVector, color: Color, selected: Boolean, onClick: () -> Unit) {
+private fun LevelRow(label: String, sub: String, icon: ImageVector, color: Color, selected: Boolean, rank: Int = 0, onClick: () -> Unit) {
     val (bd, tint) = optionColors(color, selected)
     val shape = Rx.Control
     Row(
@@ -670,12 +681,12 @@ private fun LevelRow(l: Level, icon: ImageVector, color: Color, selected: Boolea
         BouncyIcon(icon, color, selected, 50.dp, 28.dp, Rx.Control)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(l.label, style = MaterialTheme.typography.titleLarge)
-            Text(l.sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            Text(label, style = MaterialTheme.typography.titleLarge)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        if (rank > 0) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             (1..3).forEach { k ->
-                Box(Modifier.width(6.dp).height((8 + k * 6).dp).clip(RoundedCornerShape(3.dp)).background(if (k <= l.rank) color else Fx.Line))
+                Box(Modifier.width(6.dp).height((8 + k * 6).dp).clip(RoundedCornerShape(3.dp)).background(if (k <= rank) color else Fx.Line))
             }
         }
     }

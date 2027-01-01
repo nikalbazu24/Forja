@@ -25,7 +25,7 @@ data class PlanChange(val before: RoutinePlan, val after: RoutinePlan, val day: 
 }
 
 /** Lo que Pudo responde: texto, preguntas para tocar y cambios para elegir. */
-data class PudoReply(val text: String, val choices: List<Choice> = emptyList(), val changes: List<PlanChange> = emptyList())
+data class PudoReply(val text: String, val choices: List<Choice> = emptyList(), val changes: List<PlanChange> = emptyList(), val fact: Fact? = null)
 data class Choice(val label: String, val question: String = label)
 
 internal fun dayName(d: Int): String = DayOfWeek.of(d.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, Locale("es", "CL"))

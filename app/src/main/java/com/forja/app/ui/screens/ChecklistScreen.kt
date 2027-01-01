@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Cómo se anota un ejercicio: con peso, solo repeticiones o por tiempo. */
-fun usesWeight(ex: Exercise) = (ex.kind == ExKind.STRENGTH || ex.kind == ExKind.CORE) && ex.equipment != Equipment.NONE && ex.equipment != Equipment.BANDS && !ex.timed
+fun usesWeight(ex: Exercise) = com.forja.app.domain.Calisthenics.find(ex.id) == null && (ex.kind == ExKind.STRENGTH || ex.kind == ExKind.CORE) && ex.equipment != Equipment.NONE && ex.equipment != Equipment.BANDS && !ex.timed
 
 /** Marca en palabras: "11 kg × 10", "12 repeticiones" o "40 s". */
 fun markText(ex: Exercise, weight: Float, reps: Int): String = Stats.mark(ex, SetLog(0, ex.id, 0, weight, reps))

@@ -4,6 +4,7 @@ package com.forja.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.*
@@ -296,7 +299,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             Pudo(if (c.typing) PudoMood.CARE else PudoMood.READY, Modifier.size(56.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text("Pudo", style = MaterialTheme.typography.titleMedium)
-                Text(if (c.typing) "Revisando tus registros" else "Responde solo con tus datos y puede equivocarse", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                Text(if (c.typing) "Revisando tus registros" else "Responde con tus datos y con estudios. Puede equivocarse", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -373,6 +376,7 @@ private fun Bubble(m: Msg) {
                 m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
                 modifier = Modifier.sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
             )
+            m.reply?.fact?.let { Sources(it) }
             if (!m.fromUser) HelpCalls(m.text)
         }
     }
@@ -398,6 +402,28 @@ private fun Changes(list: List<PlanChange>, onApply: (PlanChange) -> Unit) {
             }
         }
         PrimaryButton("Aplicar a mi rutina", Modifier.fillMaxWidth().padding(top = 6.dp), enabled = chosen >= 0) { onApply(list[chosen]) }
+    }
+}
+
+/** De dónde sale la respuesta: qué tan firme es y cada estudio, a un toque. */
+@Composable
+private fun Sources(f: com.forja.app.domain.ai.Fact) {
+    var open by remember(f.topic) { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).animateContentSize()) {
+        Row(Modifier.fillMaxWidth().pressable({ open = !open }).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(f.evidence.label, style = MaterialTheme.typography.titleSmall, color = when (f.evidence) { com.forja.app.domain.ai.Evidence.SOLID -> Fx.Lime; com.forja.app.domain.ai.Evidence.MODERATE -> Fx.Sky; else -> Fx.Gold })
+                Text(if (open) f.evidence.sub else if (f.sources.size == 1) "Ver la fuente" else "Ver las ${f.sources.size} fuentes", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            }
+            Icon(if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, if (open) "Cerrar" else "Abrir", tint = Fx.Sub)
+        }
+        if (open) f.sources.forEach { x ->
+            Column(Modifier.fillMaxWidth().pressable({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(x.url))) } }).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(x.who, style = MaterialTheme.typography.bodyMedium, color = Fx.Ember)
+                Text(x.what, style = MaterialTheme.typography.bodySmall, color = Fx.Soft)
+            }
+        }
     }
 }
 

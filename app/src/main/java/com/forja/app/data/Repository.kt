@@ -206,7 +206,12 @@ class ForjaRepository(
     }
 
     /** Guarda un plan ya revisado por ti (evolución o edición a mano). */
-    suspend fun applyPlan(plan: RoutinePlan) { saveRoutine(plan); afterChange() }
+    suspend fun applyPlan(plan: RoutinePlan) {
+        saveRoutine(plan)
+        // En calistenia, tu escalón queda guardado: si rehaces la rutina, parte desde donde vas.
+        settings.profile.first().let { p -> com.forja.app.domain.Calisthenics.remember(plan, p).let { if (it != p) settings.saveProfile(it) } }
+        afterChange()
+    }
 
     /** Edita un día del plan y recalcula su duración. */
     suspend fun editDay(index: Int, change: (RoutineDay) -> RoutineDay) {
