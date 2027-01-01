@@ -50,14 +50,16 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.forja.app.ForjaApp
-import com.forja.app.MainActivity
+import com.forja.app.ForjaActivity
 import com.forja.app.data.DayEntry
 import com.forja.app.data.ForjaRepository
 import com.forja.app.data.WidgetStyle
 import com.forja.app.data.WidgetThemes
 import com.forja.app.domain.MoodRules
 import com.forja.app.domain.StreakState
+import com.forja.app.domain.Looks
 import com.forja.app.domain.PudoMood
+import com.forja.app.ui.theme.Fx
 import com.forja.app.domain.PudoRules
 import com.forja.app.ui.components.PudoArt
 import kotlinx.coroutines.flow.first
@@ -101,30 +103,33 @@ private suspend fun load(context: Context): WData {
 /** Los mismos colores de la app. En "Automático" cada color lleva su versión de día y de noche, y el teléfono elige. */
 private class Pal(ctx: Context, s: WidgetStyle) {
     private val which = s.background
+    /** El tema 0 es "Como la app": usa la paleta elegida. */
+    private val look = Fx.look
+    private fun c(day: Int, night: Int) = c(day.toLong() and 0xFFFFFFFF, night.toLong() and 0xFFFFFFFF)
     private fun c(day: Long, night: Long): ColorProvider = when (which) { 4 -> DayNight(Color(day), Color(night)); 1 -> ColorProvider(Color(day)); else -> ColorProvider(Color(night)) }
 
     val theme = WidgetThemes[s.theme.coerceIn(0, WidgetThemes.lastIndex)]
     private val brasa = s.theme !in 1..WidgetThemes.lastIndex
-    val bg = if (which == 2) ColorProvider(Color(0xB3131315)) else c(0xFFFFFFFF, 0xFF212125)
-    val bgImage: Bitmap? = if (which == 3) WidgetArt.gradientBg(ctx, theme.accent.toInt()) else null
-    val fg = c(0xFF18181B, 0xFFF6F5F5)
-    val sub = c(0xFF62626B, 0xFFADADB6)
-    val inner = c(0xFFE9E9ED, 0xFF323238)
-    val lime = c(0xFF27694B, 0xFF8FD0A6)
+    val bg = if (which == 2) ColorProvider(Color(0xB3131315)) else if (brasa) c(look.day.surface, look.night.surface) else c(0xFFFFFFFF, 0xFF212125)
+    val bgImage: Bitmap? = if (which == 3) WidgetArt.gradientBg(ctx, if (brasa) look.night.ring else theme.accent.toInt()) else null
+    val fg = if (brasa) c(look.day.text, look.night.text) else c(0xFF18181B, 0xFFF6F5F5)
+    val sub = if (brasa) c(look.day.sub, look.night.sub) else c(0xFF62626B, 0xFFADADB6)
+    val inner = if (brasa) c(look.day.surface2, look.night.surface2) else c(0xFFE9E9ED, 0xFF323238)
+    val lime = if (brasa && look.day.food != null) c(look.day.food, look.night.food ?: look.day.food) else c(0xFF27694B, 0xFF8FD0A6)
     val onLime = c(0xFFFFFFFF, 0xFF18181B)
     val limeDeep = c(0xFFE0F0E7, 0xFF1C3D30)
     /** El color de acción: botones y días cumplidos. */
-    val act = ColorProvider(if (brasa) Color(0xFFD2431B) else Color(theme.accent))
+    val act = if (brasa) c(look.day.action, look.night.action) else ColorProvider(Color(theme.accent))
     /** Texto sobre un fondo del color del texto (el día de hoy, el botón de agua). */
     val bgText = c(0xFFFFFFFF, 0xFF18181B)
-    val onAct = ColorProvider(if (brasa) Color.White else Color(0xFF18181B))
-    val num = if (brasa) c(0xFFBE3A15, 0xFFFF8E66) else c(0xFF18181B, theme.accent)
-    val numDeep = if (brasa) c(0xFFFDE3D9, 0xFF4A271A) else inner
+    val onAct = if (brasa) c(look.day.onAction, look.night.onAction) else ColorProvider(Color(0xFF18181B))
+    val num = if (brasa) c(look.day.accent, look.night.accent) else c(0xFF18181B, theme.accent)
+    val numDeep = if (brasa) c(look.day.accentDeep, look.night.accentDeep) else inner
 
     /** Fondo de Pudo y tu racha: cálido si está viva, frío si se apagó. */
     fun warm(mood: PudoMood): Bitmap = when {
         mood == PudoMood.MISS -> WidgetArt.blend(0xFFCDD3DE.toInt(), 0xFF9EA7B8.toInt())
-        brasa -> WidgetArt.blend(0xFFFFE7A8.toInt(), 0xFFFFC25F.toInt())
+        brasa -> Looks.party(look).let { WidgetArt.blend(it[0], it[1]) }
         else -> WidgetArt.blend(WidgetArt.lighten(theme.gradient[0].toInt(), 0.55f), WidgetArt.lighten(theme.gradient[1].toInt(), 0.2f))
     }
 }
@@ -136,9 +141,9 @@ private fun GlanceModifier.card(p: Pal, radius: Int = 26): GlanceModifier {
     return m.cornerRadius(radius.dp)
 }
 
-private val openApp get() = actionStartActivity<MainActivity>()
+private val openApp get() = actionStartActivity<ForjaActivity>()
 private fun openAt(ctx: Context, route: String) = startIntent(
-    Intent(ctx, MainActivity::class.java).setAction("forja.widget.$route").putExtra(com.forja.app.work.DeepLink.EXTRA, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    Intent(ctx, ForjaActivity::class.java).setAction("forja.widget.$route").putExtra(com.forja.app.work.DeepLink.EXTRA, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
 )
 
 @Composable
@@ -155,7 +160,10 @@ private fun Label(text: String, color: ColorProvider, size: Int = 12, bold: Bool
 
 @Composable
 private fun PudoImg(m: PudoMood, size: Dp, modifier: GlanceModifier = GlanceModifier) =
-    Image(ImageProvider(PudoArt.small(m)), "Pudo ${m.label}", modifier.size(size), contentScale = ContentScale.Fit)
+    Image(
+        (if (Fx.look.flame == null) null else PudoArt.picture(LocalContext.current, PudoArt.small(m), if (size < 70.dp) 160 else 320))?.let { ImageProvider(it) } ?: ImageProvider(PudoArt.small(m)),
+        "Pudo ${m.label}", modifier.size(size), contentScale = ContentScale.Fit,
+    )
 
 @Composable
 private fun Pill(text: String, bg: ColorProvider, fg: ColorProvider, action: Action, modifier: GlanceModifier, height: Dp = 42.dp) {

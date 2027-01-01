@@ -44,6 +44,7 @@ import com.forja.app.data.Personality
 import com.forja.app.data.SessionType
 import com.forja.app.domain.*
 import com.forja.app.ui.components.*
+import com.forja.app.domain.Looks
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.LocalBarSpace
 import com.forja.app.ui.theme.Rx
@@ -197,7 +198,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             ) {
                 Box(Modifier.fillMaxWidth().height(52.dp)) {
                     Wordmark(25, Modifier.align(Alignment.Center))
-                    Box(Modifier.align(Alignment.CenterEnd).size(52.dp).pressable({ nav.navigate("me") }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, "#D2431B", 46.dp, lit = false) }
+                    Box(Modifier.align(Alignment.CenterEnd).size(52.dp).pressable({ nav.navigate("me") }), contentAlignment = Alignment.Center) { Avatar(profile.name.ifBlank { "Tú" }, photo, Looks.css(Fx.look.shade(Fx.dark).action), 46.dp, lit = false, on = Fx.OnAction) }
                 }
                 DuoInviteCard({ nav.navigate("compartida/$it") }) { nav.navigate("workout/-1?adapt=NORMAL") }
                 Text(greeting() + (if (profile.name.isNotBlank()) ", ${profile.name}" else "") + if (s.comingBack) ". Qué bueno verte" else "", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, textAlign = TextAlign.Center)
@@ -241,10 +242,10 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                         Row(Modifier.weight(1.35f).pressable(now.run).clip(Rx.Round).background(Fx.Action).heightIn(min = 68.dp).padding(start = 24.dp, end = 9.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(a, style = MaterialTheme.typography.titleLarge, color = Fx.OnAction, modifier = Modifier.weight(1f))
                             if (look == null && now.note.isNotBlank()) Text(now.note, style = MaterialTheme.typography.titleSmall, color = Fx.OnAction, modifier = Modifier.padding(end = 12.dp))
-                            Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { Icon(if (now.version || w != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Color(0xFF18181B)) }
+                            Box(Modifier.size(50.dp).clip(CircleShape).background(Fx.OnAction), contentAlignment = Alignment.Center) { Icon(if (now.version || w != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = if (Fx.look.id == Looks.DEFAULT) Color(0xFF18181B) else Fx.Action) }
                         }
-                        if (look != null) Box(Modifier.weight(1f).pressable({ peek = true }).clip(Rx.Round).background(Fx.Ink).heightIn(min = 68.dp), contentAlignment = Alignment.Center) {
-                            Text("Ver rutina", style = MaterialTheme.typography.titleMedium, color = Fx.OnInk)
+                        if (look != null) Box(Modifier.weight(1f).pressable({ peek = true }).clip(Rx.Round).background(Fx.Second).heightIn(min = 68.dp), contentAlignment = Alignment.Center) {
+                            Text("Ver rutina", style = MaterialTheme.typography.titleMedium, color = Fx.OnSecond)
                         }
                     }
                 }
@@ -361,7 +362,7 @@ private fun WeekDot(d: java.time.LocalDate, m: DayMark, today: Boolean) {
     Column(Modifier.clearAndSetSemantics { contentDescription = "${d.dayOfMonth}, $say" }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text("LMXJVSD"[d.dayOfWeek.value - 1].toString(), style = MaterialTheme.typography.labelMedium, color = if (today) Fx.Text else Fx.Sub)
         Box(Modifier.size(40.dp).clip(CircleShape).background(when (m) { DayMark.DONE -> Fx.Action; DayMark.TODAY -> Fx.Ink; else -> Fx.Surface2 }).then(if (m == DayMark.PLANNED) Modifier.border(2.dp, Fx.Sub, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            if (m == DayMark.DONE) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            if (m == DayMark.DONE) Icon(Icons.Rounded.Check, null, tint = Fx.OnAction, modifier = Modifier.size(20.dp))
             else Text("${d.dayOfMonth}", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), color = if (m == DayMark.TODAY) Fx.OnInk else Fx.Text)
         }
     }
@@ -432,7 +433,7 @@ private fun Tour(onDone: () -> Unit) {
         Column(Modifier.padding(20.dp).fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Así funciona tu Inicio", style = MaterialTheme.typography.headlineSmall)
             Text("El cuerpo muestra los músculos que trabajas hoy: toca uno para verlo de cerca. El anillo es tu semana, y cada día que te mueves llena un tramo.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
-            Text("El botón naranjo siempre es lo que toca hoy. Los días de descanso no cortan tu racha, y cada 7 días ganas un escudo por si un día no puedes.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+            Text("El botón grande siempre es lo que toca hoy. Los días de descanso no cortan tu racha, y cada 7 días ganas un escudo por si un día no puedes.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
             PrimaryButton("Entendido", Modifier.fillMaxWidth(), onClick = onDone)
         }
     }

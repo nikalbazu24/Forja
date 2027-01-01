@@ -29,19 +29,20 @@ object InviteCard {
     private const val H = 1350
 
     fun draw(context: Context, code: String, name: String, group: String? = null): Bitmap {
+        val look = com.forja.app.ui.theme.Fx.look
         val out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val c = Canvas(out)
         val stencil = ResourcesCompat.getFont(context, R.font.saira_stencil); val semi = ResourcesCompat.getFont(context, R.font.figtree_semibold)
-        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, W * 0.6f, H.toFloat(), intArrayOf(0xFFFFE3B8.toInt(), 0xFFFFD3C2.toInt(), 0xFFF6CFDC.toInt()), null, Shader.TileMode.CLAMP) })
+        c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, W * 0.6f, H.toFloat(), look.day.coach.toIntArray(), null, Shader.TileMode.CLAMP) })
         fun text(s: String, x: Float, y: Float, size: Float, face: Typeface?, color: Int, room: Float, align: Paint.Align = Paint.Align.LEFT) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align }
             while (p.measureText(s) > room && p.textSize > 24f) p.textSize -= 2f
             c.drawText(s, x, y, p)
         }
-        val ink = 0xFF18181B.toInt(); val soft = 0xFF3B3C43.toInt(); val ember = 0xFFBE3A15.toInt()
+        val ink = 0xFF18181B.toInt(); val soft = 0xFF3B3C43.toInt(); val ember = look.day.accent
         text(if (group != null) "Únete a «$group»" else if (name.isBlank()) "Te invito a Forja" else "$name te invita a Forja", 72f, 132f, 40f, semi, soft, 560f)
         text("Entrena", 72f, 232f, 96f, stencil, ink, 560f); text(if (group != null) "en grupo" else "conmigo", 72f, 326f, 96f, stencil, ink, 560f)
         // Pudo se asoma por detrás de la tarjeta.
-        BitmapFactory.decodeResource(context.resources, R.drawable.pudo_listo)?.let { b ->
+        PudoArt.picture(context, R.drawable.pudo_listo)?.let { b ->
             val h = 520f; val w = h * b.width / b.height
             c.drawBitmap(b, null, RectF(W - w - 6f, 28f, W - 6f, 28f + h), Paint(Paint.FILTER_BITMAP_FLAG))
         }

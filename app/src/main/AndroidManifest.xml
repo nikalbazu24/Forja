@@ -32,14 +32,10 @@
         android:theme="@style/Theme.Forja">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ForjaActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -54,6 +50,56 @@
                 <data android:scheme="https" android:host="nikalbazu24.github.io" android:pathPrefix="/Forja/amigo" />
             </intent-filter>
         </activity>
+
+        <!-- Un ícono por paleta (AppIcon). Solo uno queda encendido. MainActivity es el de siempre: no cambiar estos nombres. -->
+        <activity-alias android:name=".MainActivity" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.celeste" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_celeste" android:roundIcon="@mipmap/ic_celeste">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.celeste_fuego" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_celeste_fuego" android:roundIcon="@mipmap/ic_celeste_fuego">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.bosque" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_bosque" android:roundIcon="@mipmap/ic_bosque">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.lima" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_lima" android:roundIcon="@mipmap/ic_lima">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.violeta" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_violeta" android:roundIcon="@mipmap/ic_violeta">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.mora" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_mora" android:roundIcon="@mipmap/ic_mora">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.oro" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_oro" android:roundIcon="@mipmap/ic_oro">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.grafito" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_grafito" android:roundIcon="@mipmap/ic_grafito">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.cobalto" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_cobalto" android:roundIcon="@mipmap/ic_cobalto">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.turquesa" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_turquesa" android:roundIcon="@mipmap/ic_turquesa">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.rubi" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_rubi" android:roundIcon="@mipmap/ic_rubi">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.menta" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_menta" android:roundIcon="@mipmap/ic_menta">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.lavanda" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_lavanda" android:roundIcon="@mipmap/ic_lavanda">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.chicle" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_chicle" android:roundIcon="@mipmap/ic_chicle">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icono.cafe" android:targetActivity=".ForjaActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_cafe" android:roundIcon="@mipmap/ic_cafe">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
 
         <activity android:name=".HealthInfoActivity" android:exported="true" android:theme="@style/Theme.Forja">
             <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" /></intent-filter>

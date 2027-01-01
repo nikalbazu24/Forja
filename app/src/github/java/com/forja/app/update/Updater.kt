@@ -20,7 +20,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.forja.app.BuildConfig
-import com.forja.app.MainActivity
+import com.forja.app.ForjaActivity
 import com.forja.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,7 +114,7 @@ object Updater {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Actualizaciones", NotificationManager.IMPORTANCE_DEFAULT))
         val pi = PendingIntent.getActivity(
-            context, 2, Intent(context, MainActivity::class.java).putExtra("open_update", true),
+            context, 2, Intent(context, ForjaActivity::class.java).putExtra("open_update", true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)

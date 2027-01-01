@@ -229,12 +229,13 @@ fun seenFromBack(muscles: Collection<Muscle>): Boolean {
 
 private fun DrawScope.figure(view: String, main: Set<String>, help: Set<String>, heart: Boolean) {
     drawPath(AtlasPaths.head, Fx.MuscleTone); drawPath(AtlasPaths.head, Fx.BodyFill, style = Stroke(1.5f)); drawPath(AtlasPaths.body, Fx.BodyFill)
+    val fiber = androidx.compose.ui.graphics.lerp(Fx.MuscleOn.last(), Color.Black, 0.5f).copy(alpha = 0.26f)
     BodyAtlas.view(view).forEach { z ->
         val p = AtlasPaths.zone(z)
         if (z.id in main) {
             val b = p.getBounds()
             drawPath(p, Brush.linearGradient(Fx.MuscleOn, b.topLeft, Offset(b.left + b.width * 0.5f, b.bottom)))
-            clipPath(p) { var x = b.left; while (x < b.right + 6f) { drawLine(Color(0x426B1500), Offset(x, b.top), Offset(x - 4f, b.bottom), 0.8f); x += 2.4f } }
+            clipPath(p) { var x = b.left; while (x < b.right + 6f) { drawLine(fiber, Offset(x, b.top), Offset(x - 4f, b.bottom), 0.8f); x += 2.4f } }
         } else drawPath(p, if (z.id in help) Fx.MuscleSoft else Fx.MuscleTone)
         drawPath(p, Fx.MuscleLine, style = Stroke(0.9f))
     }

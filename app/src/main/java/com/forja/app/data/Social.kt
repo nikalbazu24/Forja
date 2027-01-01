@@ -23,7 +23,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.forja.app.BuildConfig
 import com.forja.app.ForjaApp
-import com.forja.app.MainActivity
+import com.forja.app.ForjaActivity
 import com.forja.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -648,7 +648,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         fun notifyInvite(context: Context, i: DuoInvite) {
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, if (i.plan.done) "compartida/${i.id}" else "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val pi = PendingIntent.getActivity(context, 5, Intent(context, ForjaActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, if (i.plan.done) "compartida/${i.id}" else "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
                 .setContentTitle(if (i.plan.done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar")
                 .setContentText(if (i.plan.done) "${i.title}, ${i.plan.main.size} ${if (i.plan.main.size == 1) "ejercicio" else "ejercicios"}. Toca para verla." else "${i.title}. Ábrela en Inicio.")
@@ -661,7 +661,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             if (reports.isEmpty()) return
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
-            val open = Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "reports")
+            val open = Intent(context, ForjaActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "reports")
             val pi = PendingIntent.getActivity(context, 4, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
                 .setContentTitle(if (reports.size == 1) "Llegó un reporte" else "Llegaron ${reports.size} reportes")
@@ -677,7 +677,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             ) return
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "grupo"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val pi = PendingIntent.getActivity(context, 3, Intent(context, ForjaActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "grupo"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             nudges.forEach { n ->
                 val text = if (n.kind == "duelo") "${n.from} te retó a un duelo: ¿quién suma más días activos esta semana?"
                 else "${n.from} te manda ánimo para hoy."

@@ -74,9 +74,10 @@ import com.forja.app.ui.theme.Display
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.Rx
 
-/** Logo «Latido de brasa» en papel recortado: tres capas de montaña al rojo y el pulso encima. */
+/** Logo «Latido de brasa» en papel recortado: tres capas de montaña y el pulso encima, con los colores de la paleta. */
 @Composable
-fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier) {
+fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier, look: com.forja.app.domain.Look = Fx.look) {
+    val mark = look.mark.map { Color(it) }; val dark = Color(com.forja.app.domain.Looks.shadow(look))
     val beat = if (beating) {
         val t = rememberInfiniteTransition(label = "logo")
         t.animateFloat(1f, 1.06f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beat").value
@@ -86,22 +87,22 @@ fun LogoMark(size: Dp, beating: Boolean = false, modifier: Modifier = Modifier) 
         fun path(vararg v: Float) = Path().apply { v.toList().chunked(2).forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * s, y * s) else lineTo(x * s, y * s) }; close() }
         val hex = path(32f, 3f, 57f, 17f, 57f, 46f, 32f, 60f, 7f, 46f, 7f, 17f)
         drawPath(path(32f, 6f, 57f, 20f, 57f, 48f, 32f, 63f, 7f, 48f, 7f, 20f), Color(0x40102A33))
-        drawPath(hex, Color(0xFFFFD27A))
+        drawPath(hex, mark[0])
         clipPath(hex) {
             fun layer(c: Color, vararg v: Float) {
-                translate(top = -1.6f * s) { drawPath(path(*v, 64f, 64f, 0f, 64f), Color(0x337E1539)) }
+                translate(top = -1.6f * s) { drawPath(path(*v, 64f, 64f, 0f, 64f), dark.copy(alpha = 0.2f)) }
                 drawPath(path(*v, 64f, 64f, 0f, 64f), c)
             }
-            layer(Color(0xFFFFA043), 0f, 34f, 14f, 22f, 23f, 28f, 36f, 13f, 48f, 28f, 54f, 23f, 64f, 32f)
-            layer(Color(0xFFFF6A45), 0f, 42f, 17f, 32f, 27f, 38f, 39f, 28f, 49f, 38f, 64f, 31f)
-            layer(Color(0xFFC92C5F), 0f, 54f, 18f, 46f, 34f, 50f, 64f, 43f)
+            layer(mark[1], 0f, 34f, 14f, 22f, 23f, 28f, 36f, 13f, 48f, 28f, 54f, 23f, 64f, 32f)
+            layer(mark[2], 0f, 42f, 17f, 32f, 27f, 38f, 39f, 28f, 49f, 38f, 64f, 31f)
+            layer(mark[3], 0f, 54f, 18f, 46f, 34f, 50f, 64f, 43f)
         }
         val pulse = Path().apply {
             moveTo(12f * s, 35f * s); lineTo(21f * s, 35f * s); lineTo(25f * s, 25f * s); lineTo(31f * s, 44f * s)
             lineTo(36f * s, 30f * s); lineTo(39f * s, 35f * s); lineTo(52f * s, 35f * s)
         }
         val st = Stroke(width = 4.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        translate(top = 1.7f * s) { drawPath(pulse, Color(0x667E1539), style = st) }
+        translate(top = 1.7f * s) { drawPath(pulse, dark.copy(alpha = 0.4f), style = st) }
         drawPath(pulse, Color.White, style = st)
     }
 }
@@ -133,7 +134,7 @@ fun Flame(size: Dp, modifier: Modifier = Modifier, lit: Boolean = true) {
                     cubicTo(11f * w, 8f * h, 10f * w, 5f * h, 12f * w, 1f * h)
                     close()
                 }
-                drawPath(outer, if (lit) Brush.verticalGradient(listOf(Fx.Gold, Fx.Ember, Fx.Magenta)) else Brush.verticalGradient(listOf(Fx.Line, Fx.Line)))
+                drawPath(outer, if (lit) Brush.verticalGradient(Fx.MuscleOn) else Brush.verticalGradient(listOf(Fx.Line, Fx.Line)))
                 val inner = Path().apply {
                     moveTo(12f * w, 13f * h)
                     cubicTo(12.8f * w, 15f * h, 15f * w, 16f * h, 15f * w, 18.5f * h)
@@ -142,7 +143,7 @@ fun Flame(size: Dp, modifier: Modifier = Modifier, lit: Boolean = true) {
                     cubicTo(9f * w, 17f * h, 10f * w, 16f * h, 12f * w, 13f * h)
                     close()
                 }
-                drawPath(inner, if (lit) Color(0xFFFFE38A) else Fx.Surface2)
+                drawPath(inner, if (lit) Fx.FireCore else Fx.Surface2)
             }
         }
     }
@@ -186,7 +187,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composab
     }
 }
 
-/** Acción principal: una por pantalla. En tinta cuando la pantalla ya tiene naranjo de sobra. */
+/** Acción principal: una por pantalla. En tinta cuando la pantalla ya tiene color de sobra. */
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, ink: Boolean = false, onClick: () -> Unit) {
     val fill = if (!enabled) Fx.Surface2 else if (ink) Fx.Ink else Fx.Action

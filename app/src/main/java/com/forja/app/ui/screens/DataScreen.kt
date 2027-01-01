@@ -208,7 +208,7 @@ fun ProfileScreen(onBack: () -> Unit) {
                             Text("Rearmar mi rutina", style = MaterialTheme.typography.titleSmall)
                             Text(if (rebuild) "Se crea una nueva con estos datos y reemplaza la actual, con los cambios que le hayas hecho." else "Tu rutina actual queda igual.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                         }
-                        Switch(rebuild, { choice = it }, Modifier.padding(start = 8.dp), colors = SwitchDefaults.colors(checkedTrackColor = Fx.Action))
+                        Switch(rebuild, { choice = it }, Modifier.padding(start = 8.dp), colors = SwitchDefaults.colors(checkedThumbColor = Fx.OnAction, checkedTrackColor = Fx.Action))
                     }
                 }
                 Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {

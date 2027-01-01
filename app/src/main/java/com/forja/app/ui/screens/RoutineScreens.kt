@@ -326,7 +326,7 @@ private fun WeekChip(s: WeekSlot, selected: Boolean, isToday: Boolean, onClick: 
     Column(Modifier.width(46.dp).pressable(onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("LMXJVSD"[s.date.dayOfWeek.value - 1].toString(), style = MaterialTheme.typography.labelMedium, color = if (isToday) Fx.Ember else if (selected) Fx.Text else Fx.Sub)
         Box(Modifier.size(44.dp).clip(CircleShape).background(if (selected) Fx.Ink else if (s.done) Fx.Action else Fx.Surface), contentAlignment = Alignment.Center) {
-            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), "$name${if (s.done) ", hecho" else ""}", tint = if (selected) Fx.OnInk else if (s.done) Color.White else if (s.kind == 0) Fx.Sub else Fx.Text, modifier = Modifier.size(21.dp))
+            Icon(if (s.done) Icons.Rounded.Check else kindIcon(s.kind), "$name${if (s.done) ", hecho" else ""}", tint = if (selected) Fx.OnInk else if (s.done) Fx.OnAction else if (s.kind == 0) Fx.Sub else Fx.Text, modifier = Modifier.size(21.dp))
         }
         Box(Modifier.size(5.dp).clip(CircleShape).background(if (isToday) Fx.Action else Color.Transparent))
     }

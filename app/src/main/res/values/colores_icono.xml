@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo de los íconos de cada paleta. Sale de Looks.plate. -->
+<resources>
+    <color name="ic_celeste_bg">#E9F7FE</color>
+    <color name="ic_celeste_fuego_bg">#E9F7FE</color>
+    <color name="ic_bosque_bg">#E7F7EC</color>
+    <color name="ic_lima_bg">#F7FFE6</color>
+    <color name="ic_violeta_bg">#F2EEFF</color>
+    <color name="ic_mora_bg">#FFEBF1</color>
+    <color name="ic_oro_bg">#FFF8E5</color>
+    <color name="ic_grafito_bg">#EFF0F1</color>
+    <color name="ic_cobalto_bg">#E7EDFF</color>
+    <color name="ic_turquesa_bg">#E6F7F6</color>
+    <color name="ic_rubi_bg">#FFE8E7</color>
+    <color name="ic_menta_bg">#F0FCF6</color>
+    <color name="ic_lavanda_bg">#F6F2FF</color>
+    <color name="ic_chicle_bg">#FFF0F7</color>
+    <color name="ic_cafe_bg">#FAEFE7</color>
+</resources>

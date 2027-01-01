@@ -33,14 +33,15 @@ import com.forja.app.ui.theme.Rx
 enum class StreakMood { LIT, WAITING, RESTING, PAUSED }
 
 /**
- * La llama de la racha. Encendida tiembla suave y va en naranjo;
+ * La llama de la racha. Encendida tiembla suave y va del color del fuego;
  * en espera (todavía no entrenas hoy) queda gris, para invitarte a encenderla.
  */
 @Composable
 fun StreakFlame(lit: Boolean, modifier: Modifier = Modifier, height: Dp = 64.dp, still: Boolean = false) {
-    val top by animateColorAsState(if (lit) Color(0xFFFFB36B) else Color(0xFFD7D8DE), tween(500), label = "llama1")
-    val bottom by animateColorAsState(if (lit) Color(0xFFD2431B) else Color(0xFF9C9DA6), tween(500), label = "llama2")
-    val core by animateColorAsState(if (lit) Color(0xFFFFE08A) else Fx.Surface2, tween(500), label = "llama3")
+    val flame = if (Fx.look.id == com.forja.app.domain.Looks.DEFAULT) listOf(Color(0xFFFFB36B), Color(0xFFD2431B)) else Fx.MuscleOn
+    val top by animateColorAsState(if (lit) flame[0] else Color(0xFFD7D8DE), tween(500), label = "llama1")
+    val bottom by animateColorAsState(if (lit) flame[1] else Color(0xFF9C9DA6), tween(500), label = "llama2")
+    val core by animateColorAsState(if (lit) Fx.FireCore else Fx.Surface2, tween(500), label = "llama3")
     val t = rememberInfiniteTransition(label = "tiembla")
     val k by t.animateFloat(0f, 1f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "k")
     val move = if (lit && !still) k else 0.5f

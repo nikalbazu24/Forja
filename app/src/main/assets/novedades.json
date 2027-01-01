@@ -1,5 +1,27 @@
 [
   {
+    "id": 3,
+    "title": "Forja con tus colores",
+    "items": [
+      {
+        "title": "16 paletas",
+        "text": "Celeste, Bosque, Lima, Violeta, Oro, Grafito y más, en claro y oscuro. Está en Ajustes, Paleta e ícono."
+      },
+      {
+        "title": "Hacer la mía",
+        "text": "Elige tu color principal, el del fuego y qué tan negro quieres el modo oscuro. Los textos se ajustan solos para que se lean bien."
+      },
+      {
+        "title": "Pudo también cambia",
+        "text": "Su llama y su cintillo toman los colores de tu paleta. Los widgets y los avisos, igual."
+      },
+      {
+        "title": "El ícono combina",
+        "text": "Cambia cuando sales de Forja. En algunos teléfonos hay que volver a ponerlo en la pantalla de inicio. Si no lo quieres, lo apagas ahí mismo."
+      }
+    ]
+  },
+  {
     "id": 2,
     "title": "Ahora la racha también es de tu grupo",
     "items": [

@@ -25,48 +25,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.forja.app.R
+import com.forja.app.domain.Look
+import com.forja.app.domain.Looks
+import com.forja.app.domain.Shade
 
 /** Automático sigue al teléfono. */
 enum class ThemeMode(val label: String) { SYSTEM("Automático"), LIGHT("Claro"), DARK("Oscuro") }
 
 /**
- * Sistema de color «Aire»: fondo claro y neutro, tarjetas blancas y un solo color de acción, el naranjo de Forja.
- * Los nombres son semánticos: Ember = marca y avance, Lime = comida sana, Gold = atención, Blue = neutro, Danger = salud.
+ * Sistema de color «Aire»: fondo neutro, tarjetas claras y un solo color de acción. Cada persona elige su paleta ([Looks]).
+ * Los nombres son semánticos: Ember = marca y avance, Fire = racha, Lime = comida sana, Gold = atención, Blue = neutro, Danger = salud.
  */
 class Palette(
     val bg: Color, val surface: Color, val surface2: Color, val line: Color,
     val text: Color, val sub: Color, val soft: Color,
     val ember: Color, val emberDeep: Color, val gold: Color, val magenta: Color, val lime: Color, val limeDeep: Color,
     val blue: Color, val sky: Color, val violet: Color, val pink: Color, val danger: Color,
-    val ink: Color, val onInk: Color, val ring: Color, val track: Color, val glow: Color, val coach: List<Color>,
+    val ink: Color, val onInk: Color, val second: Color, val onSecond: Color, val action: Color, val onAction: Color,
+    val ring: Color, val track: Color, val glow: Color, val coach: List<Color>,
+    val fire: Color, val fireCore: Color, val muscleOn: List<Color>,
     val body: Color, val bodyDeep: Color, val muscle: Color, val muscleSoft: Color, val muscleLine: Color, val bar: Color,
 )
 
-val Day = Palette(
-    bg = Color(0xFFF0F0F2), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFE9E9ED), line = Color(0xFFD5D5DB),
-    text = Color(0xFF18181B), sub = Color(0xFF5A5B64), soft = Color(0xFF3B3C43),
-    ember = Color(0xFFBE3A15), emberDeep = Color(0xFFFDE3D9), gold = Color(0xFF855500), magenta = Color(0xFFA62458),
-    lime = Color(0xFF27694B), limeDeep = Color(0xFFE0F0E7), blue = Color(0xFF454A57), sky = Color(0xFF1B669F),
-    violet = Color(0xFF6B4AA8), pink = Color(0xFFB02B5E), danger = Color(0xFFB3261E),
-    ink = Color(0xFF18181B), onInk = Color(0xFFFFFFFF), ring = Color(0xFFE0532A), track = Color(0xFFDADAE0), glow = Color(0xFFFFD9C6),
-    coach = listOf(Color(0xFFFFE3B8), Color(0xFFFFD3C2), Color(0xFFF6CFDC)),
-    body = Color(0xFFA9AAB4), bodyDeep = Color(0xFF7B7D89), muscle = Color(0xFFD0D1D9), muscleSoft = Color(0xFFF9CDBB), muscleLine = Color(0xFFFFFFFF), bar = Color(0xFFFFFFFF),
-)
-
-val Night = Palette(
-    bg = Color(0xFF131315), surface = Color(0xFF212125), surface2 = Color(0xFF323238), line = Color(0xFF45454D),
-    text = Color(0xFFF6F5F5), sub = Color(0xFFADADB6), soft = Color(0xFFD6D6DB),
-    ember = Color(0xFFFF8E66), emberDeep = Color(0xFF4A271A), gold = Color(0xFFF7BC5C), magenta = Color(0xFFF08BB0),
-    lime = Color(0xFF8FD0A6), limeDeep = Color(0xFF1C3D30), blue = Color(0xFFC9CCD6), sky = Color(0xFF83BDF0),
-    violet = Color(0xFFC3A6F2), pink = Color(0xFFFF8FB4), danger = Color(0xFFFF9486),
-    ink = Color(0xFFF6F5F5), onInk = Color(0xFF18181B), ring = Color(0xFFFF7241), track = Color(0xFF3B3B43), glow = Color(0xFF5A2614),
-    coach = listOf(Color(0xFF54401F), Color(0xFF5B2C1E), Color(0xFF4E2836)),
-    body = Color(0xFF55565F), bodyDeep = Color(0xFF2B2C33), muscle = Color(0xFF74757F), muscleSoft = Color(0xFFB9826C), muscleLine = Color(0xFF1E1E22), bar = Color(0xFF2B2B30),
+/** Lo que cambia con la paleta sale de [Shade]; los colores con significado propio (atención, salud, comida) son siempre los mismos. */
+private fun palette(s: Shade, dark: Boolean) = Palette(
+    bg = Color(s.bg), surface = Color(s.surface), surface2 = Color(s.surface2), line = Color(s.line), text = Color(s.text), sub = Color(s.sub), soft = Color(s.soft),
+    ember = Color(s.accent), emberDeep = Color(s.accentDeep),
+    gold = if (dark) Color(0xFFF7BC5C) else Color(0xFF855500), magenta = if (dark) Color(0xFFF08BB0) else Color(0xFFA62458),
+    lime = s.food?.let { Color(it) } ?: if (dark) Color(0xFF8FD0A6) else Color(0xFF27694B), limeDeep = s.foodDeep?.let { Color(it) } ?: if (dark) Color(0xFF1C3D30) else Color(0xFFE0F0E7),
+    blue = if (dark) Color(0xFFC9CCD6) else Color(0xFF454A57), sky = if (dark) Color(0xFF83BDF0) else Color(0xFF1B669F),
+    violet = if (dark) Color(0xFFC3A6F2) else Color(0xFF6B4AA8), pink = if (dark) Color(0xFFFF8FB4) else Color(0xFFB02B5E), danger = if (dark) Color(0xFFFF9486) else Color(0xFFB3261E),
+    ink = Color(s.ink), onInk = Color(s.onInk), second = Color(s.second), onSecond = Color(s.onSecond), action = Color(s.action), onAction = Color(s.onAction),
+    ring = Color(s.ring), track = Color(s.track), glow = Color(s.glow), coach = s.coach.map { Color(it) },
+    fire = Color(s.fire), fireCore = Color(s.fireCore), muscleOn = listOf(Color(s.hot), Color(s.hotEnd)),
+    body = Color(s.body), bodyDeep = Color(s.bodyDeep), muscle = Color(s.muscle), muscleSoft = Color(s.muscleSoft), muscleLine = if (dark) Color(s.surface) else Color.White, bar = Color(s.bar),
 )
 
 object Fx {
     var dark by mutableStateOf(false)
-    private val p get() = if (dark) Night else Day
+    /** La paleta elegida. Se cambia con [use]; también la leen los widgets y los avisos. */
+    var look by mutableStateOf(Looks.all.first())
+        private set
+    private var day by mutableStateOf(palette(look.day, false))
+    private var night by mutableStateOf(palette(look.night, true))
+    fun use(l: Look) { if (l != look) { look = l; day = palette(l.day, false); night = palette(l.night, true) } }
+    private val p get() = if (dark) night else day
 
     val Bg get() = p.bg
     val Surface get() = p.surface
@@ -89,6 +92,9 @@ object Fx {
     /** Botones y selección en tinta: negro de día, blanco de noche. */
     val Ink get() = p.ink
     val OnInk get() = p.onInk
+    /** El botón que acompaña al principal. Casi siempre es tinta; cambia si la acción ya es negra. */
+    val Second get() = p.second
+    val OnSecond get() = p.onSecond
     val Ring get() = p.ring
     val Track get() = p.track
     val Glow get() = p.glow
@@ -100,11 +106,16 @@ object Fx {
     val MuscleSoft get() = p.muscleSoft
     val MuscleLine get() = p.muscleLine
 
-    /** Acción principal: el mismo naranjo de día y de noche, para que siempre se reconozca. */
-    val Action = Color(0xFFD2431B)
-    val OnAction = Color(0xFFFFFFFF)
+    /** Acción principal de cada pantalla. */
+    val Action get() = p.action
+    val OnAction get() = p.onAction
+    /** Fuego: la racha encendida. */
+    val Fire get() = p.fire
+    val FireCore get() = p.fireCore
     /** Músculo que trabaja. */
-    val MuscleOn = listOf(Color(0xFFFF9A62), Color(0xFFD8401A))
+    val MuscleOn get() = p.muscleOn
+    /** Fondo de celebración: siempre claro, para que se lea en negro. */
+    val Party: List<Color> get() = Looks.party(look).map { Color(it) }
 
     val brandH: Brush get() = SolidColor(p.ring)
 }

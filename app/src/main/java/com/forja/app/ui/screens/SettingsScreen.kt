@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Widgets
@@ -56,6 +57,7 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
     val reports = rememberReportCount()
     ScreenScaffold("Ajustes", onBack) {
         Text("Colores de la app", style = MaterialTheme.typography.titleLarge)
+        Group { Entry(Icons.Rounded.Palette, "Paleta e ícono", Fx.look.name, Fx.Ember) { nav.navigate("colors") } }
         Segmented(ThemeMode.entries.map { it.label }, ThemeMode.entries.indexOfFirst { it.name == theme }.coerceAtLeast(0)) { i -> scope.launch { repo.settings.setTheme(ThemeMode.entries[i].name) } }
         Group {
             Entry(Icons.Rounded.Notifications, "Avisos", if (reminders) "Tono, horas y qué recordar" else "Están apagados", Fx.Gold) { nav.navigate("alerts") }; Hair()
@@ -66,7 +68,7 @@ fun SettingsScreen(nav: NavController, onBack: () -> Unit) {
             Row(Modifier.heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
                 Badge(Icons.Rounded.AutoAwesome, Fx.Ember); Spacer(Modifier.width(14.dp))
                 Text("Mostrarla al abrir Forja", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(intro, { on -> scope.launch { repo.settings.setIntro(on) } }, Modifier.padding(start = 8.dp), colors = SwitchDefaults.colors(checkedTrackColor = Fx.Action))
+                Switch(intro, { on -> scope.launch { repo.settings.setIntro(on) } }, Modifier.padding(start = 8.dp), colors = SwitchDefaults.colors(checkedThumbColor = Fx.OnAction, checkedTrackColor = Fx.Action))
             }
             Hair()
             Entry(Icons.Rounded.PlayArrow, "Verla ahora", "Dura 3 segundos y se salta con un toque", Fx.Ember) { IntroState.replay = true }

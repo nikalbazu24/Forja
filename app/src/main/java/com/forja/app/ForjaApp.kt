@@ -23,6 +23,7 @@ open class ForjaApp : Application() {
         repo = ForjaRepository(this, ForjaDatabase.create(this), Settings(this))
         social = com.forja.app.data.SocialRepository(this, repo)
         backup = com.forja.app.backup.GoogleBackup(this, repo, social)
+        AppColors.boot(this, appScope)
         repo.onChanged = { social.pushSoon(appScope); backup.backupSoon(appScope); appScope.launch { runCatching { com.forja.app.work.Reminders.schedule(this@ForjaApp) } } }
         if (com.forja.app.data.SocialApi.enabled) com.forja.app.data.SocialRepository.schedule(this)
         DailyWorker.schedule(this)

@@ -223,7 +223,7 @@ data class WidgetStyle(
     val accent: Long = 0xFFFF6A2B,   // (antiguo)
     val light: Boolean = false,      // (antiguo)
     val showFood: Boolean = true,
-    val theme: Int = 0,              // 0 Brasa · 1 Océano · 2 Lima · 3 Violeta · 4 Mono
+    val theme: Int = 0,              // 0 Como la app · 1 Océano · 2 Lima · 3 Violeta · 4 Mono
     val background: Int = 4,         // 0 Oscuro · 1 Claro · 2 Vidrio · 3 Degradado · 4 Automático (sigue al teléfono)
 )
 
@@ -231,7 +231,7 @@ data class WidgetStyle(
 data class WidgetTheme(val name: String, val accent: Long, val gradient: List<Long>)
 
 val WidgetThemes = listOf(
-    WidgetTheme("Brasa", 0xFFFF6A2B, listOf(0xFFFFB23F, 0xFFFF5A3C, 0xFFE0307A)),
+    WidgetTheme("Como la app", 0xFFFF6A2B, listOf(0xFFFFB23F, 0xFFFF5A3C, 0xFFE0307A)),
     WidgetTheme("Océano", 0xFF5DA9FF, listOf(0xFF5DE0FF, 0xFF5DA9FF, 0xFF7B5CFF)),
     WidgetTheme("Lima", 0xFF9BE15D, listOf(0xFFD8F25D, 0xFF9BE15D, 0xFF2EC4B6)),
     WidgetTheme("Violeta", 0xFFB78CFF, listOf(0xFFFF8AD8, 0xFFB78CFF, 0xFF6A5CFF)),

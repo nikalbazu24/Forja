@@ -168,7 +168,7 @@ private fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> 
 @Composable
 private fun Toggle(title: String, sub: String?, on: Boolean, modifier: Modifier = Modifier, set: (Boolean) -> Unit) = Row(modifier.fillMaxWidth().heightIn(min = 62.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleSmall); if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
-    Switch(on, set, Modifier.padding(start = 8.dp).semantics { contentDescription = title }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Action))
+    Switch(on, set, Modifier.padding(start = 8.dp).semantics { contentDescription = title }, colors = SwitchDefaults.colors(checkedThumbColor = Fx.OnAction, checkedTrackColor = Fx.Action))
 }
 
 // ─────────────────────────── Tu cuerpo ───────────────────────────

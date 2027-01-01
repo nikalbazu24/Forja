@@ -35,7 +35,7 @@ internal fun PartyScreen(p: Party, onClose: () -> Unit) {
     val pop = remember { Animatable(0.7f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 320f)) }
     Column(
-        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFFFFC25F))))
+        Modifier.fillMaxSize().background(Brush.linearGradient(com.forja.app.ui.theme.Fx.Party))
             .clickable(remember { MutableInteractionSource() }, null) {}.systemBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

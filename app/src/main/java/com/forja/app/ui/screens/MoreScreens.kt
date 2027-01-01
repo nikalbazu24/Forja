@@ -229,7 +229,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
         ) {
             Box(
                 Modifier.fillMaxWidth().clip(Rx.Card)
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(theme.gradient.first()).copy(alpha = 0.45f), Color(0xFF1B1442))))
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(if (style.theme == 0) Fx.Coach else listOf(Color(theme.gradient.first()).copy(alpha = 0.45f), Color(0xFF1B1442))))
                     .padding(18.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -244,7 +244,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     Box(
                         Modifier.size(46.dp).pressable({ save(style.copy(theme = i)) }).clip(CircleShape)
                             .border(3.dp, ring, CircleShape).padding(5.dp).clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Brush.linearGradient(t.gradient.map { Color(it) }.let { if (it.size == 1) it + it else it })),
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(if (i == 0) listOf(Fx.Action, Fx.Action, Fx.Fire) else t.gradient.map { Color(it) }.let { if (it.size == 1) it + it else it })),
                     )
                 }
             }
@@ -280,10 +280,14 @@ fun WidgetsScreen(onBack: () -> Unit) {
     }
 }
 
+private fun light(style: WidgetStyle) = style.background == 1 || (style.background == 4 && !Fx.dark)
+
 /** Los colores del fondo elegido, para la muestra de arriba. */
 @Composable
 private fun widgetColors(style: WidgetStyle): Triple<Color, Color, Color> {
-    val light = style.background == 1 || (style.background == 4 && !Fx.dark)
+    val light = light(style)
+    val s = if (light) Fx.look.day else Fx.look.night
+    if (style.theme == 0) return Triple(if (style.background == 2) Color(0xB3131315) else Color(s.surface), Color(s.text), Color(s.sub))
     return Triple(
         if (style.background == 2) Color(0xB3131315) else if (light) Color.White else Color(0xFF212125),
         if (light) Color(0xFF18181B) else Color(0xFFF6F5F5), if (light) Color(0xFF62626B) else Color(0xFFADADB6),
@@ -293,7 +297,7 @@ private fun widgetColors(style: WidgetStyle): Triple<Color, Color, Color> {
 @Composable
 private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, mood: com.forja.app.domain.PudoMood, modifier: Modifier) {
     val t = com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)].gradient
-    val warm = if (mood == com.forja.app.domain.PudoMood.MISS) listOf(Color(0xFFCDD3DE), Color(0xFF9EA7B8)) else if (style.theme == 0) listOf(Color(0xFFFFE7A8), Color(0xFFFFC25F))
+    val warm = if (mood == com.forja.app.domain.PudoMood.MISS) listOf(Color(0xFFCDD3DE), Color(0xFF9EA7B8)) else if (style.theme == 0) Fx.Party
         else listOf(androidx.compose.ui.graphics.lerp(Color(t[0]), Color.White, 0.55f), androidx.compose.ui.graphics.lerp(Color(t[1]), Color.White, 0.2f))
     Box(modifier.height(130.dp).clip(Rx.Card).background(androidx.compose.ui.graphics.Brush.linearGradient(warm))) {
         Column(Modifier.padding(start = 12.dp, top = 8.dp)) {
@@ -307,7 +311,7 @@ private fun WidgetPreviewSmall(style: WidgetStyle, s: StreakState, mood: com.for
 @Composable
 private fun WidgetPreviewDual(style: WidgetStyle, mood: com.forja.app.domain.PudoMood, line: String, modifier: Modifier) {
     val (bg, fg, sub) = widgetColors(style)
-    val act = if (style.theme == 0) Color(0xFFD2431B) else Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)].accent)
+    val act = if (style.theme == 0) Color((if (light(style)) Fx.look.day else Fx.look.night).action) else Color(com.forja.app.data.WidgetThemes[style.theme.coerceIn(0, com.forja.app.data.WidgetThemes.lastIndex)].accent)
     Box(modifier.height(130.dp).clip(Rx.Card).background(bg)) {
         com.forja.app.ui.components.Pudo(mood, Modifier.size(92.dp).align(Alignment.TopEnd))
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -315,7 +319,7 @@ private fun WidgetPreviewDual(style: WidgetStyle, mood: com.forja.app.domain.Pud
                 Text("Hoy", style = MaterialTheme.typography.titleMedium, color = fg)
                 Text(line, style = MaterialTheme.typography.labelSmall, color = sub, maxLines = 3)
             }
-            Box(Modifier.fillMaxWidth().clip(Rx.Round).background(act).padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text("Empezar", style = MaterialTheme.typography.labelMedium, color = if (style.theme == 0) Color.White else Color(0xFF18181B)) }
+            Box(Modifier.fillMaxWidth().clip(Rx.Round).background(act).padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text("Empezar", style = MaterialTheme.typography.labelMedium, color = if (style.theme == 0) Color((if (light(style)) Fx.look.day else Fx.look.night).onAction) else Color(0xFF18181B)) }
         }
     }
 }

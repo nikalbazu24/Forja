@@ -683,6 +683,69 @@ class AppTest {
         show("intro_0") { IntroFrame({ t }) }
         listOf(400f, 850f, 1150f, 1500f, 1850f, 2900f).forEach { t = it; rule.waitForIdle(); captureScreenRoboImage("shots/intro_${it.toInt()}.png") }
     }
+    private fun wear(id: String, pick: com.forja.app.domain.ColorPick = com.forja.app.domain.ColorPick(id)) { runBlocking { repo.settings.setColors(pick) }; AppColors.show(pick) }
+    @org.junit.After fun bare() { AppColors.show(com.forja.app.domain.ColorPick()) }
+
+    /** Ninguna paleta, lista o propia, puede dejar un texto que cueste leer. */
+    @Test fun palettesRead() {
+        val all = com.forja.app.domain.Looks.all
+        assertEquals(16, all.size); assertEquals(all.size, all.map { it.id }.toSet().size)
+        val mine = (0 until 360 step 15).flatMap { h -> listOf(false, true).flatMap { soft -> listOf(-1, -2, (h + 150) % 360).flatMap { f -> listOf(false, true).map { b -> com.forja.app.domain.Looks.of(com.forja.app.domain.ColorPick("mia", h, soft, f, b)) } } } }
+        val cr = com.forja.app.domain.Tone::contrast
+        (all + mine).forEach { l -> listOf(l.day, l.night).forEach { s ->
+            val n = "${l.id} ${com.forja.app.domain.Looks.css(s.action)}"
+            assertTrue("$n texto", cr(s.text, s.bg) >= 7 && cr(s.text, s.surface) >= 7 && cr(s.text, s.bar) >= 7 && cr(s.text, s.accentDeep) >= 7 && s.coach.all { cr(s.text, it) >= 7 && cr(s.soft, it) >= 4.5 })
+            assertTrue("$n secundario", cr(s.sub, s.surface) >= 4.5 && cr(s.sub, s.bg) >= 4.5 && cr(s.sub, s.surface2) >= 4.5)
+            assertTrue("$n enlace", cr(s.accent, s.surface) >= 4.5 && cr(s.accent, s.bg) >= 4.5)
+            assertTrue("$n botones", cr(s.onAction, s.action) >= 4.5 && cr(s.onSecond, s.second) >= 4.5)
+            assertTrue("$n anillo", cr(s.ring, s.surface) >= 3)
+        } }
+        // La de siempre no se movió.
+        assertEquals("#D2431B", com.forja.app.domain.Looks.css(all.first().day.action)); assertEquals("#131315", com.forja.app.domain.Looks.css(all.first().night.bg)); assertNull(all.first().flame)
+    }
+
+    /** El teñido cambia la llama y el cintillo, y deja intacto el resto de Pudo. */
+    @Test fun pudoTint() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>(); val art = com.forja.app.ui.components.PudoArt
+        val tone = com.forja.app.domain.Looks.all.first { it.id == "celeste" }.flame
+        PudoMood.entries.forEach { m ->
+            val a = art.picture(ctx, art.small(m), tone = null)!!; val b = art.picture(ctx, art.small(m), tone = tone)!!
+            fun blue(x: android.graphics.Bitmap): Int { var n = 0; for (y in 0 until x.height / 3 step 2) for (i in 0 until x.width step 2) { val c = x.getPixel(i, y); if (c ushr 24 > 200 && (c and 255) > (c shr 16 and 255) + 40) n++ }; return n }
+            assertTrue("$m", blue(b) > blue(a) + 60)
+            for (y in b.height / 2 until b.height step 9) for (i in 0 until b.width step 9) assertEquals("$m $i,$y", a.getPixel(i, y), b.getPixel(i, y))
+        }
+    }
+
+    @Test fun colors() {
+        seed(); wear("forja"); show("colores") { com.forja.app.ui.screens.ColorsScreen {} }
+        rule.onNodeWithText("Bosque").performScrollTo().performClick()
+        rule.waitUntil(15000) { runBlocking { repo.settings.colors.first() }.id == "bosque" }
+        assertEquals("bosque", Fx.look.id); snap("colores_bosque")
+        rule.onNodeWithText("Hacer la mía").performScrollTo().performClick(); rule.waitUntil(15000) { Fx.look.id == "mia" }
+        rule.onNodeWithText("Otro").performScrollTo().performClick(); rule.waitUntil(15000) { runBlocking { repo.settings.colors.first() }.fire >= 0 }; snap("colores_mia")
+    }
+    @Test fun colorsDark() { seed(); wear("mia", com.forja.app.domain.ColorPick("mia", hue = 190, soft = true, fire = 330)); show("colores_noche", dark = true) { com.forja.app.ui.screens.ColorsScreen {} } }
+    @Test fun homeCeleste() { seed(); wear("celeste_fuego"); show("inicio_celeste", dark = true) { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeBosque() { seed(); wear("bosque"); show("inicio_bosque") { HomeScreen(rememberNavController()) {} } }
+    @Test fun homeGrafito() { seed(); wear("grafito"); show("inicio_grafito", dark = true) { HomeScreen(rememberNavController()) {} } }
+    @Test fun routineLima() { seed(); wear("lima"); show("rutina_lima") { RoutineScreen(rememberNavController()) } }
+    @Test fun progressLavanda() { seed(); wear("lavanda"); show("progreso_lavanda", dark = true) { com.forja.app.ui.screens.ProgressScreen(rememberNavController()) } }
+    @Test fun widgetsCobalto() { seed(); wear("cobalto"); widgetWall("widgets_cobalto", WidgetStyle(background = 4)) }
+
+    /** Un solo ícono encendido, siempre; el de siempre es una entrada llamada MainActivity. */
+    @Test fun appIcon() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>(); val ids = com.forja.app.domain.Looks.all.map { it.id }
+        fun lit() = ids.filter { AppIcon.on(ctx, it) }
+        assertEquals(listOf("forja"), lit())
+        fun icons() = ctx.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(ctx.packageName), 0).map { it.activityInfo.name }
+        assertEquals(listOf("com.forja.app.MainActivity"), icons())
+        ids.forEach { AppIcon.set(ctx, it); assertEquals(listOf(it), lit()); assertEquals(1, icons().size) }
+        AppIcon.set(ctx, "no_existe"); assertEquals(1, lit().size)
+        AppIcon.set(ctx, "forja"); assertEquals(listOf("com.forja.app.MainActivity"), icons())
+        ids.forEach { assertTrue(it == "forja" || ctx.resources.getIdentifier("ic_$it", "mipmap", ctx.packageName) != 0) }
+        assertEquals("oro", com.forja.app.domain.Looks.icon(com.forja.app.domain.ColorPick("oro"))); assertEquals("forja", com.forja.app.domain.Looks.icon(com.forja.app.domain.ColorPick("oro", icon = false)))
+    }
+
     @Test fun lookRules() {
         var l = ProfileLook(stats = listOf("a")); l = l.toggleStat("a"); assertEquals(listOf("a"), l.stats)
         "bcd".forEach { l = l.toggleStat("$it") }; assertEquals(listOf("b", "c", "d"), l.stats)

@@ -78,6 +78,7 @@ private val Rise = CubicBezierEasing(0.2f, 1.2f, 0.4f, 1f)
 fun IntroFrame(time: () -> Float, modifier: Modifier = Modifier) {
     fun part(from: Float, len: Float, e: Easing = FastOutSlowInEasing) = e.transform(((time() - from) / len).coerceIn(0f, 1f))
     val glow = Fx.Glow; val ring = Fx.Ring; val ink = Fx.Text
+    val mark = Fx.look.mark.map { Color(it) }; val shade = Color(com.forja.app.domain.Looks.shadow(Fx.look))
     Box(modifier.fillMaxSize().background(Fx.Bg).clearAndSetSemantics { contentDescription = "Forja" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val u = 2.8.dp.toPx()                                       // una unidad del ícono (de 64)
@@ -104,23 +105,23 @@ fun IntroFrame(time: () -> Float, modifier: Modifier = Modifier) {
                     translate(c.x - 32f * u, c.y - 31.5f * u) {
                         fun poly(dy: Float, vararg v: Float) = Path().apply { v.toList().chunked(2).forEachIndexed { i, (a, d) -> if (i == 0) moveTo(a * u, (d + dy) * u) else lineTo(a * u, (d + dy) * u) }; close() }
                         val hex = floatArrayOf(32f, 3f, 57f, 17f, 57f, 46f, 32f, 60f, 7f, 46f, 7f, 17f)
-                        drawPath(poly(3.4f, *hex), Color(0x387E1539))
+                        drawPath(poly(3.4f, *hex), shade.copy(alpha = 0.22f))
                         clipPath(poly(0f, *hex)) {
-                            drawRect(Color(0xFFFFD27A), Offset.Zero, androidx.compose.ui.geometry.Size(64f * u, 64f * u))
+                            drawRect(mark[0], Offset.Zero, androidx.compose.ui.geometry.Size(64f * u, 64f * u))
                             fun layer(at: Float, color: Color, vararg v: Float) {
                                 val dy = 64f * (1f - part(at, 500f, Rise))
                                 val pts = v + floatArrayOf(64f, 80f, 0f, 80f)
-                                drawPath(poly(dy - 1.6f, *pts), Color(0x337E1539)); drawPath(poly(dy, *pts), color)
+                                drawPath(poly(dy - 1.6f, *pts), shade.copy(alpha = 0.2f)); drawPath(poly(dy, *pts), color)
                             }
-                            layer(850f, Color(0xFFFFA043), 0f, 34f, 14f, 22f, 23f, 28f, 36f, 13f, 48f, 28f, 54f, 23f, 64f, 32f)
-                            layer(970f, Color(0xFFFF6A45), 0f, 42f, 17f, 32f, 27f, 38f, 39f, 28f, 49f, 38f, 64f, 31f)
-                            layer(1090f, Color(0xFFC92C5F), 0f, 54f, 18f, 46f, 34f, 50f, 64f, 43f)
+                            layer(850f, mark[1], 0f, 34f, 14f, 22f, 23f, 28f, 36f, 13f, 48f, 28f, 54f, 23f, 64f, 32f)
+                            layer(970f, mark[2], 0f, 42f, 17f, 32f, 27f, 38f, 39f, 28f, 49f, 38f, 64f, 31f)
+                            layer(1090f, mark[3], 0f, 54f, 18f, 46f, 34f, 50f, 64f, 43f)
                         }
                         val drawn = part(1300f, 450f, LinearOutSlowInEasing)
                         if (drawn > 0f) {
                             val pulse = Path().apply { moveTo(12f * u, 35f * u); listOf(21f to 35f, 25f to 25f, 31f to 44f, 36f to 30f, 39f to 35f, 52f to 35f).forEach { (a, d) -> lineTo(a * u, d * u) } }
                             val st = Stroke(4.6f * u, cap = StrokeCap.Round, join = StrokeJoin.Round); val p = cut(pulse, drawn)
-                            translate(top = 1.7f * u) { drawPath(p, Color(0x667E1539), style = st) }
+                            translate(top = 1.7f * u) { drawPath(p, shade.copy(alpha = 0.4f), style = st) }
                             drawPath(p, Color.White, style = st)
                         }
                     }

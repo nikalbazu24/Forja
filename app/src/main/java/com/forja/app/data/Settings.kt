@@ -47,6 +47,7 @@ class Settings(private val context: Context) {
         val foodGoal = stringPreferencesKey("food_goal")      // "AAAA-MM|máximo de días"
         val measureWeeks = intPreferencesKey("measure_weeks")
         val theme = stringPreferencesKey("theme_mode")
+        val colors = stringPreferencesKey("color_pick")
         val favorites = stringPreferencesKey("favorite_exercises")
         val workout = stringPreferencesKey("workout_state")
         val free = stringPreferencesKey("free_day")
@@ -114,6 +115,9 @@ class Settings(private val context: Context) {
 
     val theme: Flow<String> = ds.data.map { it[K.theme] ?: "SYSTEM" }
     suspend fun setTheme(v: String) = ds.edit { it[K.theme] = v }
+    /** La paleta que eligió la persona. */
+    val colors: Flow<com.forja.app.domain.ColorPick> = ds.data.map { p -> p[K.colors]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.ColorPick>(it) }.getOrNull() } ?: com.forja.app.domain.ColorPick() }
+    suspend fun setColors(c: com.forja.app.domain.ColorPick) = ds.edit { it[K.colors] = ForjaJson.encodeToString(c) }
     val look: Flow<ProfileLook> = ds.data.map { p -> p[K.look]?.let { runCatching { ForjaJson.decodeFromString<ProfileLook>(it) }.getOrNull() } ?: ProfileLook() }
     suspend fun setLook(l: ProfileLook) = ds.edit { it[K.look] = ForjaJson.encodeToString(l) }
     val foodPrefs: Flow<com.forja.app.domain.FoodPrefs> = ds.data.map { p -> p[K.foodPrefs]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.FoodPrefs>(it) }.getOrNull() } ?: com.forja.app.domain.FoodPrefs() }

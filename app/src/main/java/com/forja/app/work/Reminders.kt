@@ -19,7 +19,7 @@ import androidx.core.content.ContextCompat
 import com.forja.app.domain.PudoMood
 import com.forja.app.ui.components.PudoArt
 import com.forja.app.ForjaApp
-import com.forja.app.MainActivity
+import com.forja.app.ForjaActivity
 import com.forja.app.R
 import com.forja.app.data.AlertPrefs
 import com.forja.app.data.SessionType
@@ -274,7 +274,7 @@ object Reminders {
     }
 
     private fun open(context: Context, route: String, code: Int): PendingIntent = PendingIntent.getActivity(
-        context, code, Intent(context, MainActivity::class.java).setAction("forja.open.$route").putExtra(DeepLink.EXTRA, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        context, code, Intent(context, ForjaActivity::class.java).setAction("forja.open.$route").putExtra(DeepLink.EXTRA, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -283,7 +283,7 @@ object Reminders {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Avisos de Forja", NotificationManager.IMPORTANCE_DEFAULT))
         val id = 200 + kind.ordinal
         val b = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_mono).setColor(0xFFFF6A2B.toInt())
+            .setSmallIcon(R.drawable.ic_launcher_mono).setColor(com.forja.app.ui.theme.Fx.look.day.ring)
             .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open(context, route, 2000 + kind.ordinal * 10)).setAutoCancel(true)
             .setLargeIcon(PudoArt.portrait(context, mood))

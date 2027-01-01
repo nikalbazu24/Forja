@@ -97,7 +97,7 @@ internal fun rememberPhoto(photo: String) = remember(photo) {
 
 /** Avatar con anillo según el nivel de la racha (o apagado si hoy aún no entrena). */
 @Composable
-fun Avatar(name: String, photo: String, color: String, size: Dp, streak: Int = 0, lit: Boolean = true, modifier: Modifier = Modifier) {
+fun Avatar(name: String, photo: String, color: String, size: Dp, streak: Int = 0, lit: Boolean = true, modifier: Modifier = Modifier, on: Color = Fx.Bg) {
     val level = FlameLevel.of(streak)
     val ring = if (!lit || level == FlameLevel.NONE) Brush.linearGradient(listOf(Fx.Line, Fx.Line))
     else Brush.sweepGradient(level.colors.map { Color(it) } + Color(level.colors.first()))
@@ -108,7 +108,7 @@ fun Avatar(name: String, photo: String, color: String, size: Dp, streak: Int = 0
                 Image(img, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
             } else {
                 Box(Modifier.fillMaxSize().clip(CircleShape).background(parseColor(color)), contentAlignment = Alignment.Center) {
-                    Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.headlineLarge.copy(fontSize = (size.value * 0.38f).sp), color = Fx.Bg)
+                    Text(name.trim().firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.headlineLarge.copy(fontSize = (size.value * 0.38f).sp), color = on)
                 }
             }
         }

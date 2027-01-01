@@ -47,7 +47,7 @@ import com.forja.app.ui.theme.Fx
 
 val LocalRepo = staticCompositionLocalOf<ForjaRepository> { error("Repositorio no disponible") }
 
-class MainActivity : ComponentActivity() {
+class ForjaActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object { var firstOpen = true }
+
+    override fun onStop() { super.onStop(); AppIcon.leaving(this) }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
@@ -125,6 +127,12 @@ private fun AppNav() {
         com.forja.app.work.DeepLink.route = null
     }
     Store.OnOpen()
+    // El ícono del teléfono solo cambia si sales desde una de estas pantallas, nunca a mitad de un entrenamiento.
+    androidx.compose.runtime.DisposableEffect(nav) {
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, d, _ -> AppIcon.calm = d.route in setOf("tabs", "settings", "colors", "me") }
+        nav.addOnDestinationChangedListener(l)
+        onDispose { nav.removeOnDestinationChangedListener(l); AppIcon.calm = false }
+    }
     val enter = slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(320))
     val exit = slideOutHorizontally(tween(320)) { -it / 5 } + fadeOut(tween(200))
     val popEnter = slideInHorizontally(tween(320)) { -it / 5 } + fadeIn(tween(320))
@@ -162,6 +170,7 @@ private fun AppNav() {
         }
         composable("health") { com.forja.app.ui.screens.HealthScreen(nav) { nav.popBackStack() } }
         composable("settings") { com.forja.app.ui.screens.SettingsScreen(nav) { nav.popBackStack() } }
+        composable("colors") { com.forja.app.ui.screens.ColorsScreen { nav.popBackStack() } }
         composable("privacy") { com.forja.app.ui.screens.PrivacyScreen(nav) { nav.popBackStack() } }
         composable("reports") { com.forja.app.ui.screens.ReportsScreen { nav.popBackStack() } }
         composable("alerts") { com.forja.app.ui.screens.AlertsScreen { nav.popBackStack() } }

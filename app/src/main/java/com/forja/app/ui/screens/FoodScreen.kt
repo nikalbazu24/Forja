@@ -432,7 +432,7 @@ private fun Options(p: Profile, f: FoodPrefs, onChange: (FoodPrefs) -> Unit, onD
     val kcal = f.showKcal(p)
     @Composable fun line(t: String, s: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(t, style = MaterialTheme.typography.titleSmall); Text(s, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
-        Switch(on, set, Modifier.semantics { contentDescription = t }, colors = SwitchDefaults.colors(checkedTrackColor = Fx.Action))
+        Switch(on, set, Modifier.semantics { contentDescription = t }, colors = SwitchDefaults.colors(checkedThumbColor = Fx.OnAction, checkedTrackColor = Fx.Action))
     }
     line("Calorías", "Aproximadas", kcal) { onChange(f.copy(kcal = it)) }; Hair()
     line("Proteína", "En gramos", f.protein) { onChange(f.copy(protein = it)) }; Hair()

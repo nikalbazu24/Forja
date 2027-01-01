@@ -191,7 +191,7 @@ fun FoodCameraScreen(day: Long, slot: Int, onClose: () -> Unit) {
         }
         Box(Modifier.fillMaxWidth().height(160.dp).background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent))))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000)))))
-        val frame = when (phase) { CamPhase.DONE -> Color(0xFF8FD0A6); CamPhase.READING -> Color(0xFFFF7241); else -> Color.White }
+        val frame = when (phase) { CamPhase.DONE -> Color(0xFF8FD0A6); CamPhase.READING -> Color(Fx.look.night.ring); else -> Color.White }
         if (granted || photo != null) Canvas(Modifier.fillMaxSize()) {
             val m = 34.dp.toPx(); val r = 24.dp.toPx(); val len = 30.dp.toPx(); val side = minOf(size.width - 2 * m, size.height * 0.5f); val x0 = (size.width - side) / 2; val y0 = size.height * 0.43f - side / 2; val x1 = x0 + side; val y1 = y0 + side
             fun corner(x: Float, y: Float, dx: Float, dy: Float) { val q = Path().apply { moveTo(x, y + dy * (r + len)); lineTo(x, y + dy * r); quadraticTo(x, y, x + dx * r, y); lineTo(x + dx * (r + len), y) }; drawPath(q, frame, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round)) }
