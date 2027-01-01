@@ -277,6 +277,7 @@ private fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             items(left, key = { "pregunta-" + it.first }) { (q, icon, area) ->
                 Row(Modifier.fillMaxWidth().pressable({ send(q) }).clip(Rx.Control).background(Fx.Surface).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Badge(tipIcon(icon), areaColor(area)); Spacer(Modifier.width(14.dp)); Text(q, style = MaterialTheme.typography.titleSmall) }
             }
+            item(key = "ayuda") { HelpLine() }
             if (c.messages.isNotEmpty() && !c.typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(Fx.Surface).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -334,10 +335,39 @@ private fun ModelSection() {
 @Composable
 private fun Bubble(m: Msg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
-        Text(
-            m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
-            modifier = Modifier.widthIn(max = 310.dp).sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
-        )
+        Column(Modifier.widthIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
+                modifier = Modifier.sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
+            )
+            if (!m.fromUser) HelpCalls(m.text)
+        }
+    }
+}
+
+/** Abre el teléfono con el número puesto; la persona decide si llama. */
+private fun dial(context: android.content.Context, number: String) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))) }
+}
+
+/** Si la respuesta nombra un teléfono de ayuda, queda a un toque. */
+@Composable
+private fun HelpCalls(text: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val numbers = listOf("*4141", "131").filter { it in text }.sortedBy { text.indexOf(it) }
+    numbers.forEachIndexed { i, n ->
+        val label = if (n == "131") "Llamar a emergencias, 131" else "Llamar al *4141"
+        if (i == 0) PrimaryButton(label, Modifier.fillMaxWidth()) { dial(context, n) } else SecondaryButton(label, Modifier.fillMaxWidth()) { dial(context, n) }
+    }
+}
+
+/** Siempre a la vista: ninguna regla reconoce todas las formas de pedir ayuda. */
+@Composable
+private fun HelpLine() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth().pressable({ dial(context, "*4141") }).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Call, null, tint = Fx.Soft, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
+        Text("¿Lo estás pasando mal? Llama gratis al *4141, a toda hora", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
     }
 }
 

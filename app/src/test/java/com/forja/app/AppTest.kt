@@ -835,6 +835,35 @@ class AppTest {
     }) { ProfileScreen {} } }
     @Config(qualifiers = "w390dp-h4200dp-xhdpi") @Test fun profileEditDark() { seed(); show("mis_datos_noche", dark = true) { ProfileScreen {} } }
 
+    /** Nadie que elige 30 minutos recibe una rutina de 40, y ningún día queda vacío. */
+    @Test fun routinesFitTime() = runBlocking {
+        val e = LocalRoutineEngine(); var n = 0
+        for (min in listOf(20, 30, 40, 45, 60, 75, 90)) for (lv in Level.entries) for (g in Goal.entries) for (age in listOf(25, 68))
+            for (c in listOf(emptySet(), setOf(Condition.HYPERTENSION), setOf(Condition.SHOULDER, Condition.WRIST))) for (eq in listOf(setOf(Equipment.NONE), setOf(Equipment.GYM))) for (split in Split.entries) {
+                val p = Profile(age = age, level = lv, goal = g, goals = listOf(g), minutesPerSession = min, trainingDays = listOf(1, 2, 4, 5), daysPerWeek = 4, equipment = eq, conditions = c, split = split)
+                e.generate(p).days.forEach { d ->
+                    n++; val who = "$min min, $lv, $g, $age años, $c, $eq, $split: ${d.title} (${d.estimatedMinutes})"
+                    assertTrue(who, d.estimatedMinutes <= min && d.estimatedMinutes == e.estimateMinutes(d)); assertTrue(who, d.main.size >= 2 && d.cooldown.isNotEmpty())
+                    assertTrue(who, d.warmup.sumOf { it.seconds } >= if (age >= 50) 240 else 120)
+                    if (Condition.HYPERTENSION in c) assertTrue(who, d.main.none { "Superserie" in it.note })
+                }
+            }
+        assertTrue(n > 10000)
+    }
+    @Test fun crisisHelp() {
+        listOf("ya no quiero vivir", "me quiero morir", "quiero terminar con todo", "me corto los brazos", "nadie me extrañaría si me muero", "me tomé muchas pastillas").forEach { assertEquals(it, SafetyEngine.CRISIS_TEXT, SafetyEngine.assessMessage(it).message) }
+        assertEquals(SafetyEngine.CRISIS_OTHER_TEXT, SafetyEngine.assessMessage("mi amigo se quiere matar").message)
+        listOf("me siento vacía por dentro", "no quiero despertar mañana", "ando súper triste").forEach { assertEquals(it, SafetyEngine.DISTRESS_TEXT, SafetyEngine.assessMessage(it).message) }
+        listOf("me muero de hambre", "esta rutina me mata", "cómo hago peso muerto", "quiero vivir más sano", "no quiero entrenar", "estoy muerto").forEach { assertEquals(it, SafetyLevel.NONE, SafetyEngine.assessMessage(it).level) }
+        SafetyEngine.assessMessage("me duele el pecho y siento que me voy a morir").let { assertEquals(SafetyLevel.URGENT, it.level); assertTrue("131" in it.message && "*4141" in it.message) }
+        seed(); show("crisis", act = {
+            rule.onNodeWithText("Preguntar").performClick(); snap("crisis_inicio")
+            rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput("ya no quiero vivir"); rule.onNodeWithContentDescription("Enviar").performClick(); snap("crisis_aviso")
+            rule.onNodeWithText("Llamar al *4141").performScrollTo().performClick()
+            val call = org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<ForjaApp>()).nextStartedActivity ?: org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
+            assertEquals(android.content.Intent.ACTION_DIAL, call.action); assertEquals("*4141", call.data!!.schemeSpecificPart)
+        }) { CoachScreen(rememberNavController()) }
+    }
     @Test fun coachAnswers() = runBlocking {
         seed()
         val qs = listOf("¿Qué me toca hoy?", "¿Cómo voy?", "cuanto peso uso en sentadilla goblet", "cuando subo de peso", "como hago la sentadilla", "estoy cansado", "quiero retomar", "me duele la rodilla", "me duele el pecho y me falta el aire", "quiero dejar de comer", "cual es la capital de francia", "hola")

@@ -58,6 +58,11 @@ class LocalRoutineEngine : RoutineEngine {
                     main += planFor(ex, dose, profile)
                 }
             }
+            // Nunca un día vacío: si tus condiciones dejan fuera casi todo, se completa con lo que sí puedes hacer.
+            if (t.cardioMinutes < 20) for (extra in listOf(Pattern.CORE, Pattern.HINGE, Pattern.SQUAT, Pattern.LUNGE, Pattern.CALF, Pattern.CARDIO, Pattern.MOBILITY)) {
+                if (main.size >= 4) break
+                pick(pool, extra, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex -> main += planFor(ex, dose, profile) }
+            }
             prepFor(profile, pool, main.map { it.exerciseId }, i)?.let { ex -> main += planFor(ex, dose, profile) }
             if (t.cardioMinutes > 0) {
                 pick(pool, Pattern.CARDIO, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex ->
@@ -78,11 +83,11 @@ class LocalRoutineEngine : RoutineEngine {
                 ExerciseLibrary.get(if (upperDay) "chest_stretch" else "hip_flexor_stretch")?.let { PlannedExercise(it.id, 1, seconds = 90, restSeconds = 0, reason = "Suelta lo que más trabajaste hoy.") },
                 ExerciseLibrary.get(if (i % 2 == 0) "cat_cow" else "thoracic_rotation")?.let { PlannedExercise(it.id, 1, seconds = 60, restSeconds = 0, reason = "Columna móvil y sin rigidez.") },
             )
-            val fitted = fitToTime(main, warm, cool, profile.minutesPerSession)
+            val fit = fitToTime(main, warm, cool, profile); val fitted = fit.main
             RoutineDay(
                 title = t.title, focus = t.focus, weekday = weekday,
-                warmup = warm, main = fitted, cooldown = cool,
-                estimatedMinutes = estimate(warm + fitted + cool),
+                warmup = fit.warm, main = fitted, cooldown = fit.cool,
+                estimatedMinutes = estimate(fit.warm + fitted + fit.cool),
                 why = whyFor(t, weekday, profile, legScore(t), fitted, dose),
             )
         }
@@ -384,29 +389,73 @@ class LocalRoutineEngine : RoutineEngine {
 
     private fun estimate(list: List<PlannedExercise>): Int = (list.sumOf { seconds(it) } / 60.0).toInt().coerceAtLeast(5)
 
-    private fun fitToTime(main: List<PlannedExercise>, warm: List<PlannedExercise>, cool: List<PlannedExercise>, minutes: Int): List<PlannedExercise> {
-        val m = main.toMutableList()
-        fun over() = estimate(warm + m + cool) > minutes + 3
-        // 1) Superseries: dos ejercicios seguidos sin descanso entre ellos (no compiten por el mismo músculo)
+    /** Calentamiento y vuelta a la calma más cortos cuando hay poco tiempo: menos movimientos y más breves, nunca sin calentar. */
+    private fun shorten(list: List<PlannedExercise>, budget: Int, keep: Int = 1): List<PlannedExercise> {
+        val m = list.toMutableList()
+        while (m.size > keep && m.sumOf { seconds(it) } > budget) m.removeAt(m.lastIndex)
+        val total = m.sumOf { it.seconds }; val room = budget - m.sumOf { seconds(it) - it.seconds }
+        return if (total <= room) m else m.map { if (it.seconds > 0) it.copy(seconds = (it.seconds.toLong() * room / total).toInt().coerceIn(60, it.seconds) / 15 * 15) else it }
+    }
+
+    private class Fitted(val warm: List<PlannedExercise>, val main: List<PlannedExercise>, val cool: List<PlannedExercise>)
+
+    /** Acomoda el día a los minutos elegidos, sin pasarse. Recorta primero lo que menos se pierde. */
+    private fun fitToTime(main: List<PlannedExercise>, warmup: List<PlannedExercise>, cooldown: List<PlannedExercise>, p: Profile): Fitted {
+        val minutes = p.minutesPerSession
+        val m = main.toMutableList(); var warm = warmup; var cool = cooldown
+        fun over() = estimate(warm + m + cool) > minutes
+        fun isCardio(pe: PlannedExercise) = ExerciseLibrary.get(pe.exerciseId)?.kind == ExKind.CARDIO
+        fun steady(pe: PlannedExercise) = pe.sets == 1 && pe.seconds >= 300 && isCardio(pe)
+        fun drop(out: Int) {
+            m.removeAt(out)
+            // Si se fue el segundo de una superserie, el primero recupera su descanso.
+            m.getOrNull(out - 1)?.takeIf { PAIR in it.note }?.let { m[out - 1] = it.copy(restSeconds = main.first { o -> o.exerciseId == it.exerciseId }.restSeconds, note = it.note.replace(PAIR, "").trim()) }
+        }
+        /** Qué sale primero: los intervalos de cardio que sobran y luego el último de fuerza, dejando siempre un par. */
+        fun next(): Int? {
+            val strength = m.indices.filter { !isCardio(m[it]) }; val intervals = m.indices.filter { isCardio(m[it]) && !steady(m[it]) }
+            return when { intervals.size > 1 || (strength.size <= 2 && intervals.isNotEmpty()) -> intervals.last(); else -> strength.lastOrNull() }
+        }
+        // 1) Calentar y estirar ocupan una parte justa del tiempo (desde los 50 años, el calentamiento no baja de 5 minutos)
+        if (over()) {
+            warm = shorten(warm, maxOf(if (p.age >= 50) 330 else 210, minutes * 60 * 15 / 100), keep = if (p.age >= 50) 1 else 2)
+            cool = shorten(cool, maxOf(90, minutes * 60 / 10))
+        }
+        // 2) El cardio seguido se ajusta al tiempo: es lo central en un día de cardio y un cierre en los demás
+        val c = m.indexOfLast { steady(it) }
+        val cardioDay = c >= 0 && m[c].seconds >= 20 * 60
+        if (c >= 0 && over()) m[c] = m[c].copy(seconds = m[c].seconds.coerceAtMost(maxOf(5, minutes * (if (cardioDay) 55 else 15) / 100) * 60))
+        // 3) Superseries: dos ejercicios seguidos sin descanso entre ellos (no compiten por el mismo músculo).
+        //    Con intensidad suave o presión alta se respeta el descanso y se acorta por otro lado.
         var i = 0
-        while (over() && i < m.size - 1) {
+        while (!p.gentleOnly && Condition.HYPERTENSION !in p.conditions && over() && i < m.size - 1) {
             val a = m[i]; val b = m[i + 1]
             val exA = ExerciseLibrary.get(a.exerciseId); val exB = ExerciseLibrary.get(b.exerciseId)
             if (exA != null && exB != null && exA.kind != ExKind.CARDIO && exB.kind != ExKind.CARDIO && a.sets > 1 && b.sets > 1 &&
                 exA.primary.intersect(exB.primary.toSet()).isEmpty()
             ) {
-                m[i] = a.copy(restSeconds = 15, note = listOf(a.note, "Superserie: pasa directo al siguiente.").filter { it.isNotBlank() }.joinToString(" "))
+                m[i] = a.copy(restSeconds = 15, note = listOf(a.note, PAIR).filter { it.isNotBlank() }.joinToString(" "))
                 i += 2
             } else i++
         }
-        // 2) Una serie menos al más largo  3) recién ahí, quitar ejercicios (mínimo 5)
+        // 4) Una serie menos al más largo  5) recién ahí, menos ejercicios: 5, o 4 y 3 si hay poco tiempo
+        val floor = if (cardioDay) 2 else if (minutes <= 25) 3 else if (minutes <= 35) 4 else 5
         while (over()) {
             val idx = m.indices.filter { m[it].sets > 2 }.maxByOrNull { seconds(m[it]) }
             if (idx != null) { m[idx] = m[idx].copy(sets = m[idx].sets - 1); continue }
-            if (m.size <= 5) break
-            val removable = m.indices.lastOrNull { ExerciseLibrary.get(m[it].exerciseId)?.kind != ExKind.CARDIO } ?: break
-            m.removeAt(removable)
+            if (m.size <= floor) break
+            drop(next() ?: break)
         }
-        return m
+        // 6) Último recurso, con muy poco tiempo: menos cardio, sin el cierre de cardio, y por último un ejercicio menos
+        while (over()) {
+            val k = m.indexOfLast { steady(it) }
+            if (k >= 0 && m[k].seconds > 300) { m[k] = m[k].copy(seconds = m[k].seconds - 60); continue }
+            if (k >= 0 && !cardioDay && m.size > 1) { drop(k); continue }
+            if (m.size <= 1) break
+            drop(next() ?: break)
+        }
+        return Fitted(warm, m, cool)
     }
+
+    private companion object { const val PAIR = "Superserie: pasa directo al siguiente." }
 }
