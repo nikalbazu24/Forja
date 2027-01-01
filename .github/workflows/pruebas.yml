@@ -3,16 +3,18 @@ on:
   push:
     branches: [pruebas]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  vectores:
+  frases:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { p: [0, 1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q sentence-transformers wordfreq scikit-learn
-      - run: python pudo/vectores.py 2>&1 | grep -v Warn | tee salida.txt
       - run: |
-          mkdir s && cp salida.txt pudo/*.npz s/ && cd s && ls -la && git init -q && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm vectores
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/ci-vectores
+          pip install -q llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          for n in 1 2; do curl -fsSLO "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2.5-7b-instruct-q4_k_m-0000$n-of-00002.gguf"; done; ls -la *.gguf
+          python g/gen.py ${{ matrix.p }} 9 qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf
