@@ -1,0 +1,19 @@
+vieja: com.forja.app/.MainActivity 
+actualizada: com.forja.app/.MainActivity 
+abre tras actualizar:     mResumedActivity: ActivityRecord{bc8a0b3 u0 com.forja.app/.MainActivity t7}
+-- teñido
+Total frames rendered: 122
+50th percentile: 31ms
+90th percentile: 38ms
+al salir con celeste: com.forja.app/.icono.celeste 
+abre con el ícono nuevo:     mResumedActivity: ActivityRecord{d5131e3 u0 com.forja.app/.ForjaActivity t8}
+enlace de amigo:     mResumedActivity: ActivityRecord{d5131e3 u0 com.forja.app/.ForjaActivity t8}
+pantalla apagada (sigue celeste): com.forja.app/.icono.celeste 
+al salir con lima: com.forja.app/.icono.lima 
+reinstalar encima: com.forja.app/.icono.lima 
+-- naranjo
+Total frames rendered: 121
+50th percentile: 23ms
+90th percentile: 27ms
+de vuelta al naranjo: com.forja.app/.MainActivity 
+caídas: 0
