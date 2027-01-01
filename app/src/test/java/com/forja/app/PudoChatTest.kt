@@ -9,7 +9,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.forja.app.data.*
-import com.forja.app.domain.ai.CoachModel
 import com.forja.app.ui.screens.Chat
 import com.forja.app.ui.screens.ChatState
 import com.forja.app.ui.theme.ForjaTheme
@@ -18,7 +17,6 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,47 +30,32 @@ import org.robolectric.annotation.GraphicsMode
 class PudoChatTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    private fun find(text: String): SemanticsNodeInteraction {
+        rule.waitUntil(15000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        return rule.onAllNodesWithText(text, substring = true).onLast().performScrollTo()
+    }
+
     @Test fun previewApplyUndo() {
         val repo = ApplicationProvider.getApplicationContext<ForjaApp>().repo
+        // La rutina completa de 30 minutos, sin recortes: el caso en que antes no se ofrecía nada.
         val before = runBlocking {
-            val p = Profile(minutesPerSession = 90)
-            repo.settings.saveProfile(p)
-            repo.settings.setWorkout(null)
-            val plan = repo.routineEngine.generate(p.copy(minutesPerSession = 40))
-            repo.applyPlan(plan)
-            plan
+            val p = Profile(name = "Ana", minutesPerSession = 30, equipment = setOf(Equipment.GYM)); repo.settings.saveProfile(p); repo.settings.setWorkout(null)
+            repo.routineEngine.generate(p).also { repo.applyPlan(it) }
         }
+        fun now() = runBlocking { repo.activeRoutine.first() }
         val chat = ChatState()
-        val fake = CoachModel { prompt, _, _ -> prompt.substringAfterLast("Ejemplo: ") }
-        rule.setContent {
-            ForjaTheme(ThemeMode.LIGHT) {
-                CompositionLocalProvider(LocalRepo provides repo) {
-                    Column(Modifier.fillMaxSize()) { Chat(chat, Personality.ZEN, fake) }
-                }
-            }
-        }
-        fun find(text: String): SemanticsNodeInteraction {
-            rule.waitUntil(10000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-            return rule.onNodeWithText(text).performScrollTo()
-        }
-        find("Quiero una serie menos").performClick()
-        find("Aplicar cambio")
-        assertEquals(before, runBlocking { repo.activeRoutine.first() })
-        rule.waitForIdle()
-        captureScreenRoboImage("shots/pudo_propuesta.png")
-        find("Aplicar cambio").performClick()
-        find("Deshacer cambio")
-        assertNotEquals(before, runBlocking { repo.activeRoutine.first() })
-        find("Deshacer cambio").performClick()
-        find("Listo, restauré tu rutina anterior.")
-        assertEquals(before, runBlocking { repo.activeRoutine.first() })
-        fun type(message: String) {
-            rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message)
-            rule.onNodeWithContentDescription("Enviar").performClick()
-        }
-        type("Quiero una serie menos")
-        find("Dejar como está").performClick()
-        find("De acuerdo, tu rutina sigue igual.")
-        assertEquals(before, runBlocking { repo.activeRoutine.first() })
+        rule.setContent { ForjaTheme(ThemeMode.LIGHT) { CompositionLocalProvider(LocalRepo provides repo) { androidx.compose.material3.Surface(color = com.forja.app.ui.theme.Fx.Night) { Column(Modifier.fillMaxSize()) { Chat(chat, Personality.ZEN) } } } } }
+        fun type(message: String) { rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message); rule.onNodeWithContentDescription("Enviar").performClick() }
+        rule.waitForIdle(); captureScreenRoboImage("shots/pudo_inicio.png")
+        type("quiero una serie menos"); find("Aplicar a mi rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_propuesta.png"); assertEquals(before, now())
+        val first = chat.messages.last().reply!!.changes.first()
+        rule.onAllNodesWithText(first.title).onFirst().performClick(); find("Aplicar a mi rutina").performClick()
+        find("Deshacer"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_aplicado.png"); assertEquals(first.after, now())
+        find("Deshacer").performClick(); find("quedó como estaba"); assertEquals(before, now())
+        type("cambia un ejercicio"); find("¿Cuál quieres cambiar?"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_cual.png")
+        rule.onAllNodesWithText(chat.messages.last().reply!!.choices.first().label).onFirst().performScrollTo().performClick()
+        find("Aplicar a mi rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_cambio.png"); assertEquals(before, now())
+        type("trululu lalala"); find("No"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_duda.png")
+        type("¿cuánta agua llevo?"); find("agua"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_agua.png")
     }
 }

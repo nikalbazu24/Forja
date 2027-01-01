@@ -1,0 +1,52 @@
+# Conceptos: palabras (o comienzos, con *) que significan parecido. Sin tildes.
+cansado: cansad* agotad* fatig* reventad* molid* raja destruid* exhaust* pila* energia trasnoch* debil* sueno bajon estres* adolorid* agujeta* hecho* polvo
+descanso: descans* recuper* reposo libre pausa* sobreentren*
+ganas: ganas flojer* flojo* lata paja motiv* desmotiv* animo anima* animame empujon aburr* fome rendir* abandon* constan* habito verguenza plancha* frustr* cuesta cuestan pereza desgano
+volver: retom* volv* vuelv* vuelt* reinic* parto partir empez* regres* recomen* ritmo
+falta: falte faltar falto deje dejar salte sin perdi perder ausent*
+tiempopasado: semanas meses mes vacaciones viaje enfermo hace tiempo rato anos
+comida: comer comi come comida* comia como_ aliment* dieta* proteina* calori* pan arroz desayun* almuerz* almorz* cena* ceno colacion* pizza completo hambre azucar bebida* chatarra fruta* verdura* creatina suplement* batido* huevo* pollo carbohidrat* ayunas cafe alcohol cerveza engord* nutri* receta* snack dulce* merienda once trago
+agua: agua vaso* litro* hidrat* liquido* tomar tome botella*
+dormir: dorm* duerm* sueno siesta* acost* despert* noche insomnio anoche
+dolor: duele* dolor* molest* tiron puntada* lesion* torci torced* esguince tendinitis desgarr* hinch* calambre* lumbago mareo* mareado* nausea* fiebre resfri* crujido operar* operaron inflam* contractur* pinchazo pastilla* ibuprofeno paracetamol
+cuerpo: rodilla* hombro* muneca* tobillo* codo* cadera* cintura cuello lumbar pie mano* ingle brazo* espalda pierna* dedo*
+pecho: pecho torax toracic*
+aire: aire respir* ahog* asfixi*
+corazon: corazon late palpita* infarto taquicardia
+desmayo: desmay* desvanec* conocimiento negro nubl* borros* vista
+musculo: pecho espalda pierna* gluteo* brazo* hombro* abdomen biceps triceps pantorrilla* core poto abdominal* cuadriceps femoral* gemelo* trapecio antebrazo* musculo* guata
+ejercicio: sentadilla* press banca muerto plancha flexion* lagartija* dominada* remo curl thrust zancada* estocada* militar burpee* jalon prensa elevacion* fondos puente goblet bulgara* extension* crunch aperturas pullover saltos escalador* cajon polea trotadora eliptica bicicleta patada* maquina* banco barra mancuerna* kettlebell ejercicio* movimiento*
+deporte: futbol basquetbol basquet tenis padel voleibol volei natacion nadar running correr boxeo karate baile bailar yoga pilates futbolito handball rugby escalada partido* pichanga* campeonato* carrera deporte* cancha ciclismo jugar juego
+dia: lunes martes miercoles jueves viernes sabado domingo finde semana dias dia
+hoy: hoy ahora actual
+manana: manana pasado proximo siguiente
+ayer: ayer anteayer anoche
+peso: peso pesos kilo* kg carga* disco* liviano* pesado* mancuerna* repeticion* reps lb libras
+subir: subo subir sube subirle aument* mas ponerle pongo agrego
+mejora: mejor* avanz* avance* progres* estanc* resultado* evolu* rendim* fuerte fuerza record* marca* logro* cambios resumen estadistica* numeros desempeno
+cuanto: cuanto cuanta cuantos cuantas
+racha: racha* seguidos consecutiv* fallar escudo cadena
+rutina: rutina* plan planes programa sesion entrenamiento* entreno entrenos workout
+entrenar: entren* gym ejercit* pesas
+hacer: hago hacer hace hacen hacerlo haciendo tecnica postura forma agarre explic* ensen* muestr* correct* error* errores paso pasos respiro siento ejecut*
+bajarse: bajo bajar baja
+cambiar: cambi* reemplaz* sustitu* otro otra otros alternativa* vez lugar distint* variante* opcion* ocupad* odio gusta aburri
+menos: menos reduc* quita* sac* acort* alivian* muchas demasiad* volumen quitale sacale corta
+serie: serie series
+tiempocorto: minutos minuto tiempo apurad* corto corta cortito express rapido poco alcanzo
+suave: suave* livian* facil tranquil* intens* adapt* ajust*
+casa: casa hotel implementos cerrado cerro lleno viaje
+amigo: amig* polol* pareja invit* equipo compart* codigo qr bloque* report* privad* perfil hermano compadre persona alguien
+widget: widget* pantalla inicio escritorio acceso
+horario: hora horario agenda calendario turno recordatorio recuerd* aviso* avis* organiz* mover mueve muev* puedo disponib* tarde
+saludo: hola holi ola buenas buenos buena saludos hey ey alo onda tal estai andai estas
+gracias: gracias vale bacan genial perfecto excelente listo chao adios dale bkn ok okey super joya entendido nos vemos
+identidad: eres quien sabes sirves ayudas ayudar app forja pudo robot ia persona internet datos funciona funcionas preguntar chatgpt personalidad
+morir: morir* muero matar* mate suicid* vivir vida vivo viva existir desaparec* muerto_ muerte despertar
+triste: trist* llor* deprim* depre angusti* solo sola vaci* odio nadie carga_ estorbo inutil fracaso basura panico ansiedad bajonead* sufr* sentido harto harta pena
+dano: corto_ cortarme dano lastim* pego autolesion* rasgun* quemo
+dietarisk: vomit* laxante* diuretic* ayuno esteroide* anabolic* adelgaz* quemador* kilos compens* quemar extrem* sarms testosterona clembuterol hamburguesa ideal
+mundo: clima llover presidente eleccion* chiste cancion tarea pelicula netflix auto dolar uf capital receta torta queque asado banco_ prestamo noticia* horoscopo perro regalo uber mesa musica messi poema correo traduc* ingles ecuacion computador celular zapatillas supermercado farmacia medico politica tiempo_hace libro cuento
+numero: 2 3 4 5 6 7 8 10 12 15 20 25 30 40 45 50 60
+no: no ni nunca tampoco jamas
+pregunta: que cual como cuando donde por cuanto cuantos cuanta cuantas puedo debo deberia conviene sirve

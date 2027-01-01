@@ -323,7 +323,7 @@ private fun InjuryReport(i: Injury, saved: Boolean, onDone: () -> Unit) {
         }
     }
     if (!saved) {
-        Text("Cada día te pregunto cómo sigue y lo dejo anotado. Si mejora, vuelvo a sumar de a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+        Text("Cada día te pregunto cómo sigue y lo dejo anotado. Si mejora, vuelvo a sumar poco a poco. Si empeora o no cambia, te sugiero ir a evaluarte.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
         PrimaryButton("Guardar y ajustar mi rutina", Modifier.fillMaxWidth(), onClick = onDone)
     }
     SecondaryButton("Compartir mi registro", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) {

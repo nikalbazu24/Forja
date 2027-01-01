@@ -285,7 +285,7 @@ fun RoutineScreen(nav: NavController) {
                 SecondaryButton("Crear una rutina nueva", Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh) { showSettings = false; confirmNew = true }
                 Text("Tipo de rutina", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
                 if (profile.level == com.forja.app.data.Level.BEGINNER) {
-                    InfoBox("Como vas partiendo, el coach arma cuerpo completo y lo va ajustando. Cuando cambies tu nivel a intermedio podrás elegir cómo repartir los músculos.", color = Fx.Gold)
+                    InfoBox("Como estás empezando, el coach arma cuerpo completo y lo va ajustando. Cuando cambies tu nivel a intermedio podrás elegir cómo repartir los músculos.", color = Fx.Gold)
                 } else {
                     SplitPicker(profile) { sp ->
                         if (sp != profile.split) scope.launch {

@@ -2,9 +2,6 @@ package com.forja.app.data
 
 import android.content.Context
 import com.forja.app.domain.ai.*
-import com.forja.app.domain.SafetyEngine
-import com.forja.app.domain.SafetyLevel
-import kotlinx.coroutines.withTimeoutOrNull
 import com.forja.app.domain.CoachEngine
 import com.forja.app.domain.LocalCoach
 import com.forja.app.domain.LocalRoutineEngine
@@ -219,24 +216,7 @@ class ForjaRepository(
     }
 
     /** Ejercicios de la misma familia que puedes hacer con tu equipamiento y sin exigir una zona lesionada. */
-    suspend fun alternatives(id: String, exclude: Set<String>): List<Exercise> {
-        val cur = ExerciseLibrary.get(id) ?: return emptyList()
-        val hurt = activeInjuries.first()
-        val p = settings.profile.first()
-        val cat = ExerciseCatalog.category(id)
-        // Con corazón o embarazo solo se ofrecen los ejercicios revisados a mano.
-        val strict = com.forja.app.data.Condition.HEART in p.conditions || com.forja.app.data.Condition.PREGNANCY in p.conditions
-        val gym = com.forja.app.data.Equipment.GYM in p.equipment && cur.equipment == com.forja.app.data.Equipment.GYM
-        return ExerciseLibrary.available(p, if (strict) ExerciseLibrary.all else ExerciseLibrary.everything)
-            .filter { it.id != id && it.id !in exclude && it.kind == cur.kind && it.difficulty <= maxOf(p.level.rank + 1, cur.difficulty) && com.forja.app.domain.InjuryRules.conflicts(it, hurt) == null }
-            .filter { (ExerciseCatalog.category(it.id) == cat || it.pattern == cur.pattern) && it.primary.any { m -> m in cur.primary } }
-            .sortedByDescending {
-                (if (ExerciseCatalog.category(it.id) == cat) 8 else 0) + (if (it.primary.first() == cur.primary.first()) 4 else 0) +
-                    (if (gym && it.equipment == com.forja.app.data.Equipment.GYM) 3 else 0) + (if (ExerciseCatalog.gear(it) == "Otros") -6 else 0) +
-                    (if (ExerciseCatalog.gear(it) == "Máquina" && gym) 2 else 0) + (if (ExerciseCatalog.get(it.id) == null) 2 else 0) - it.difficulty
-            }
-            .distinctBy { it.name.lowercase() }.take(9)
-    }
+    suspend fun alternatives(id: String, exclude: Set<String>): List<Exercise> = RoutineChanges.alternatives(id, settings.profile.first(), activeInjuries.first(), exclude)
 
     private fun parseSwaps(raw: String): Pair<Int, Map<String, String>> {
         val l = raw.split(";")
@@ -287,8 +267,6 @@ class ForjaRepository(
     // ───────── Coach ─────────
 
     val localModels by lazy { com.forja.app.data.ai.LocalModelManager(context.applicationContext) }
-    private var previousTopic: com.forja.app.domain.CoachTopic? = null
-    fun resetCoach() { previousTopic = null }
 
     /** Lo que el coach, las metas y los logros miran. Se arma en el teléfono con tus registros. */
     val snapshot: Flow<com.forja.app.domain.Snapshot> by lazy { combine(
@@ -311,58 +289,32 @@ class ForjaRepository(
         return com.forja.app.domain.Progression.suggest(pe, s.sets, s.injuries, s.entry, s.today.toEpochDay())
     }
 
-    suspend fun coachReply(
-        message: String, personality: Personality, history: List<String> = emptyList(), model: CoachModel? = null,
-        onGenerated: (PudoReply) -> Unit = {},
-    ): String {
-        val risk = SafetyEngine.assessMessage(message)
-        if (risk.level != SafetyLevel.NONE) {
-            resetCoach()
-            return if (risk.level == SafetyLevel.REVIEW && risk.message.startsWith("Si estás"))
-                risk.message + " Si quieres, márcalo en Molestias: así saco de tu rutina lo que exige esa zona."
-            else risk.message
-        }
-        val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay()
+    private val pudo by lazy { PudoChat(context.assets.open("ai/pudo.bin").use(PudoModel::load), coach, routineEngine) }
+    private var pudoMemory = PudoMemory()
+    fun resetCoach() { pudoMemory = PudoMemory() }
+
+    /** Le preguntas a Pudo. Todo pasa en el teléfono y no cambia nada: los cambios de rutina vuelven como propuestas. */
+    suspend fun ask(message: String, personality: Personality): PudoReply = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay(); val water = settings.water.first()
         val recent = s.sessions.filter { it.epochDay in now - 13..now }
-        val check = SafetyEngine.assessCheckin(s.entry)
-        if (check.level != SafetyLevel.NONE) return check.message
-        val enabled = model != null || localModels.state.value.active != null
-        val m = if (enabled) CoachContextBuilder.contextualMessage(message, history) else message
-        val change = enabled && CoachContextBuilder.wantsChange(m)
-        val topic = if (change) com.forja.app.domain.CoachTopic.ROUTINE
-            else if (enabled && CoachContextBuilder.daily(m, s) != null) com.forja.app.domain.CoachTopic.RECOVERY
-            else CoachContextBuilder.topic(m, previousTopic)
-                ?: if (enabled) withTimeoutOrNull(7500) { localModels.topic(message) } else null
-        previousTopic = topic
-        val context = com.forja.app.domain.CoachContext(
-            profile = s.profile, streak = currentStreaks().train, plan = activeRoutine.first(), checkin = s.entry, topic = topic,
+        val about = com.forja.app.domain.CoachContext(
+            profile = s.profile, streak = currentStreaks().train, plan = activeRoutine.first(), checkin = s.entry,
             todayTitle = info.title, todayDetail = info.detail, sessions14 = recent.size,
             sports14 = recent.count { it.type.startsWith("SPORT") }, minutes14 = recent.sumOf { it.minutes }, days14 = recent.map { it.epochDay }.distinct().size,
             daysSinceLast = s.daysSinceLast, sets = s.sets, injuries = s.injuries, insights = com.forja.app.domain.Insights.all(s),
         )
-        if ((s.entry?.pain == true || s.injuries.any { it.active }) &&
-            (change || listOf("peso", "kilos", "carga", "subir").any { it in LocalCoach.plain(m) }))
-            return "Hay una molestia registrada. No voy a aumentar la carga ni a cambiar tu rutina."
-        val basic = coach.reply(message, personality, context)
-        if (!enabled || topic == null) return basic
-        val options = if (change) RoutineValidator.options(context.plan, s, routineEngine, message) else emptyList()
-        val fact = if (change) {
-            if (workout.first() != null) return "Termina tu sesión antes de ajustar la rutina."
-            if (context.plan == null) return "Primero crea una rutina en Entrenar."
-            if (context.plan.days.any { it.sport == null && it.estimatedMinutes > s.profile.minutesPerSession })
-                return "Hay días que superan el tiempo de tu perfil. Revisa la duración en Entrenar antes de cambiar series."
-            if (options.isEmpty()) return "No encuentro un cambio seguro en tu rutina. Revisa tu plan y los días de entrenamiento."
-            if (options.first().replacement != null) "Te propongo una variante sin equipo para tu rutina semanal. Mantengo las series y el descanso."
-            else "Te propongo quitar una serie de tu rutina semanal. El resto queda igual."
-        } else CoachContextBuilder.fact(topic, m, context, s, basic.removePrefix("Al punto. ").removePrefix("Con calma. ").removePrefix("Miremos tus datos. ")) ?: return basic
-        val thread = history.takeLast(4).joinToString("\n") { it.take(100) }
-        val result = withTimeoutOrNull(7500) {
-            CoachContract(personality, fact, options).reply(model ?: CoachModel { system, prompt, grammar ->
-                localModels.infer(system, "Historial reciente: $thread\nPregunta: $prompt".take(980), grammar)
-            }, message)
-        } ?: return basic
-        onGenerated(result)
-        return result.text
+        val (reply, memory) = pudo.answer(message, personality, PudoFacts(about, s, water, water.goal(s.profile), workout.first() != null), pudoMemory)
+        pudoMemory = memory
+        reply
+    }
+    suspend fun coachReply(message: String, personality: Personality): String = ask(message, personality).text
+
+    /** Aplica (o deshace) un cambio que elegiste en el chat. Falso si la rutina ya no es la que viste. */
+    suspend fun applyChange(c: PlanChange, undo: Boolean = false): Boolean {
+        if (workout.first() != null || !RoutineChanges.canApply(c, activeRoutine.first(), snapshot.first(), undo)) return false
+        val target = if (undo) c.before else c.after
+        applyPlan(target)
+        return activeRoutine.first() == target
     }
 
     /** Genera un plan sin guardarlo, para mostrarlo y que el usuario lo apruebe. */

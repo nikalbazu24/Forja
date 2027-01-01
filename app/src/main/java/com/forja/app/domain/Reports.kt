@@ -42,7 +42,7 @@ object FoodRules {
             n == 0 -> "Sigue igual. Un gusto de vez en cuando también cabe en una vida sana."
             topWhy?.key == "Sin tiempo" -> "Deja dos comidas listas el domingo: así el apuro no decide por ti."
             topWhy?.key == "Estrés" -> "Prueba 10 minutos de caminata antes de decidir qué comer. Muchas veces baja las ganas."
-            topWhat?.key == "Bebida" -> "Parte por lo más fácil: cambia una bebida al día por agua con gas o agua con limón."
+            topWhat?.key == "Bebida" -> "Empieza por lo más fácil: cambia un refresco al día por agua con gas o agua con limón."
             n >= 3 && weekend * 10 >= n * 7 -> "Elige un solo gusto para el fin de semana y disfrútalo con calma."
             else -> "Elige con anticipación qué días te darás un gusto. Planificado se disfruta más."
         }

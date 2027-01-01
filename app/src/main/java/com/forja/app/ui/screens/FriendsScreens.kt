@@ -136,7 +136,7 @@ private fun JoinView() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Entrena con tus amigos", style = MaterialTheme.typography.headlineLarge)
-        com.forja.app.Invite.code?.let { InfoBox("Te invitaron con el código $it. Crea tu perfil y lo agregamos al tiro.", color = Fx.Lime, title = "Invitación") }
+        com.forja.app.Invite.code?.let { InfoBox("Te invitaron con el código $it. Crea tu perfil y lo agregamos enseguida.", color = Fx.Lime, title = "Invitación") }
         Text("Crea tu perfil, agrega amigos con un código y cargan la barra juntos cada día.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
         Barbell(listOf(ProfileColors[0] to true, ProfileColors[1] to true, ProfileColors[2] to true, ProfileColors[3] to false))
         if (!recovering) {
@@ -259,7 +259,7 @@ private fun TeamTab(
     if (friends.isEmpty()) {
         ForjaCard(onClick = onAdd, border = Fx.Ember) {
             Text("Agrega a tu primer amigo", style = MaterialTheme.typography.titleLarge)
-            Text("Comparte tu link: abre Forja y te agrega al tiro. Con amigos se activan tu Spotter, el Pacto del equipo y las fichas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Text("Comparte tu enlace: abre Forja y te agrega enseguida. Con amigos se activan tu Spotter, el Pacto del equipo y las fichas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         return
     }

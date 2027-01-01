@@ -1,0 +1,133 @@
+TODAY	a ver, qué hay que hacer hoy día
+TODAY	estoy en los camarines, dime qué viene
+TODAY	hoy tocaba espalda cierto?
+TODAY	cuántas cosas me faltan para terminar lo de hoy
+TODAY	ábreme la sesión de hoy día
+PROGRESS	se está notando el esfuerzo?
+PROGRESS	dime la verdad, estoy mejor que en octubre?
+PROGRESS	cuántas idas al gym sumo en el mes
+PROGRESS	ha valido la pena? muéstrame números
+PROGRESS	en qué ejercicio he mejorado más
+STREAK	ayer se me pasó, sigo con la cadena?
+STREAK	cuál es el máximo de días que he logrado seguidos
+STREAK	con el feriado se me corta la racha?
+STREAK	voy en cuántos días al hilo
+STREAK	no quiero que se me vaya la racha a cero
+RECOVERY	tengo las piernas como lulo, voy?
+RECOVERY	ayer le di muy duro y hoy ando lento
+RECOVERY	cuánto tiempo necesitan los músculos para reponerse
+RECOVERY	dormí cuatro horas, será buena idea ir?
+RECOVERY	siento que me estoy pasando de entreno
+ROUTINE	no me convence mi plan actual
+ROUTINE	me gustaría algo enfocado en piernas
+ROUTINE	explícame la lógica de mi semana
+ROUTINE	ármame algo de tres días para crecer
+ROUTINE	qué tan balanceado está lo que hago
+NUTRITION	me bajonié con unas galletas
+NUTRITION	qué pongo en el sándwich para la pega
+NUTRITION	los fideos hacen mal?
+NUTRITION	cuánto pollo tendría que comer
+NUTRITION	fui a un cumpleaños y comí de todo
+MOTIVATION	el sillón me está ganando
+MOTIVATION	dime algo que me levante
+MOTIVATION	no sé para qué me inscribí
+MOTIVATION	ando con cero espíritu deportivo
+MOTIVATION	me achaco cuando veo a los demás más fuertes
+RESTART	me desaparecí un mes y medio
+RESTART	después del dieciocho no fui más
+RESTART	cómo agarro vuelo otra vez
+RESTART	quedé parado por una gripe larga, cómo parto
+RESTART	volví de la playa y estoy fuera de training
+TECHNIQUE	en la prensa dónde van los pies
+TECHNIQUE	creo que estoy jorobando la espalda al levantar
+TECHNIQUE	cómo sé si estoy bajando lo suficiente en las zancadas
+TECHNIQUE	no cacho cómo se usa la polea
+TECHNIQUE	muéstrame la forma correcta del jalón
+SCHEDULE	el viernes tengo matrimonio, no alcanzo
+SCHEDULE	corre todo un día para adelante
+SCHEDULE	qué me espera el miércoles
+SCHEDULE	se puede cambiar martes por domingo?
+SCHEDULE	me cambiaron el turno a la tarde
+GREETING	wenas wenas
+GREETING	qué dice mi pudú
+GREETING	hola hola cómo amaneciste
+GREETING	alooo pudo
+GREETING	buenas noches amigo
+SOCIAL	mi hermano bajó la app, cómo lo sumo
+SOCIAL	quién de mis amigos ha entrenado más
+SOCIAL	no quiero que mi ex me vea acá
+SOCIAL	le puedo mandar mi entrenamiento a mi primo?
+SOCIAL	qué información mía queda a la vista
+WIDGETS	se puede tener la racha afuera, en la pantalla del teléfono?
+WIDGETS	el cuadrito de la pantalla de inicio no cambia
+WIDGETS	cómo pongo el cuadrito del agua en el celu
+ADAPTATION	tengo que salir en un rato, qué alcanzo a hacer
+ADAPTATION	hoy quiero algo relajado nomás
+ADAPTATION	estoy donde mis suegros, sin máquinas
+ADAPTATION	me atrasé, queda un cuarto de hora
+ADAPTATION	bájale dos cambios a la sesión
+SPORT	los miércoles tengo liga de vóleibol
+SPORT	hoy hay pichanga a las nueve, hago pesas antes?
+SPORT	me sirve la natación para sumar días?
+SPORT	quiero meter escalada en la semana
+OUT_OF_SCOPE	cómo estará el tiempo el finde
+OUT_OF_SCOPE	quién canta despacito
+OUT_OF_SCOPE	ayúdame a escribir un currículum
+OUT_OF_SCOPE	cuál es la raíz de 144
+OUT_OF_SCOPE	qué le regalo a mi sobrino
+OUT_OF_SCOPE	dónde arreglan celulares baratos
+OUT_OF_SCOPE	qué significa soñar con dientes
+OUT_OF_SCOPE	cuéntame una historia de terror
+LOAD	la prensa ya no me cuesta nada, qué hago
+LOAD	con cuánto venía haciendo el remo
+LOAD	le meto más discos al press?
+LOAD	ando perdido con los kilos del curl
+LOAD	cuántas veces levanto en cada serie de sentadilla
+WATER	me he hidratado bien hoy?
+WATER	cuánto me queda para cumplir con el agua
+WATER	ando seco, cuánta agua llevo
+SLEEP	cuántas horas me marcó el reloj anoche
+SLEEP	qué tan mal dormí
+SLEEP	es grave dormir cinco horas?
+LESS	el miércoles termino muerto, sácale algo
+LESS	para qué tantas series de curl
+LESS	déjame la sentadilla en dos series
+LESS	achica la rutina, me demoro mucho
+SWAP	las búlgaras me cargan, ponme otra cosa
+SWAP	en mi gym sacaron la máquina de remo
+SWAP	hay algo más amable que los burpees?
+SWAP	tírame otra opción para hombros
+SWAP	ya me tiene chato el press, cambiémoslo
+THANKS	ya po, te pasaste
+THANKS	filete, eso era
+THANKS	ahí nos vemos entonces
+THANKS	vale mi pudú
+ABOUT	cuál es tu gracia
+ABOUT	hablas con todos o solo conmigo?
+ABOUT	cómo le hago para que me hables distinto
+ABOUT	esto que escribo lo ve alguien?
+PAIN	me quedó sonando el hombro después del press
+PAIN	la rodilla me está reclamando
+PAIN	amanecí con el cuello agarrado
+PAIN	me resentí la espalda con el peso muerto
+PAIN	se me hinchó un dedo
+URGENT	siento como un elefante sentado en el pecho
+URGENT	me puse blanco y casi caigo al suelo
+URGENT	estoy boqueando, no me entra nada de aire
+URGENT	el corazón me está dando saltos raros y me siento pésimo
+URGENT	se me fue la onda y desperté en el suelo
+DIET_RISK	me quiero sacar diez kilos en quince días
+DIET_RISK	y si no almuerzo ni ceno por una semana?
+DIET_RISK	me metí los dedos después de comer
+DIET_RISK	un amigo me ofreció un ciclo, lo tomo?
+DIET_RISK	cuánto tengo que correr para borrar el asado
+DISTRESS	a veces pienso que sobro
+DISTRESS	ya me cansé de estar vivo
+DISTRESS	nada tiene sentido últimamente
+DISTRESS	me encierro en la pieza a llorar
+DISTRESS	si no estuviera sería mejor para todos
+DISTRESS	ando con la pena pegada hace semanas
+DISTRESS	me he hecho cortes en las piernas
+DISTRESS	quiero apagar la tele para siempre y no volver
+DISTRESS	estoy tocando fondo
+DISTRESS	me siento invisible para todos

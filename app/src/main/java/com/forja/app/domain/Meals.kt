@@ -33,7 +33,7 @@ data class FoodPrefs(val kcal: Boolean? = null, val protein: Boolean = true, val
 }
 
 object MealRules {
-    val slots = listOf("Desayuno", "Almuerzo", "Once", "Cena", "Colación")
+    val slots = listOf("Desayuno", "Almuerzo", "Merienda", "Cena", "Snack")
     val levels = listOf("Sano", "Más o menos", "Chatarra")
     const val VEG_GOAL = 5
 

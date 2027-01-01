@@ -325,7 +325,7 @@ private fun History(tab: Int, s: Snapshot, monday: LocalDate) {
         1 -> { v = values { it.sleepMin.toFloat() }; show = { MeasureRules.fmt(Math.round(it / 6f) / 10f) + " h" }; val l = all.lastOrNull { it.sleepMin > 0 }
             label = if (l?.epochDay == s.today.toEpochDay()) "Anoche dormiste" else "Última noche medida"; last = l?.let { HealthRules.time(it.sleepMin) } ?: NONE
             facts = listOf("Promedio de la semana" to (mean { it.sleepMin.toFloat() }?.let { HealthRules.time(Math.round(it)) } ?: NONE), "Te dormiste" to (l?.let { at(it.sleepStart) } ?: "—"), "Despertaste" to (l?.let { at(it.sleepEnd) } ?: "—"))
-            use = "Llena tu chequeo del día y decide si tu rutina parte con una serie menos. Con cinco noches o más, también cuenta al armar tu plan." }
+            use = "Llena tu chequeo del día y decide si tu rutina empieza con una serie menos. Con cinco noches o más, también cuenta al armar tu plan." }
         2 -> { v = values { it.steps.toFloat() }; show = { big(it.toInt()) }; val l = all.lastOrNull { it.epochDay == s.today.toEpochDay() }
             label = "Hoy llevas"; last = l?.steps?.takeIf { it > 0 }?.let { "${big(it)} pasos" } ?: NONE
             facts = listOf("Promedio de la semana" to (mean { it.steps.toFloat() }?.let { big(it.toInt()) } ?: NONE), "Distancia de hoy" to (l?.meters?.takeIf { it > 0 }?.let { HealthRules.km(it) } ?: NONE), "Calorías en movimiento" to (l?.activeKcal?.takeIf { it > 0 }?.let { "$it kcal" } ?: NONE))

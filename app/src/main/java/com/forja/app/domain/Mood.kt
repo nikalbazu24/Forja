@@ -37,7 +37,7 @@ object MoodRules {
             Personality.MOTIVATOR -> when (mood) {
                 1 -> "Gracias por decírmelo, $n. Hoy no se trata de rendir: moverte suave también cuenta y mañana vuelves con todo."
                 2 -> "Los días grises pasan, y el ejercicio es de lo que más ayuda a que pasen. Hagamos algo suave: vas a salir mejor de lo que entraste."
-                3 -> "Día normal, cuerpo listo. Si andas con poco tiempo, la versión express mantiene tu racha en 20 minutos."
+                3 -> "Día normal, cuerpo listo. Si tienes poco tiempo, la versión express mantiene tu racha en 20 minutos."
                 4 -> "¡Buena energía, $n! Es un gran día para tu rutina completa. ¡A forjar!"
                 else -> "¡Hoy estás encendido! Aprovechemos: una serie extra en lo principal."
             }

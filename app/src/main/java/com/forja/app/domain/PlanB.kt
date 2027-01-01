@@ -224,7 +224,7 @@ object PlanBRules {
     fun stretches(o: OutingPlan): List<OutingStretch> {
         val warm = if (o.minutes >= 25) 5 else 3
         return listOf(
-            OutingStretch("Parte suave", "Para entrar en calor", warm),
+            OutingStretch("Empieza suave", "Para entrar en calor", warm),
             OutingStretch(o.kind.verb, o.kind.cue, o.minutes - 2 * warm),
             OutingStretch("Baja el ritmo", "Hasta respirar normal", warm),
         )

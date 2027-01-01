@@ -112,7 +112,7 @@ fun ClassesScreen(onBack: () -> Unit) {
             if (g.classes.isEmpty()) {
                 ForjaCard {
                     Text("Agrega el horario de tu gimnasio", style = MaterialTheme.typography.titleMedium)
-                    Text("Así eliges tus clases con un toque. Puedes partir de un horario ya cargado o crear el tuyo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    Text("Así eliges tus clases con un toque. Puedes usar un horario ya cargado o crear el tuyo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton("Usar el de Pianura Center", Modifier.fillMaxWidth()) { scope.launch { repo.settings.setGym(GymSchedule.pianura) } }
                     Spacer(Modifier.height(8.dp))
@@ -186,7 +186,7 @@ private fun AddClassSheet(c: ScheduledClass, p: Profile, plan: RoutinePlan?, inj
             Text("${info.focus} · ~${info.minutes} min", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             Text(info.about, style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
             InjuryRules.classWarning(info, injuries)?.let { InfoBox(it, color = Fx.Gold) }
-            if (p.gentleOnly || (info.impact && p.noImpact)) InfoBox("Tiene impacto o intensidad alta para lo que marcaste en tu salud. Avísale al profe y pide la versión suave.", color = Fx.Gold)
+            if (p.gentleOnly || (info.impact && p.noImpact)) InfoBox("Tiene impacto o intensidad alta para lo que marcaste en tu salud. Avísale a tu instructor y pide la versión suave.", color = Fx.Gold)
             if (fromCatalog) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..7).forEach { d -> Box(Modifier.weight(1f)) { DayDot("LMXJVSD"[d - 1].toString(), d == weekday) { weekday = d } } }

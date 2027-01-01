@@ -42,7 +42,7 @@ object Insights {
         balance(s)?.let { add(it) }
         record(s)?.let { add(it) }
         weekDone(s)?.let { add(it) }
-        if (s.sessions.isEmpty()) add(Insight("Tu primera sesión", "Parte liviano y anota con qué peso lo hiciste. Desde la segunda vez podré decirte cuánto avanzaste."))
+        if (s.sessions.isEmpty()) add(Insight("Tu primera sesión", "Empieza con poco peso y anota con qué peso lo hiciste. Desde la segunda vez podré decirte cuánto avanzaste."))
         else if (s.sets.isEmpty()) add(Insight("Un dato que ayuda mucho", "Marca las series con su peso mientras entrenas. Con eso te digo cuándo conviene subir."))
         s.todayRoutine?.why?.takeIf { it.isNotBlank() && s.entry?.trained != true }?.let { add(Insight("Por qué toca esto hoy", it)) }
         if (isEmpty()) add(Insight("Vas bien", "Hoy tu cuerpo aprovecha lo que ya entrenaste. Agua, comida y buen sueño hacen el resto."))

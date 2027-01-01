@@ -51,7 +51,7 @@ object CoachTips {
             }
             if (d.why.isNotBlank()) out += Tip("why", TipArea.TRAIN, "gym", "Por qué toca esto hoy", d.title, d.why, "Sale de tu rutina y tus días de deporte.", "Ver la rutina", "tab:1", weight = 30)
         }
-        if (s.sessions.isEmpty()) out += Tip("first", TipArea.TRAIN, "gym", "Tu primera sesión", "Parte liviano", "Anota con qué peso hiciste cada serie. Desde la segunda vez podré decirte cuánto avanzaste.", "Aún no tienes sesiones registradas.", "Ver la rutina", "tab:1", weight = 65)
+        if (s.sessions.isEmpty()) out += Tip("first", TipArea.TRAIN, "gym", "Tu primera sesión", "Empieza con poco peso", "Anota con qué peso hiciste cada serie. Desde la segunda vez podré decirte cuánto avanzaste.", "Aún no tienes sesiones registradas.", "Ver la rutina", "tab:1", weight = 65)
         else if (s.sets.isEmpty()) out += Tip("sets", TipArea.TRAIN, "gym", "Un dato que ayuda mucho", "Marca tus series con peso", "Anota el peso de cada serie mientras entrenas. Con eso te digo cuándo conviene subir.", "Aún no marcas series con peso.", "Ver la rutina", "tab:1", weight = 40)
         val fewer = Insights.lowConsistency(s)
         if (fewer != null) out += Tip("days", TipArea.TRAIN, "calendar", fewer.title, "Un plan que te quede cómodo", fewer.text, "Sale de tus últimas 4 semanas.", "Cambiar mis días", "go:profile", weight = 60)
@@ -63,7 +63,7 @@ object CoachTips {
                     a.addDay?.let { "Sumar el ${Coaching.dayName(it)}" }.orEmpty(), a.addDay?.let { "day:$it" }.orEmpty())
                 a.title == "Meta de la semana" -> Tip("who", TipArea.TRAIN, "walk", "150 minutos a la semana", "La meta de la OMS", a.text, "Sale de tus días, minutos y deportes.")
                 a.title == "Constancia" -> Tip("steady", TipArea.TRAIN, "up", a.title, "Sumar semanas seguidas", a.text, "Sale de tu objetivo: tonificar.")
-                a.title == "Sube de a poco" -> Tip("slow", TipArea.TRAIN, "up", a.title, "El cardio, sin apuro", a.text, "Sale de tu objetivo: resistencia.")
+                a.title == "Sube poco a poco" -> Tip("slow", TipArea.TRAIN, "up", a.title, "El cardio, sin apuro", a.text, "Sale de tu objetivo: resistencia.")
                 a.title == "Muévete entre días" -> Tip("move", TipArea.TRAIN, "walk", a.title, "Caminar también suma", a.text, "Sale de tu objetivo: salud general.")
                 a.title.startsWith("Descansar") -> Tip("rest", TipArea.RECOVER, "spa", a.title, "Deja un día libre", a.text, "Sale de tus días activos.")
                 a.title == "Tu sueño" && slept != null -> Tip("sleep", TipArea.RECOVER, "moon", a.title, "En promedio, ${HealthRules.time(slept)}", "Con 7 a 9 horas recuperas mejor, tienes menos hambre y rindes más. Prueba acostarte 20 minutos antes esta semana.", "Sale de tus últimas noches, según tu reloj.", "Ver mi sueño", "go:health", "sleep-${slept / 30}", 35)
@@ -75,7 +75,7 @@ object CoachTips {
                 a.title == "Presión alta" -> Tip("pressure", TipArea.CARE, "medical", a.title, "Respira al hacer fuerza", a.text, "Sale de lo que marcaste en Tu salud.")
                 a.title == "Asma" -> Tip("asthma", TipArea.CARE, "medical", a.title, "Calentamiento largo", a.text, "Sale de lo que marcaste en Tu salud.")
                 a.title == "Equilibrio" -> Tip("balance60", TipArea.CARE, "spa", a.title, "Ejercicios a una pierna", a.text, "Sale de tu edad.")
-                a.title.startsWith("Cuida tus") -> Tip("joints", TipArea.CARE, "spa", a.title, "Bajo impacto para partir", a.text, "Sale de tu peso y estatura.")
+                a.title.startsWith("Cuida tus") -> Tip("joints", TipArea.CARE, "spa", a.title, "Bajo impacto para empezar", a.text, "Sale de tu peso y estatura.")
                 else -> Tip("sport", TipArea.RECOVER, "sport", "Antes y después de tu ${a.title.removePrefix("Tu ")}", "Calienta 10 minutos", a.text, "Sale de tu deporte de la semana.")
             }
         }
@@ -131,7 +131,7 @@ object CoachTips {
             out += Tip("injury-${i.id}", TipArea.CARE, "healing", "Estamos cuidando ${InjuryRules.label(i)}", if (InjuryRules.due(i, today)) "Cuéntame cómo sigue" else "Tu rutina está adaptada", "Saqué o cambié los ejercicios que exigen esa zona. Si el dolor sube, o no baja en unos días, consulta a un profesional de salud.", "Sale de lo que marcaste en Molestias.", "Contar cómo va", "go:injury", "injury-${i.id}-${InjuryRules.lastAnswer(i)}", if (InjuryRules.due(i, today)) 75 else 0)
         }
         if (plan != null) {
-            val care = plan.notes.filter { x -> listOf("Por tu condición", "Calentamiento más", "Eres menor", "Rutina sin impacto", "Partimos", "Siempre").any { x.startsWith(it) } || p.conditions.any { c -> x.startsWith("${c.label}:") } }
+            val care = plan.notes.filter { x -> listOf("Por tu condición", "Calentamiento más", "Eres menor", "Rutina sin impacto", "Empezamos", "Siempre").any { x.startsWith(it) } || p.conditions.any { c -> x.startsWith("${c.label}:") } }
             if (care.isNotEmpty()) out += Tip("care", TipArea.CARE, "shield", "Cuidados de tu rutina", if (p.conditions.isEmpty()) "Cuándo detenerte" else "Según lo que marcaste", care.joinToString("\n\n"), "Sale de Mis datos y tu rutina.", "Ver mis datos", "go:profile")
         }
         return out.sortedBy { it.area.ordinal }

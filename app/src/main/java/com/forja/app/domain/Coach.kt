@@ -45,7 +45,7 @@ class LocalCoach : CoachEngine {
     override fun dailyTip(personality: Personality, profile: Profile, streak: Int, dayOfYear: Int): String {
         val tips = when (personality) {
             Personality.MOTIVATOR -> listOf("Cada día cuenta, aunque sea poquito.", "Hoy no necesitas hacerlo perfecto, solo aparecer.", "Descansar también es parte del progreso.")
-            Personality.SERGEANT -> listOf("Técnica primero. Peso después.", "Agua, comida y sueño. Cumple las tres.", "Diez minutos bien hechos valen. Parte por ahí.")
+            Personality.SERGEANT -> listOf("Técnica primero. Peso después.", "Agua, comida y sueño. Cumple las tres.", "Diez minutos bien hechos valen. Empieza por ahí.")
             Personality.ZEN -> listOf("Paso a paso. Tu ritmo está bien.", "Respira profundo antes de empezar.", "La constancia incluye días de descanso.")
             Personality.SCIENTIST -> listOf("Anota tus series: comparar datos es lo que muestra si avanzas.", "Un ejercicio que se vuelve fácil con buena técnica pide un poco más.", "Dormir bien es parte del entrenamiento: ahí te recuperas.")
         }
@@ -54,11 +54,10 @@ class LocalCoach : CoachEngine {
 
     override fun reply(message: String, personality: Personality, c: CoachContext): String {
         val risk = SafetyEngine.assessMessage(message)
-        if (risk.level == SafetyLevel.REVIEW) return risk.message + " Si quieres, márcalo en Molestias: así saco de tu rutina lo que exige esa zona."
         if (risk.level != SafetyLevel.NONE) return risk.message
         val m = message.lowercase()
-        if (listOf("cuando subo", "subo el peso", "subir el peso", "subir la carga", "subo la carga", "subir kilos", "mas carga").any { it in plain(message) } && exerciseIn(plain(message)) == null)
-            return "Subes cuando completas todas tus series con las repeticiones marcadas en dos sesiones seguidas y sin molestias. Cuando eso pasa, te aviso en la misma sesión y te propongo el peso siguiente, que siempre es un paso chico. " + (weightAnswer(m, c)?.takeIf { it.startsWith("Puedes") } ?: "Si me dices el ejercicio, reviso tus series: por ejemplo, «¿cuánto peso uso en sentadilla goblet?».")
+        if (c.topic == null && listOf("cuando subo", "subo el peso", "subir el peso", "subir la carga", "subo la carga", "subir kilos", "mas carga").any { it in plain(message) } && exerciseIn(plain(message), c) == null)
+            return load(message, c)
         val topic = c.topic ?: contextualTopic(message, c.previousTopic) ?: fallbackTopic(m)
         val body = when (topic) {
             CoachTopic.SAFETY_URGENT -> return "Detén la actividad ahora. Si te sientes mal, llama a emergencias (131 en Chile) o ve a urgencias."
@@ -92,7 +91,7 @@ class LocalCoach : CoachEngine {
                 "Tu plan reparte ${p.days.count { it.sport == null }} días de rutina" + (p.days.count { it.sport != null }.takeIf { it > 0 }?.let { " y $it de deporte" } ?: "") + ". " +
                     p.summary.ifBlank { "Está armado con tus objetivos, tu nivel y tu equipamiento." } + " En Entrenar puedes cambiar ejercicios, series o crear una rutina nueva."
             } ?: "Aún no tienes rutina. En Entrenar la armo con tus objetivos, tus días y lo que tengas para entrenar."
-            CoachTopic.TECHNIQUE -> exerciseIn(m)?.let { ex ->
+            CoachTopic.TECHNIQUE -> exerciseIn(m, c)?.let { ex ->
                 "${ex.name}:\n" + ex.steps.joinToString("\n") { "• $it" } + "\n\nCuidado: ${ex.safety}"
             } ?: "Dime el nombre del ejercicio, por ejemplo «cómo hago la sentadilla goblet», y te muestro los pasos."
             CoachTopic.SCHEDULE -> {
@@ -107,7 +106,7 @@ class LocalCoach : CoachEngine {
             CoachTopic.GREETING -> "¡Hola${c.profile.name.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}! " + (c.insights.firstOrNull()?.text ?: "¿Qué quieres revisar hoy: tu rutina, tu progreso o cómo recuperarte?")
             CoachTopic.OUT_OF_SCOPE -> "Eso se me escapa: solo sé de tu entrenamiento, tu progreso, tu descanso y tus hábitos. Prueba con «¿cuánto peso uso?» o «¿cómo voy?»."
         }
-        val withWeight = if (asksWeight(m)) weightAnswer(m, c) ?: body else body
+        val withWeight = if (c.topic == null && asksWeight(m)) weightAnswer(m, c) ?: body else body
         return prefix(personality) + withWeight
     }
 
@@ -124,26 +123,43 @@ class LocalCoach : CoachEngine {
 
     private fun asksWeight(m: String) = listOf("cuánto peso", "cuanto peso", "qué peso", "que peso", "cuántos kilos", "cuantos kilos", "subir peso", "subir el peso", "más peso").any { it in m }
 
-    private fun weightAnswer(m: String, c: CoachContext): String? {
-        val ex = exerciseIn(m)
-        if (ex == null) {
-            val next = c.plan?.days.orEmpty().flatMap { it.main }.distinctBy { it.exerciseId }.mapNotNull { pe -> Progression.suggest(pe, c.sets, c.injuries, c.checkin)?.takeIf { it.weight != null } }
-            return if (next.isEmpty()) "Elige un peso con el que termines la serie sintiendo que podrías hacer 2 o 3 más. Anótalo, y con dos sesiones te digo cuándo subir."
-            else "Puedes probar un poco más en: " + next.take(3).joinToString("; ") { it.short } + "."
-        }
-        val pe = c.plan?.days.orEmpty().flatMap { it.main }.firstOrNull { it.exerciseId == ex.id }
-        val s = pe?.let { Progression.suggest(it, c.sets, c.injuries, c.checkin) }
-        if (s != null) return s.text
-        val last = Stats.lastDay(c.sets, ex.id)
-        return if (last.isEmpty()) "Aún no anotas pesos en ${ex.name.lowercase()}. Parte liviano: deberías terminar sintiendo que podrías hacer 2 o 3 más."
-        else "La última vez hiciste ${Stats.mark(ex, last.maxWith(Stats.order))} en ${ex.name.lowercase()}. Repite eso y, si completas todas las series cómodo, subimos."
-    }
-
-    private fun exerciseIn(m: String) = plain(m).let { q -> ExerciseLibrary.all.filter { it.name.length >= 4 && plain(it.name) in q }.maxByOrNull { it.name.length } }
     private fun day(d: Int) = DayOfWeek.of(d.coerceIn(1, 7)).getDisplayName(TextStyle.FULL, es)
     private fun days(n: Int) = if (n == 1) "1 día" else "$n días"
 
     companion object {
+        /** Cuánto peso usar y cuándo subirlo, según tus series anotadas. Con una molestia activa nunca propone subir. */
+        fun load(message: String, c: CoachContext): String {
+            val m = plain(message); fun has(vararg w: String) = w.any { it in m }
+            val up = has("subo", "subir", "subirle", "aument", "mas peso", "mas carga", "agrego", "liviano", "facil", "le pongo mas", "progres", "discos")
+            if (up && (c.checkin?.pain == true || c.injuries.any { it.active })) return "Tienes una molestia marcada, así que por ahora no subas la carga. Mantén un peso cómodo o baja un poco, y cuando se te pase la cierras en Molestias."
+            val e = exerciseIn(m, c); val answer = weightAnswer(m, c)
+            return when {
+                e != null && Stats.lastDay(c.sets, e.id).isNotEmpty() && answer != null -> answer
+                has("liviano", "facil", "no me cuesta", "sin esfuerzo") -> "Si completas todas las series sin esfuerzo, sube un paso pequeño: 1 kg por mancuerna, o 2,5 kg en barra o máquina. Si pierdes la técnica, vuelve al peso anterior."
+                has("pesado", "no puedo con", "no llegue", "no alcance", "me costo", "bajo el peso", "le bajo") -> "Baja un paso, 1 kg por mancuerna o 2,5 kg en barra o máquina, y completa las series con buena técnica. No es retroceder: así avanzas mejor."
+                e == null && has("cuando", "subo", "subir", "aument", "progres") -> "Subes cuando completas todas tus series con las repeticiones marcadas en dos sesiones seguidas y sin molestias. Cuando eso pasa, te aviso en la misma sesión y te propongo el peso siguiente, que siempre es un paso pequeño. " +
+                    (answer?.takeIf { it.startsWith("Puedes") } ?: "Si me dices el ejercicio, reviso tus series: por ejemplo, «¿cuánto peso uso en sentadilla goblet?».")
+                else -> answer.orEmpty()
+            }
+        }
+
+        private fun weightAnswer(m: String, c: CoachContext): String? {
+            val ex = exerciseIn(m, c)
+            if (ex == null) {
+                val next = c.plan?.days.orEmpty().flatMap { it.main }.distinctBy { it.exerciseId }.mapNotNull { pe -> Progression.suggest(pe, c.sets, c.injuries, c.checkin)?.takeIf { it.weight != null } }
+                return if (next.isEmpty()) "Elige un peso con el que termines la serie sintiendo que podrías hacer 2 o 3 más. Anótalo, y con dos sesiones te digo cuándo subir."
+                else "Puedes probar un poco más en: " + next.take(3).joinToString("; ") { it.short } + "."
+            }
+            val pe = c.plan?.days.orEmpty().flatMap { it.main }.firstOrNull { it.exerciseId == ex.id }
+            val s = pe?.let { Progression.suggest(it, c.sets, c.injuries, c.checkin) }
+            if (s != null) return s.text
+            val last = Stats.lastDay(c.sets, ex.id)
+            return if (last.isEmpty()) "Aún no anotas pesos en ${ex.name.lowercase()}. Empieza con poco peso: deberías terminar sintiendo que podrías hacer 2 o 3 más."
+            else "La última vez hiciste ${Stats.mark(ex, last.maxWith(Stats.order))} en ${ex.name.lowercase()}. Repite eso y, si completas todas las series cómodo, subimos."
+        }
+
+        private fun exerciseIn(m: String, c: CoachContext) = com.forja.app.domain.ai.ExerciseFinder.find(m, c.plan)
+
         fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
         fun contextualTopic(message: String, previous: CoachTopic? = null): CoachTopic? {

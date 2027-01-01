@@ -191,7 +191,7 @@ object InjuryRules {
         val upper = i.groups.any { it !in lower } && (cls.work == com.forja.app.data.ClassWork.STRENGTH || cls.group == "Combate")
         if (!legs && !upper) return null
         return if (i.level == 2) "Estás cuidando ${label(i)}. No te recomiendo esta clase hasta que te evalúen."
-        else "Estás cuidando ${label(i)}. Avísale al profe antes de partir y sáltate lo que duela."
+        else "Estás cuidando ${label(i)}. Avísale a tu instructor antes de empezar y sáltate lo que duela."
     }
 
     /** Cambia o quita los ejercicios que exigen la zona lesionada. */

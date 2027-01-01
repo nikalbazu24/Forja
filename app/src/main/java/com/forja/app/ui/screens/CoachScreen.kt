@@ -2,8 +2,6 @@
 
 package com.forja.app.ui.screens
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -46,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.forja.app.LocalRepo
 import com.forja.app.data.Personality
-import com.forja.app.data.ai.ForjaModel
 import com.forja.app.domain.CoachTips
 import com.forja.app.domain.Coaching
 import com.forja.app.domain.Tip
@@ -55,16 +52,12 @@ import com.forja.app.ui.components.*
 import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.LocalBarSpace
 import com.forja.app.ui.theme.Rx
-import kotlinx.coroutines.Job
 import com.forja.app.domain.ai.*
 import com.forja.app.domain.PudoMood
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-internal data class Msg(
-    val fromUser: Boolean, val text: String, val generated: Boolean = false,
-    val proposal: PlanChange? = null, val undo: PlanChange? = null,
-)
+internal data class Msg(val fromUser: Boolean, val text: String, val reply: PudoReply? = null, val undo: PlanChange? = null)
 
 private fun areaColor(a: TipArea): Color = when (a) { TipArea.TRAIN -> Fx.Ember; TipArea.PROGRESS -> Fx.Violet; TipArea.RECOVER -> Fx.Sky; TipArea.FOOD -> Fx.Lime; TipArea.CARE -> Fx.Danger }
 
@@ -247,141 +240,91 @@ internal class ChatState {
     val messages = mutableStateListOf<Msg>()
     var input by mutableStateOf("")
     var typing by mutableStateOf(false)
-    var reversible by mutableStateOf<PlanChange?>(null)
 }
 
 @Composable private fun rememberChat() = remember { ChatState() }
 
 private val questions = listOf(
     Triple("¿Qué me toca hoy?", "gym", TipArea.TRAIN), Triple("¿Cómo voy?", "up", TipArea.PROGRESS), Triple("¿Cuándo subo el peso?", "chart", TipArea.PROGRESS),
-    Triple("Estoy cansado", "moon", TipArea.RECOVER), Triple("Quiero retomar", "spa", TipArea.CARE),
+    Triple("Cambia un ejercicio", "gym", TipArea.TRAIN), Triple("Estoy cansado", "moon", TipArea.RECOVER), Triple("Quiero una serie menos", "gym", TipArea.TRAIN), Triple("Quiero retomar", "spa", TipArea.CARE),
 )
 
 @Composable
-internal fun ColumnScope.Chat(c: ChatState, personality: Personality, engine: CoachModel? = null) {
+internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val profile by repo.profile.collectAsState(initial = null)
-    val model by repo.localModels.state.collectAsState()
-    val enabled = engine != null || model.active != null
     var report by remember { mutableStateOf<String?>(null) }
     report?.let { answer ->
-        ReportSheet("problema", "Reportar respuesta de Pudo",
-            "Al enviar compartirás esta respuesta y lo que escribas aquí. No se incluye el resto del chat.\n\n$answer",
-            listOf("Dato incorrecto", "Consejo inseguro", "Otra razón"),
-            extra = answer, includeDevice = false) { report = null }
+        ReportSheet("problema", "Reportar respuesta", "Se envía solo esta respuesta y lo que escribas aquí. El resto del chat no sale de tu teléfono.\n\n$answer",
+            listOf("El dato está mal", "No entendió mi pregunta", "El consejo es inseguro"), extra = answer, includeDevice = false) { report = null }
     }
     val list = rememberLazyListState()
     LaunchedEffect(c.messages.size, c.typing) { if (c.messages.isNotEmpty()) list.animateScrollToItem((c.messages.size - 1).coerceAtLeast(0)) }
     // Al salir en medio de una respuesta, el campo no queda bloqueado.
     DisposableEffect(Unit) { onDispose { c.typing = false; SessionFlags.typing = false } }
 
-    fun decide(change: PlanChange, undo: Boolean, accept: Boolean) {
-        if (c.typing) return
-        if (undo && c.reversible != change) return
-        if (!undo && c.messages.lastOrNull()?.proposal != change) return
-        c.messages += Msg(true, if (undo) "Deshacer" else if (accept) "Aplicar cambio" else "Dejar como está")
-        if (!accept) {
-            c.messages += Msg(false, "De acuerdo, tu rutina sigue igual.")
-            return
-        }
+    fun work(block: suspend () -> Msg) {
         c.typing = true
         scope.launch {
-            try {
-                val snapshot = repo.snapshot.first()
-                val current = repo.activeRoutine.first()
-                if (repo.workout.first() != null ||
-                    !RoutineValidator.canApply(change, current, snapshot, repo.routineEngine, undo)) {
-                    c.messages += Msg(false, "No hice cambios. Revisa si tienes una sesión en curso, una molestia o una rutina distinta.")
-                    return@launch
-                }
-                val target = if (undo) change.before else change.after
-                repo.applyPlan(target)
-                check(repo.activeRoutine.first() == target)
-                c.reversible = if (undo) null else change
-                c.messages += Msg(false, if (undo) "Listo, restauré tu rutina anterior."
-                    else "Listo, actualicé tu rutina.\n${change.summary}", undo = c.reversible)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                c.messages += Msg(false, "No pude confirmar el cambio. Revisa tu rutina en Entrenar.")
-            } finally {
-                c.typing = false
-            }
-        }
-    }
-
-    fun send(t: String) {
-        val text = t.trim(); if (text.isEmpty() || c.typing) return
-        // Confirmation is deliberately exact. A model can never trigger a save.
-        val decision = com.forja.app.domain.LocalCoach.plain(text).trimEnd('.', '!')
-        val pending = c.messages.lastOrNull()?.proposal
-        if (pending != null && enabled && decision in setOf("aplicar cambio", "aplica el cambio", "si, aplica el cambio", "dejar como esta", "no", "cancelar")) {
-            c.input = ""
-            decide(pending, false, decision.contains("aplica"))
-            return
-        }
-        if (decision == "deshacer cambio") {
-            c.reversible?.let {
-                c.input = ""
-                decide(it, true, true)
-                return
-            }
-        }
-        val history = c.messages.takeLast(4).map { (if (it.fromUser) "Tú: " else "Pudo: ") + it.text }
-        c.messages += Msg(true, text); c.input = ""; c.typing = true
-        scope.launch {
-            try {
-                var result: PudoReply? = null
-                val answer = repo.coachReply(text, personality, history, engine) { result = it }
-                c.messages += Msg(false, answer, result != null, result?.change)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            try { c.messages += block() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { c.messages += Msg(false, "No pude leer tus registros. Prueba de nuevo en un momento.") }
             finally { c.typing = false }
         }
     }
+    fun send(t: String) {
+        val text = t.trim(); if (text.isEmpty() || c.typing) return
+        c.messages += Msg(true, text); c.input = ""
+        work { repo.ask(text, personality).let { Msg(false, it.text, it) } }
+    }
+    /** Solo un toque tuyo guarda un cambio: el modelo nunca lo hace por su cuenta. */
+    fun apply(change: PlanChange, undo: Boolean) {
+        if (c.typing) return
+        c.messages += Msg(true, if (undo) "Deshacer el cambio" else change.title)
+        work {
+            when {
+                !repo.applyChange(change, undo) -> Msg(false, "No hice el cambio: tienes una sesión abierta o tu rutina ya no es la misma. Revísala en Entrenar y vuelve a pedírmelo.")
+                undo -> Msg(false, "Listo, tu rutina quedó como estaba.")
+                else -> Msg(false, "Listo, cambié tu rutina. ${change.summary}", undo = change)
+            }
+        }
+    }
 
     Column(Modifier.weight(1f).then(if (SessionFlags.typing && WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = LocalBarSpace.current))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pudo(if (c.typing) PudoMood.CARE else PudoMood.READY, Modifier.size(48.dp))
-            Column(Modifier.padding(start = 8.dp)) {
-                Text(if (c.typing) "Pudo está escribiendo…" else "Pudo · ${personality.label}", style = MaterialTheme.typography.titleSmall)
-                Text(if (enabled) "La IA responde en tu teléfono y puede equivocarse." else "Coach básico · Sin modelo activo",
-                    style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Pudo(if (c.typing) PudoMood.CARE else PudoMood.READY, Modifier.size(56.dp))
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("Pudo", style = MaterialTheme.typography.titleMedium)
+                Text(if (c.typing) "Revisando tus registros" else "Responde solo con tus datos y puede equivocarse", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c.messages.isEmpty()) item(key = "titulo") { Text("Soy Pudo. ¿En qué te ayudo${profile?.name?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()}?", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
+            if (c.messages.isEmpty()) item(key = "titulo") { Text("¿En qué te ayudo${profile?.name?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()}?", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
             items(c.messages.size, key = { "mensaje-$it" }) { i ->
-                val msg = c.messages[i]
-                Column {
-                    Bubble(msg)
-                    msg.proposal?.let { change ->
-                        Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(14.dp)) {
-                            Text("Rutina semanal", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
-                            Text(change.summary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 10.dp))
-                            if (i == c.messages.lastIndex && !c.typing && enabled) {
-                                PrimaryButton("Aplicar cambio", Modifier.fillMaxWidth()) { decide(change, false, true) }
-                                TextButton({ decide(change, false, false) }) { Text("Dejar como está") }
-                            }
-                        }
+                val m = c.messages[i]; val last = i == c.messages.lastIndex && !c.typing
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Bubble(m)
+                    if (last) m.reply?.let { r ->
+                        if (r.changes.isNotEmpty()) Changes(r.changes) { apply(it, false) }
+                        r.choices.forEach { x -> AskRow(x.label, null, Fx.Ember) { send(x.question) } }
                     }
-                    msg.undo?.takeIf { it === c.reversible }?.let { change ->
-                        TextButton({ decide(change, true, true) }, enabled = !c.typing) { Text("Deshacer cambio") }
-                    }
-                    if (msg.generated) TextButton({ report = msg.text + (msg.proposal?.let { "\n" + it.summary } ?: "") }) {
-                        Text("IA · Reportar respuesta", color = Fx.Sub, style = MaterialTheme.typography.labelMedium)
-                    }
+                    if (last) m.undo?.let { u -> TextButton({ apply(u, true) }) { Text("Deshacer", color = Fx.Ember) } }
                 }
             }
             if (c.typing) item(key = "escribiendo") { TypingDots() }
-            val suggestions = if (!enabled) questions else
-                listOf(Triple("Quiero una serie menos", "gym", TipArea.TRAIN), Triple("Cambia un ejercicio", "gym", TipArea.TRAIN)) + questions
-            val left = if (c.typing || c.messages.lastOrNull()?.proposal != null) emptyList() else suggestions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }.take(if (c.messages.isEmpty()) 4 else 1)
-            items(left, key = { "pregunta-" + it.first }) { (q, icon, area) ->
-                Row(Modifier.fillMaxWidth().pressable({ send(q) }).clip(Rx.Control).background(Fx.Surface).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Badge(tipIcon(icon), areaColor(area)); Spacer(Modifier.width(14.dp)); Text(q, style = MaterialTheme.typography.titleSmall) }
+            // Tras un mensaje de ayuda no se ofrecen preguntas de entrenamiento: quedan solo los teléfonos.
+            val answer = c.messages.lastOrNull()?.takeIf { !it.fromUser }; val helping = answer?.let { "*4141" in it.text || "131" in it.text } == true
+            val offered = answer?.reply?.let { it.choices.isNotEmpty() || it.changes.isNotEmpty() } == true
+            val left = if (helping || offered || c.typing) emptyList() else questions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }.take(if (c.messages.isEmpty()) 5 else 2)
+            items(left, key = { "pregunta-" + it.first }) { (q, icon, area) -> AskRow(q, tipIcon(icon), areaColor(area)) { send(q) } }
+            if (!helping) item(key = "ayuda") { HelpLine() }
+            if (c.messages.isNotEmpty() && !c.typing) item(key = "pie") {
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp))
+                    if (answer != null) Text("Reportar respuesta", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ report = answer.text }).padding(vertical = 12.dp, horizontal = 4.dp))
+                }
             }
-            if (c.messages.isNotEmpty() && !c.typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); c.reversible = null; repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(Fx.Surface).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
@@ -404,44 +347,83 @@ private fun CoachSettings(personality: Personality, onDismiss: () -> Unit) {
             Text("¿Cómo quieres que te hable?", style = MaterialTheme.typography.headlineSmall)
             Personality.entries.forEach { p -> ChoiceCard(p.label, p.sub, personality == p, Modifier.fillMaxWidth()) { scope.launch { repo.settings.setPersonality(p) } } }
             Text("Cómo funciona", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-            Text("El coach responde con reglas propias sobre tus registros, sin internet y sin enviar nada. No es un chat libre ni reemplaza a un profesional de salud.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            Text("Pudo entiende tu pregunta con un modelo pequeño hecho para Forja y responde con reglas y tus registros. Todo pasa en tu teléfono, sin internet, y lo que escribes no se guarda. Puede equivocarse y no reemplaza a un profesional de salud.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
             ModelSection()
         }
     }
 }
 
-/** Modelo local opcional: ayuda a entender preguntas escritas de otra forma. */
+/** El modelo grande ya no se usa: si lo descargaste, aquí recuperas el espacio. */
 @Composable
 private fun ModelSection() {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val st by repo.localModels.state.collectAsState()
-    var job by remember { mutableStateOf<Job?>(null) }
-    var open by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) job = scope.launch { repo.localModels.importModel(uri) } }
-    if (!st.nativeAvailable) return
-    Text(if (open) "Ocultar opción experimental" else "Opción experimental: entender mejor lo que escribo", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.pressable({ open = !open }).padding(vertical = 10.dp))
-    if (!open) return
-    Text("Puedes descargar un modelo que corre dentro del teléfono. Pudo lo usa para entenderte, redactar respuestas y proponerte cambios que tú apruebas. Ocupa bastante espacio y batería, y conviene bajarlo con wifi.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
-    st.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Fx.Blue) }
-    if (st.busy) { st.percent?.let { LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth(), color = Fx.Action, trackColor = Fx.Surface2) }; SecondaryButton("Cancelar", Modifier.fillMaxWidth()) { job?.cancel(); repo.localModels.cancelInference() } }
-    ForjaModel.entries.forEach { m ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(if (m == ForjaModel.LIGHT) "Ligero" else "Completo", style = MaterialTheme.typography.titleSmall); Text(m.sizeLabel, style = MaterialTheme.typography.bodySmall, color = Fx.Sub) }
-            if (m in st.installed) TextButton({ job = scope.launch { repo.localModels.remove(m) } }, enabled = !st.busy) { Text("Eliminar", color = Fx.Danger) }
-            TextButton({ job = scope.launch { if (m in st.installed) repo.localModels.select(if (st.active == m) null else m) else repo.localModels.download(m) } }, enabled = !st.busy) { Text(if (st.active == m) "Desactivar" else if (m in st.installed) "Activar" else "Descargar", color = Fx.Ember) }
-        }
-    }
-    TextButton({ picker.launch(arrayOf("*/*")) }, enabled = !st.busy) { Text("Ya tengo el archivo: importarlo", color = Fx.Sub) }
+    if (st.installed.isEmpty()) return
+    Text("Ya no hace falta el modelo que descargaste", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+    Text("Pudo entiende tus preguntas con un modelo pequeño que viene en la app. Borra el anterior y recupera el espacio.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+    st.installed.forEach { m -> SecondaryButton("Borrar ${m.sizeLabel}", Modifier.fillMaxWidth()) { scope.launch { repo.localModels.remove(m) } } }
 }
 
 @Composable
 private fun Bubble(m: Msg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
-        Text(
-            m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
-            modifier = Modifier.widthIn(max = 310.dp).sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
-        )
+        Column(Modifier.widthIn(max = 310.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                m.text, style = MaterialTheme.typography.bodyLarge, color = if (m.fromUser) Fx.OnInk else Fx.Text,
+                modifier = Modifier.sheet(if (m.fromUser) Fx.Ink else Fx.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 13.dp),
+            )
+            if (!m.fromUser) HelpCalls(m.text)
+        }
+    }
+}
+
+@Composable
+private fun AskRow(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, color: Color, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().pressable(onClick).clip(Rx.Control).background(Fx.Surface).heightIn(min = if (icon == null) 54.dp else 66.dp).padding(horizontal = if (icon == null) 18.dp else 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { Badge(icon, color); Spacer(Modifier.width(14.dp)) }
+        Text(text, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Los cambios que Pudo propone: eliges uno, ves cómo queda y recién ahí se guarda. */
+@Composable
+private fun Changes(list: List<PlanChange>, onApply: (PlanChange) -> Unit) {
+    var chosen by remember(list) { mutableStateOf(if (list.size == 1) 0 else -1) }
+    Column(Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        list.forEachIndexed { i, x ->
+            Row(Modifier.fillMaxWidth().pressable({ chosen = i }).clip(Rx.Control).background(if (chosen == i) Fx.Surface2 else Color.Transparent).heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp).semantics { selected = chosen == i }, verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (chosen == i) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked, null, tint = if (chosen == i) Fx.Ember else Fx.Sub, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
+                Column { Text(x.title, style = MaterialTheme.typography.titleSmall); Text(if (x.to == x.title) "En lugar de ${x.from.lowercase()}" else if (x.to.startsWith("sin ")) x.from.substringAfter(", ") else "De ${x.from} a ${x.to}", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft) }
+            }
+        }
+        PrimaryButton("Aplicar a mi rutina", Modifier.fillMaxWidth().padding(top = 6.dp), enabled = chosen >= 0) { onApply(list[chosen]) }
+    }
+}
+
+/** Abre el teléfono con el número puesto; la persona decide si llama. */
+private fun dial(context: android.content.Context, number: String) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", number, null))) }
+}
+
+/** Si la respuesta nombra un teléfono de ayuda, queda a un toque. */
+@Composable
+private fun HelpCalls(text: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val numbers = listOf("*4141", "131").filter { it in text }.sortedBy { text.indexOf(it) }
+    numbers.forEachIndexed { i, n ->
+        val label = if (n == "131") "Llamar a emergencias, 131" else "Llamar al *4141"
+        if (i == 0) PrimaryButton(label, Modifier.fillMaxWidth()) { dial(context, n) } else SecondaryButton(label, Modifier.fillMaxWidth()) { dial(context, n) }
+    }
+}
+
+/** Siempre a la vista: ninguna regla reconoce todas las formas de pedir ayuda. */
+@Composable
+private fun HelpLine() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth().pressable({ dial(context, "*4141") }).heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Call, null, tint = Fx.Soft, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp))
+        Text("¿Lo estás pasando mal? Llama gratis al *4141, a toda hora", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
     }
 }
 

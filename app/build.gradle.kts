@@ -6,8 +6,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// Motor local opcional del coach (llama.cpp). Sin NDK: -PforjaNativeAi=false; el coach sigue funcionando con sus reglas.
-val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("true").get().toBoolean()
+// Motor para modelos grandes (llama.cpp). Apagado: se midió y Pudo entiende mejor con su modelo propio. Para experimentar: -PforjaNativeAi=true
+val nativeAi = providers.gradleProperty("forjaNativeAi").orElse("false").get().toBoolean()
 // Versión de prueba de la IA: se instala al lado de Forja, con otro nombre, y no toca sus datos.
 val iaTest = providers.gradleProperty("forjaIa").orElse("false").get().toBoolean()
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()

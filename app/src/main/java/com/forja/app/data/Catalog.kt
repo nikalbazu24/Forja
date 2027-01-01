@@ -33,7 +33,7 @@ object ExerciseCatalog {
         file.items.map {
             Exercise(id = it.id, name = it.name, kind = it.kind, pattern = it.pattern, primary = it.primary, secondary = it.secondary, equipment = it.equipment,
                 difficulty = it.difficulty, timed = it.timed, impact = it.impact, description = it.description, steps = it.steps,
-                breathing = "Bota el aire al hacer la fuerza.", mistakes = it.mistakes, safety = "Parte liviano y para si algo duele.", easier = "", harder = "", avoidIf = it.avoid.toSet())
+                breathing = "Suelta el aire al hacer la fuerza.", mistakes = it.mistakes, safety = "Empieza con poco peso y detente si algo duele.", easier = "", harder = "", avoidIf = it.avoid.toSet())
         }
     }
     private val byId by lazy { items.associateBy { it.id } }

@@ -62,9 +62,9 @@ private object Phrases {
     )
     val plan = listOf(
         listOf("¿Vamos? Ya calenté|{t}: {d}.", "Hoy toca {t}|{d}. ¡Vamos a cerrar este día con todo!", "¡Arriba! Te espera {t}|{d}. Tu yo de la noche te lo va a agradecer.", "{n}, hoy se forja: {t}|{d}. Paso a paso, que tú puedes."),
-        listOf("{t} pidió hora contigo para hoy|{d}. No la dejes plantada.", "Spoiler de hoy: {t}|{d}. El final es que quedas feliz y transpirado.", "Las pesas preguntaron por ti|{t}. {d}. Les dije que ibas."),
+        listOf("{t} reservó hora contigo para hoy|{d}. No la dejes plantada.", "Spoiler de hoy: {t}|{d}. El final es que quedas feliz y transpirado.", "Las pesas preguntaron por ti|{t}. {d}. Les dije que ibas."),
         listOf("{t}. Hoy.|{d}. Está en tu plan, se cumple.", "Tu tarea de hoy: {t}|{d}. Sin negociar contigo mismo.", "Nada se construye solo|Hoy {t}. {d}."),
-        listOf("Hoy es día de {t}|{d}. A tu ritmo.", "Cuando te acomode, te espera {t}|{d}. También hay versión corta.", "Un momento para ti: {t}|{d}. Respira y parte suave."),
+        listOf("Hoy es día de {t}|{d}. A tu ritmo.", "Cuando puedas, te espera {t}|{d}. También hay versión corta.", "Un momento para ti: {t}|{d}. Respira y empieza suave."),
     )
     val sport = listOf(
         listOf("¡Hoy hay {t}!|A jugar con todo. Márcalo cuando vuelvas."), listOf("Hoy {t}: calienta esas rodillas|Prometo no preguntar el marcador. Bueno, sí."),
@@ -72,36 +72,36 @@ private object Phrases {
     )
     val cls = listOf(
         listOf("{t} en una hora|Lleva agua y toalla. ¡Hoy la clase es tuya!", "¡Se viene {t}!|A las {h}. Prepárate, que vas a salir volando."),
-        listOf("{t} te está guardando puesto|A las {h}. Llega antes que las excusas.", "Alerta de transpiración a las {h}|Es {t}. Polera de repuesto recomendada."),
-        listOf("{t} a las {h}|Sal a tiempo. Lleva agua y toalla.", "Una hora para {t}|Come algo liviano y anda."),
+        listOf("{t} te está guardando puesto|A las {h}. Llega antes que las excusas.", "Alerta de transpiración a las {h}|Es {t}. Camiseta de repuesto recomendada."),
+        listOf("{t} a las {h}|Sal a tiempo. Lleva agua y toalla.", "Una hora para {t}|Come algo ligero y ve."),
         listOf("En una hora tienes {t}|Buen momento para tomar agua y prepararte con calma.", "{t} a las {h}|Te va a hacer bien salir un rato."),
     )
     val streak = listOf(
         listOf("Aún alcanzas|Son las {h} y tu racha de {s} sigue viva. Con 10 minutos basta.", "Tu racha de {s} sigue viva|Con 10 minutos la mantienes encendida. ¡Tú puedes!", "¡Todavía hay tiempo!|{s} de racha y un ratito para cuidarla.", "Falta poquito para cerrar el día|Una versión corta y la llama sigue."),
         listOf("Mis cachitos siguen prendidos|{s} de racha. Dame 10 minutos y no se apagan.", "{s} de racha te miran fijo|Haz 10 minutos y aquí no pasó nada.", "La llama pide leña|Con una versión corta se conforma, te lo juro.", "Tu racha escribió: ¿estás?|Visto a las {h}. Respóndele con 10 minutos."),
-        listOf("Quedan pocas horas|{s} de trabajo. 10 minutos los protegen.", "No la cortes hoy|{s} no se regalan. Versión corta y listo.", "Decide ahora|10 minutos o partir de cero."),
+        listOf("Quedan pocas horas|{s} de trabajo. 10 minutos los protegen.", "No la cortes hoy|{s} no se regalan. Versión corta y listo.", "Decide ahora|10 minutos o empezar de cero."),
         listOf("Todavía hay tiempo|10 minutos suaves bastan. Si hoy no se puede, está bien.", "Tu racha está tranquila, esperando|Una caminata corta también cuenta.", "Un cierre suave para el día|Muévete un poco y a descansar."),
     )
     val start = listOf(
-        listOf("¿Encendemos una racha hoy?|Con 10 minutos ya partes. ¡Hoy es buen día!"), listOf("Hay una llama buscando dueño|10 minutos y es tuya."),
+        listOf("¿Encendemos una racha hoy?|Con 10 minutos ya empiezas. ¡Hoy es buen día!"), listOf("Hay una llama buscando dueño|10 minutos y es tuya."),
         listOf("Día 1 es hoy|10 minutos. Mañana será día 2."), listOf("Un pequeño comienzo|10 minutos suaves para volver a moverte."),
     )
     /** Varios días sin verte: invita a volver, sin retar. */
     val miss = listOf(
-        listOf("Se me apagaron los cachitos|¿Los prendemos? Volvamos con 10 minutos suaves.", "Te guardé el puesto|Cuando quieras partimos de nuevo, de a poquito."),
-        listOf("Mis cachitos están fríos|Dame 10 minutos y los prendemos. Traigo el cintillo puesto.", "Ya le conté todo a las pesas|Ahora faltas tú. Partimos suave."),
-        listOf("Hora de volver|10 minutos hoy. Mañana será más fácil.", "Retomamos hoy|Versión corta. Lo importante es partir."),
-        listOf("Aquí sigo|Cuando te acomode, una versión suave de 10 minutos.", "Sin apuro|Volver también se hace de a poco."),
+        listOf("Se me apagaron los cachitos|¿Los prendemos? Volvamos con 10 minutos suaves.", "Te guardé el puesto|Cuando quieras empezamos de nuevo, poco a poco."),
+        listOf("Mis cachitos están fríos|Dame 10 minutos y los prendemos. Ya tengo la banda puesta.", "Ya le conté todo a las pesas|Ahora faltas tú. Empezamos suave."),
+        listOf("Hora de volver|10 minutos hoy. Mañana será más fácil.", "Retomamos hoy|Versión corta. Lo importante es empezar."),
+        listOf("Aquí sigo|Cuando puedas, una versión suave de 10 minutos.", "Sin apuro|Volver también se hace poco a poco."),
     )
     val food = listOf(
-        listOf("¿Cómo comiste hoy?|Un toque y listo. ¡Vas armando tu mes!", "¡Cerremos el día!|Marca cómo comiste y a dormir contento.", "Un segundo para tu comida de hoy|Cada día marcado te muestra cómo vas."),
-        listOf("Confiesa: ¿ensalada o completo?|Prometo no contarle a nadie.", "El refrigerador no quiso declarar|Mejor cuéntame tú: ¿cómo comiste?", "Informe gastronómico del día|Sin juicios, solo datos y un poco de curiosidad."),
+        listOf("¿Cómo comiste hoy?|Un toque y listo. ¡Vas armando tu mes!", "¡Cerremos el día!|Marca cómo comiste y a descansar.", "Un segundo para tu comida de hoy|Cada día marcado te muestra cómo vas."),
+        listOf("Confiesa: ¿ensalada o hamburguesa?|Prometo no contarle a nadie.", "El refrigerador no quiso declarar|Mejor cuéntame tú: ¿cómo comiste?", "Informe gastronómico del día|Sin juicios, solo datos y un poco de curiosidad."),
         listOf("Registra tu comida de hoy|Lo que no se anota no se mejora.", "Falta un dato: tu comida|Un toque. Ahora.", "Cierra el día completo|Marca cómo comiste."),
         listOf("¿Cómo te fue con la comida?|Sea lo que sea, anotarlo ya ayuda.", "Antes de descansar|Cuéntame cómo comiste hoy.", "Un registro sin culpas|Sano, más o menos o chatarra: todo sirve."),
     )
     val measure = listOf(
-        listOf("¡A ver esos cambios!|Pasaron {w} semanas desde tu última evaluación."), listOf("La huincha de medir te extraña|{w} semanas sin verse. Es hora del reencuentro."),
-        listOf("Toca medirse|Van {w} semanas. Sin datos no hay progreso."), listOf("Buen momento para medirte|Han pasado {w} semanas. Hazlo cuando te acomode."),
+        listOf("¡A ver esos cambios!|Pasaron {w} semanas desde tu última evaluación."), listOf("La cinta métrica te extraña|{w} semanas sin verse. Es hora del reencuentro."),
+        listOf("Toca medirse|Van {w} semanas. Sin datos no hay progreso."), listOf("Buen momento para medirte|Han pasado {w} semanas. Hazlo cuando puedas."),
     )
     val injury = listOf(
         listOf("¿Cómo va {z}?|Cuéntame y ajustamos juntos tu rutina."), listOf("Aquí Forja llamando a {z}, ¿me copian?|Dime si ya dejó de reclamar."),
@@ -109,7 +109,7 @@ private object Phrases {
     )
     val month = listOf(
         listOf("¡Tu mes en Forja está listo!|Mira cómo comiste, cuánto entrenaste y tu meta para este mes."), listOf("Llegó el resumen del mes|Con todo lo que hiciste y hasta lo que te comiste."),
-        listOf("Balance del mes|Revisa tus números y elige una meta para este."), listOf("Un mes más contigo|Dale una mirada tranquila a cómo te fue."),
+        listOf("Balance del mes|Revisa tus números y elige una meta para este."), listOf("Un mes más contigo|Mira con calma cómo te fue."),
     )
 }
 

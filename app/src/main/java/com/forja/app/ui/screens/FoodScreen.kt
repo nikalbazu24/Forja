@@ -199,14 +199,14 @@ fun FoodScreen(nav: NavController) {
                         Text(MealRules.slots[s.slot], style = MaterialTheme.typography.headlineSmall)
                         Way(Icons.Rounded.PhotoCamera, "Sacar una foto", if (ai) "Identifico qué es y cuánto hay" else "Queda junto a lo que anotes") { step = null; shoot(s.slot) }
                         Way(Icons.Rounded.PhotoLibrary, "Elegir de mi galería", "Una foto que ya tomaste") { step = null; allowed { slotAsked = s.slot; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
-                        if (ai) Way(Icons.Rounded.Edit, "Escribir qué comí", "Por ejemplo: dos marraquetas con palta") { step = null; allowed { step = FoodStep.Write(s.slot) } }
+                        if (ai) Way(Icons.Rounded.Edit, "Escribir qué comí", "Por ejemplo: dos tostadas con huevo") { step = null; allowed { step = FoodStep.Write(s.slot) } }
                         Way(Icons.AutoMirrored.Rounded.List, "Elegir de la lista", "Funciona sin internet") { step = FoodStep.Pick(Draft(slot = s.slot)) }
                         Way(Icons.Rounded.Replay, "Repetir una comida", "Las que ya anotaste") { step = FoodStep.Repeat(s.slot) }
                     }
                     is FoodStep.Write -> {
                         var text by remember { mutableStateOf("") }
                         Text("¿Qué comiste?", style = MaterialTheme.typography.headlineSmall)
-                        SoftField(text, "Dos marraquetas con palta y un té", "Qué comiste", lines = 4) { text = it.take(300) }
+                        SoftField(text, "Dos tostadas con huevo y un té", "Qué comiste", lines = 4) { text = it.take(300) }
                         PrimaryButton("Identificar", Modifier.fillMaxWidth(), enabled = text.isNotBlank()) { val t = text; guess(s.slot, "") { who -> FoodAi.text(who, t) } }
                     }
                     is FoodStep.Repeat -> {

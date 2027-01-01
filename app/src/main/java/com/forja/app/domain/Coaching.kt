@@ -70,7 +70,7 @@ object Coaching {
             Goal.LOSE_WEIGHT -> out += Advice("La comida manda", "La alimentación pesa mucho en este objetivo. Parte simple: medio plato de verduras en cada comida, y marca cómo comiste para ver tu mes.")
             Goal.MUSCLE -> out += Advice("Proteína", "Incluye proteína en cada comida (huevo, pollo, legumbres, pescado, lácteos). El músculo la necesita para recuperarse y crecer.")
             Goal.TONE -> out += Advice("Constancia", "Tonificar es sumar semanas seguidas. Lo que más ayuda es volver, también después de una pausa.")
-            Goal.ENDURANCE -> out += Advice("Sube de a poco", "Aumenta el tiempo de cardio poco a poco, no de golpe.")
+            Goal.ENDURANCE -> out += Advice("Sube poco a poco", "Aumenta el tiempo de cardio poco a poco, no de golpe.")
             Goal.HEALTH -> out += Advice("Muévete entre días", "En los días sin entrenamiento, camina o usa escaleras: todo suma a tu salud.")
         }
         p.sportPlans.firstOrNull()?.let { sp ->
@@ -80,10 +80,10 @@ object Coaching {
         // 3) Seguridad (siempre se considera)
         if (p.gentleOnly) out += Advice("Con tu médico", "Muéstrale este plan a tu médico antes de empezar y avanza solo con su visto bueno.", important = true)
         if (Condition.DIABETES in p.conditions) out += Advice("Diabetes", "Mide tu glucosa antes y después de entrenar y lleva algo dulce por si baja.", important = true)
-        if (Condition.HYPERTENSION in p.conditions) out += Advice("Presión alta", "Nunca aguantes la respiración haciendo fuerza: bota el aire al empujar.", important = true)
+        if (Condition.HYPERTENSION in p.conditions) out += Advice("Presión alta", "Nunca aguantes la respiración haciendo fuerza: suelta el aire al empujar.", important = true)
         if (Condition.ASTHMA in p.conditions) out += Advice("Asma", "Calentamiento largo y tu inhalador siempre a mano.", important = true)
         if (p.age >= 60) out += Advice("Equilibrio", "A tu edad, el equilibrio previene caídas: los ejercicios a una pierna valen oro.")
-        if (p.bmi() >= 30f) out += Advice("Cuida tus articulaciones", "Partimos con bajo impacto: bicicleta, caminata y fuerza. Los saltos llegan más adelante.")
+        if (p.bmi() >= 30f) out += Advice("Cuida tus articulaciones", "Empezamos con bajo impacto: bicicleta, caminata y fuerza. Los saltos llegan más adelante.")
         return out
     }
 

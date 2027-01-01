@@ -31,8 +31,8 @@ object PudoRules {
     }
 
     private val lines = mapOf(
-        PudoMood.READY to listOf("¿Vamos? Ya calenté", "Me puse el cintillo. Falta que tú vengas", "Hoy tengo ganas de mover fierros", "Las pesas preguntaron por ti"),
-        PudoMood.STRONG to listOf("Una más. Yo te cuento", "Vas bien. No sueltes la técnica", "Respira y dale"),
+        PudoMood.READY to listOf("¿Vamos? Ya calenté", "Me puse la banda. Falta que tú vengas", "Hoy tengo ganas de mover fierros", "Las pesas preguntaron por ti"),
+        PudoMood.STRONG to listOf("Una más. Yo te cuento", "Vas bien. No sueltes la técnica", "Respira y sigue"),
         PudoMood.PROUD to listOf("¡Se pudo! Mira cómo arden", "Eso fue tuyo y de nadie más", "Me tienes saltando", "Mis cachitos no se apagan contigo"),
         PudoMood.WATCH to listOf("Aún alcanzas: 10 minutos", "No es por apurarte, pero miré la hora", "Una versión corta y dormimos tranquilos"),
         PudoMood.MISS to listOf("Se me apagaron los cachitos", "Te guardé el puesto", "Volvamos suave, sin apuro"),

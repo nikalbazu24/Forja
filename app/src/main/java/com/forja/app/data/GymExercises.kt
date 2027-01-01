@@ -4,7 +4,7 @@ package com.forja.app.data
 object GymExercises {
     private fun gym(
         id: String, name: String, pattern: Pattern, primary: List<Muscle>, secondary: List<Muscle> = emptyList(), difficulty: Int = 1,
-        description: String, steps: List<String>, breathing: String = "Bota el aire al hacer la fuerza.", mistakes: List<String>,
+        description: String, steps: List<String>, breathing: String = "Suelta el aire al hacer la fuerza.", mistakes: List<String>,
         safety: String, easier: String = "Menos peso.", harder: String = "Más peso o baja más lento.",
         avoidIf: Set<Condition> = emptySet(), equipment: Equipment = Equipment.GYM, kind: ExKind = ExKind.STRENGTH,
     ) = Exercise(id = id, name = name, kind = kind, pattern = pattern, primary = primary, secondary = secondary, equipment = equipment,
@@ -19,7 +19,7 @@ object GymExercises {
         gym("chest_press", "Press de pecho en máquina", Pattern.PUSH, listOf(Muscle.CHEST), listOf(Muscle.TRICEPS, Muscle.SHOULDERS),
             description = "Empujas los agarres hacia adelante, sentado y con la espalda apoyada.",
             steps = listOf("Ajusta el asiento: los agarres quedan a la altura del pecho.", "Apoya la espalda completa.", "Empuja sin trabar los codos.", "Vuelve lento."),
-            mistakes = listOf("Encoger los hombros.", "Despegar la espalda."), safety = "Parte liviano hasta acomodar el hombro."),
+            mistakes = listOf("Encoger los hombros.", "Despegar la espalda."), safety = "Empieza con poco peso hasta acomodar el hombro."),
         gym("machine_shoulder_press", "Press de hombros en máquina", Pattern.OVERHEAD, listOf(Muscle.SHOULDERS), listOf(Muscle.TRICEPS),
             description = "Empujas los agarres hacia arriba, sentado.",
             steps = listOf("Los agarres parten a la altura de los hombros.", "Espalda apoyada y abdomen firme.", "Sube sin trabar los codos.", "Baja lento."),
@@ -51,7 +51,7 @@ object GymExercises {
         gym("military_press", "Press militar con barra", Pattern.OVERHEAD, listOf(Muscle.SHOULDERS), listOf(Muscle.TRICEPS, Muscle.ABS), difficulty = 2,
             description = "De pie, empujas la barra desde los hombros hasta arriba.",
             steps = listOf("Barra a la altura de las clavículas.", "Glúteos y abdomen apretados.", "Sube en línea recta pasando cerca de la cara.", "Baja controlando."),
-            mistakes = listOf("Arquear la espalda.", "Ayudarte con las piernas."), safety = "Parte con la barra sola.", avoidIf = setOf(Condition.SHOULDER)),
+            mistakes = listOf("Arquear la espalda.", "Ayudarte con las piernas."), safety = "Empieza con la barra sola.", avoidIf = setOf(Condition.SHOULDER)),
         gym("barbell_curl", "Curl de bíceps con barra", Pattern.ARMS, listOf(Muscle.BICEPS), listOf(Muscle.FOREARMS),
             description = "De pie, doblas los codos subiendo la barra.",
             steps = listOf("Manos al ancho de hombros, palmas arriba.", "Codos pegados al cuerpo.", "Sube sin mover el tronco.", "Baja lento."),

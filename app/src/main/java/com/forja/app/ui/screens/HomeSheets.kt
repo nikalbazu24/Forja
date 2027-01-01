@@ -263,7 +263,7 @@ internal fun AdaptSheet(day: DayEntry?, personality: com.forja.app.data.Personal
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("¿Cómo entrenamos hoy?", style = MaterialTheme.typography.headlineMedium)
-            Text(if (mood > 0) com.forja.app.domain.MoodRules.message(mood, personality, name) else "Elige la versión que te acomode. Todas cuentan.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            Text(if (mood > 0) com.forja.app.domain.MoodRules.message(mood, personality, name) else "Elige la versión que prefieras. Todas cuentan.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
             com.forja.app.domain.MoodRules.options(rec).forEach { a -> AdaptOption(a, selected = chosen == a, recommended = mood > 0 && a == rec) { onPick(a); onDismiss() } }
         }
     }
