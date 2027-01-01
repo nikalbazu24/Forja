@@ -1,6 +1,6 @@
 # Pudo, la IA de Forja
 
-Actualizado el 31 de diciembre de 2026. Reemplaza el informe anterior, que describía el cerebro basado en Qwen (sigue en el historial, commit `6a678d9`).
+Actualizado el 1 de enero de 2027. Reemplaza el informe anterior, que describía el cerebro basado en Qwen (sigue en el historial, commit `6a678d9`).
 
 ## Cómo funciona
 
@@ -46,7 +46,9 @@ El de modismos se midió una vez, antes de los últimos ajustes, y después pas�
 
 - Validación cruzada sobre las 5.835 frases base: 85 %. Responde sin preguntar el 92 % de las veces, y ahí acierta el 89 %.
 - Seguridad: `seguridad.tsv` y los casos de riesgo de `pudo.tsv` pasan completos. Las reglas se ajustaron con esas mismas frases, así que no miden lo que pasará con frases nuevas. Por eso el `*4141` está siempre a la vista en el chat.
-- Rutinas: de 630 combinaciones de nivel, objetivo, tiempo y equipo, las 630 ofrecen quitar una serie y 612 ofrecen otro ejercicio. Con el cerebro anterior, 196 ofrecían algún cambio. La prueba automática repite la mitad con la biblioteca completa.
+- Rutinas: de 630 combinaciones de nivel, objetivo, tiempo y equipo, las 630 ofrecen quitar una serie y cambiar un ejercicio. Con el cerebro anterior, 196 ofrecían algún cambio. La prueba automática repite la mitad con la biblioteca completa.
+
+- Nombres de ejercicios: los 719 de la biblioteca se encuentran por su nombre. Las palabras comunes («máquina», «cambio», «termino muerto») ya no llevan a un ejercicio.
 
 Falta probarlo en un teléfono.
 
