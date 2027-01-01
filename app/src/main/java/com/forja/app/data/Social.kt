@@ -612,7 +612,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
 
     companion object {
         /** Cambia cuando cambian las condiciones, y se vuelven a pedir. */
-        private const val TERMS = "2026-12"
+        private const val TERMS = "2027-01"
         private const val CHANNEL = "forja_amigos"
 
         fun notifyInvite(context: Context, i: DuoInvite) {

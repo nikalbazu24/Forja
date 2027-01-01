@@ -189,7 +189,7 @@ private fun TeamHome(nav: NavController) {
     var error by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        runCatching { social.pushStats(); social.refreshAll() }.onFailure { error = it.message }
+        runCatching { social.pushStats(); social.refreshAll() }.onSuccess { error = null }.onFailure { error = problem(it) }
     }
     var invited by remember { mutableStateOf("") }
     LaunchedEffect(com.forja.app.Invite.code) {
@@ -279,7 +279,7 @@ internal fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: 
                 listOf(Triple("vamos", "Bien ahí", e.vamos), Triple("punos", "Otra más", e.punos), Triple("fuego", "Me motivaste", e.fuego)).forEach { (k, label, count) ->
                     val on = k in e.mine
                     Text(
-                        if (count > 0) "$label $count" else label, style = MaterialTheme.typography.labelMedium, color = if (on) accent else Fx.Soft,
+                        if (count > 0) "$label $count" else label, style = MaterialTheme.typography.labelMedium, color = if (on) Fx.Text else Fx.Soft,
                         modifier = Modifier.pressable({ onReact(e.id, k) }).clip(Rx.Control)
                             .background(if (on) accent.copy(alpha = 0.18f) else Fx.Surface2)
                             .border(1.dp, if (on) accent else Fx.Line, Rx.Control).padding(horizontal = 12.dp, vertical = 8.dp),

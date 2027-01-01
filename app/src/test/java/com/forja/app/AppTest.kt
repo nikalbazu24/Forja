@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,7 +101,7 @@ class AppTest {
 
     /** Tras actualizar, las novedades aparecen una vez; a quien recién instala no le aparecen. */
     @Test fun newsOnce() {
-        seed(); assertEquals(1, runBlocking { repo.settings.newsSeen.first() }.coerceAtLeast(1)); runBlocking { repo.settings.setNewsSeen(0) }
+        seed(); assertTrue(runBlocking { repo.settings.newsSeen.first() } >= 2); runBlocking { repo.settings.setNewsSeen(0) }
         show("novedades", act = { rule.waitUntil(15000) { rule.onAllNodesWithText("Entendido").fetchSemanticsNodes().isNotEmpty() }; snap("novedades"); rule.onNodeWithText("Entendido").performClick(); rule.waitUntil(15000) { runBlocking { repo.settings.newsSeen.first() } > 0 } }) { com.forja.app.ui.screens.NewsOnOpen() }
     }
 
@@ -478,9 +479,9 @@ class AppTest {
     @Test fun calisthenicsPages() {
         seed(); runBlocking { repo.settings.saveProfile(repo.profile.first().copy(skills = emptyMap(), conditions = emptySet(), equipment = setOf(Equipment.NONE, Equipment.BAR), style = Style.CALISTHENICS, level = Level.INTERMEDIATE)); repo.generateRoutine() }
         var page by mutableStateOf("home")
-        show("calistenia", c = { val nav = rememberNavController(); key(page) { val (k, id) = (page + "/").split("/"); when (k) {
+        show("calistenia", c = { key(page) { val nav = rememberNavController(); val (k, id) = (page + "/").split("/"); androidx.navigation.compose.NavHost(nav, "t") { composable("workout/{d}?adapt={a}") {}; composable("t") { when (k) {
             "home" -> com.forja.app.ui.screens.CalisthenicsScreen(nav) {}; "escalera" -> com.forja.app.ui.screens.LadderScreen(id, nav) {}; "meta" -> com.forja.app.ui.screens.SkillScreen(id, nav) {}
-            "sesion" -> WorkoutScreen(com.forja.app.data.ForjaRepository.FREE) {}; else -> com.forja.app.ui.screens.CaliRoutineScreen(id, nav) {} } } })
+            "sesion" -> WorkoutScreen(com.forja.app.data.ForjaRepository.FREE) {}; else -> com.forja.app.ui.screens.CaliRoutineScreen(id, nav) {} } } } } })
         rule.onNodeWithText("¿En qué escalón vas?").performClick(); snap("x")
         repeat(8) { rule.onNodeWithContentDescription("Más: Flexiones completas seguidas").performClick() }; repeat(3) { rule.onNodeWithContentDescription("Más: Dominadas seguidas").performScrollTo().performClick() }; snap("calistenia_prueba")
         rule.onNodeWithText("Ubicarme").performScrollTo().performClick(); snap("calistenia_ubicada")
@@ -495,6 +496,7 @@ class AppTest {
         page = "meta/pullup"; snap("meta"); rule.onNodeWithText("Elegir como mi meta").performScrollTo().performClick(); snap("x"); assertEquals("pullup", runBlocking { repo.profile.first() }.skillGoal)
         rule.onNodeWithText("¡Ya me sale!").performScrollTo().performClick(); snap("meta_lograda"); runBlocking { repo.profile.first() }.let { assertEquals("", it.skillGoal); assertTrue("pullup" in it.skillsDone) }
         page = "rutina/parque"; snap("cali_rutina"); rule.onNodeWithText("Ponerla en mi semana").performScrollTo().performClick(); snap("cali_dia")
+       
         rule.onAllNodesWithText("Ahora: ", substring = true).onFirst().performClick(); snap("x"); assertTrue(runBlocking { repo.activeRoutine.first() }!!.days.any { it.title == "Parque completo" })
     }
 

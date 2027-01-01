@@ -61,7 +61,7 @@ private fun Step.name() = exercise?.name ?: id
 private val hasBar: (Profile) -> Boolean = { Equipment.BAR in it.equipment || Equipment.GYM in it.equipment }
 
 @Composable
-private fun Picture(id: String, name: String, size: Dp) = ExerciseAnim(id, name, Modifier.size(size).clip(Rx.Small), paused = true, inset = 3.dp)
+private fun Picture(id: String, name: String, size: Dp, end: Boolean = false) = ExerciseAnim(id, name, Modifier.size(size).clip(Rx.Small), paused = true, inset = 3.dp, end = end)
 
 @Composable
 private fun Meter(part: Float, color: Color = Fx.Ring) = Box(Modifier.fillMaxWidth().height(8.dp).clip(Rx.Round).background(Fx.Surface2)) { Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).fillMaxHeight().clip(Rx.Round).background(color)) }
@@ -144,7 +144,7 @@ private fun Goals(p: Profile, nav: NavController) {
     (rest.sortedBy { if (it.id == p.skillGoal) -1 else it.level.rank } + done).forEach { s ->
         val mine = s.id == p.skillGoal; val ok = s.id in p.skillsDone
         ForjaCard(onClick = { nav.navigate("cali_meta/${s.id}") }, border = if (mine) Fx.Ring else null, padding = PaddingValues(12.dp)) { Row(verticalAlignment = Alignment.CenterVertically) {
-            Picture(s.target, s.name, 76.dp); Spacer(Modifier.width(14.dp))
+            Picture(s.target, s.name, 76.dp, end = true); Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = MaterialTheme.typography.titleMedium)
                 Text(if (ok) "Lograda" else if (mine) "Tu meta ahora" else s.level.label, style = MaterialTheme.typography.bodyMedium, color = if (ok) Fx.Lime else if (mine) Fx.Ember else Fx.Sub)

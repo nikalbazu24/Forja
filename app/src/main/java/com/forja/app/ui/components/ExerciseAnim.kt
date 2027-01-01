@@ -34,11 +34,11 @@ private fun frames(id: String): List<androidx.compose.ui.graphics.ImageBitmap> {
 
 /** Muestra cómo se hace, alternando las dos posiciones. Se puede pausar o ver más lento. */
 @Composable
-fun ExerciseAnim(id: String, name: String, modifier: Modifier = Modifier, paused: Boolean = false, slow: Boolean = false, inset: Dp = 0.dp) {
+fun ExerciseAnim(id: String, name: String, modifier: Modifier = Modifier, paused: Boolean = false, slow: Boolean = false, inset: Dp = 0.dp, end: Boolean = false) {
     val f = frames(id)
     Box(modifier.background(AnimBg).padding(inset).semantics { contentDescription = "Cómo se hace: $name" }, contentAlignment = Alignment.Center) {
         if (f.isEmpty()) return@Box
-        Image(f[0], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Image(if (end) f.last() else f[0], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         if (f.size > 1 && !paused) {
             val period = if (slow) 4400 else 2200
             key(period) {

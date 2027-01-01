@@ -64,6 +64,9 @@ import com.forja.app.ui.theme.Rx
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
+/** El mensaje para mostrar. Salir de la pantalla corta lo que estaba en curso, y eso no es un error. */
+internal fun problem(e: Throwable): String? = if (e is kotlinx.coroutines.CancellationException) null else e.message
+
 /** Colores del grupo: todos aguantan texto blanco encima. */
 val GroupColors = listOf("#D2431B", "#1B669F", "#27694B", "#6B4AA8", "#B02B5E", "#855500")
 private val colorNames = listOf("Rojo brasa", "Azul", "Verde", "Violeta", "Frambuesa", "Mostaza")
@@ -90,7 +93,7 @@ fun GroupScreen(nav: NavController, goToTab: (Int) -> Unit) {
     var join by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(account?.id) {
         social.loadCache(); ready = true
-        if (account != null && SocialApi.enabled) runCatching { social.refreshGroups() }.onFailure { error = it.message }
+        if (account != null && SocialApi.enabled) runCatching { social.refreshGroups() }.onSuccess { error = null }.onFailure { error = problem(it) }
     }
     LaunchedEffect(Invite.group, account?.id) { if (account != null) Invite.group?.let { join = it; Invite.group = null } }
 
@@ -144,7 +147,7 @@ private fun GroupPage(g: TeamGroup, nav: NavController, onError: (String?) -> Un
     var person by remember { mutableStateOf<String?>(null) }
     var settings by remember { mutableStateOf(false) }
     var invite by remember { mutableStateOf(false) }
-    fun run(block: suspend () -> Unit) { scope.launch { runCatching { block() }.onSuccess { onError(null) }.onFailure { onError(it.message) } } }
+    fun run(block: suspend () -> Unit) { scope.launch { runCatching { block() }.onSuccess { onError(null) }.onFailure { onError(problem(it)) } } }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         GroupBadge(g.color, 50.dp); Spacer(Modifier.width(12.dp))
@@ -183,7 +186,8 @@ private fun GroupPage(g: TeamGroup, nav: NavController, onError: (String?) -> Un
                     Text(m.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (m.streak > 0) "Racha de ${GroupRules.days(m.streak)}" else "Por empezar su racha", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
-                Pill(if (m.cheered) "Enviado" else "Dar ánimo", m.cheered) { if (!m.cheered) run { social.cheer(m.id) } }
+                Text(if (m.cheered) "Enviado" else "Dar ánimo", style = MaterialTheme.typography.labelLarge, color = if (m.cheered) Fx.Sub else Fx.OnInk,
+                    modifier = Modifier.pressable({ if (!m.cheered) run { social.cheer(m.id) } }).clip(Rx.Round).background(if (m.cheered) Fx.Surface2 else Fx.Ink).heightIn(min = 46.dp).padding(horizontal = 18.dp).wrapContentHeight())
             }
         }
     }
@@ -207,9 +211,10 @@ private fun GroupPage(g: TeamGroup, nav: NavController, onError: (String?) -> Un
         Column { Text(passTitle, style = MaterialTheme.typography.titleSmall); Text(passText, style = MaterialTheme.typography.bodyMedium, color = Fx.Sub) }
     } }
 
-    if (g.feed.isNotEmpty()) {
+    val feed = g.feed.filter { e -> g.members.any { it.id == e.profileId } }
+    if (feed.isNotEmpty()) {
         Text("Lo que pasa en el grupo", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 6.dp))
-        g.feed.take(12).forEach { e ->
+        feed.take(12).forEach { e ->
             val m = g.members.firstOrNull { it.id == e.profileId } ?: return@forEach
             FeedCard(e, FriendProfile(m.id, name = m.name, color = m.color, photo = m.photo, streak = m.streak), m.me) { id, k -> run { social.reactInGroup(id, k) } }
         }
@@ -265,7 +270,7 @@ private fun Cell(c: Char, color: Color, today: Boolean) {
             else -> Modifier.clip(CircleShape).background(Fx.Surface2).then(if (today) Modifier.border(2.dp, Fx.Ring, CircleShape) else Modifier)
         }),
         contentAlignment = Alignment.Center,
-    ) { if (GroupRules.did(c)) Icon(Icons.Rounded.Check, null, tint = if (color.luminance() > 0.4f) Color(0xFF18181B) else Color.White, modifier = Modifier.size(19.dp)) }
+    ) { if (GroupRules.did(c)) Icon(Icons.Rounded.Check, null, tint = if (color.luminance() > 0.22f) Color(0xFF18181B) else Color.White, modifier = Modifier.size(19.dp)) }
 }
 
 // ─────────────────────────── Hojas ───────────────────────────
@@ -412,10 +417,10 @@ private fun GroupForm(name: String, onName: (String) -> Unit, color: String, onC
     Text("Nombre", style = MaterialTheme.typography.titleSmall)
     SoftField(name, "Por ejemplo, Los de siempre", "Nombre del grupo") { onName(it.take(24)) }
     Text("Color", style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GroupColors.forEachIndexed { i, c ->
             val on = c.equals(color, true)
-            Box(Modifier.semantics { contentDescription = colorNames[i]; selected = on }.pressable({ onColor(c) }).border(3.dp, if (on) Fx.Ink else Color.Transparent, RoundedCornerShape(20.dp)).padding(6.dp)) { GroupBadge(c, 46.dp) }
+            Box(Modifier.semantics { contentDescription = colorNames[i]; selected = on }.pressable({ onColor(c) }).border(3.dp, if (on) Fx.Ink else Color.Transparent, RoundedCornerShape(18.dp)).padding(6.dp)) { GroupBadge(c, 40.dp) }
         }
     }
     Text("¿Cuándo cuenta el día?", style = MaterialTheme.typography.titleSmall)
