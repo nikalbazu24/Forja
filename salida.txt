@@ -1,0 +1,9 @@
+palabras 45000
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 9916.08it/s]
+sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 frase completa 0.72 0.89
+sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 promedio de palabras 0.616 0.811
+varianza 0.9276556
+Loading weights:   0%|          | 0/100 [00:00<?, ?it/s]Loading weights: 100%|██████████| 100/100 [00:00<00:00, 10330.80it/s]
+sentence-transformers/distiluse-base-multilingual-cased-v2 frase completa 0.74 0.913
+sentence-transformers/distiluse-base-multilingual-cased-v2 promedio de palabras 0.652 0.847
+varianza 0.8069681
