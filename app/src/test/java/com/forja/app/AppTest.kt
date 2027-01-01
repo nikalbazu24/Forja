@@ -684,7 +684,8 @@ class AppTest {
         listOf(400f, 850f, 1150f, 1500f, 1850f, 2900f).forEach { t = it; rule.waitForIdle(); captureScreenRoboImage("shots/intro_${it.toInt()}.png") }
     }
     private fun wear(id: String, pick: com.forja.app.domain.ColorPick = com.forja.app.domain.ColorPick(id)) { runBlocking { repo.settings.setColors(pick) }; AppColors.show(pick) }
-    @org.junit.After fun bare() { AppColors.show(com.forja.app.domain.ColorPick()) }
+    /** Cada prueba parte y termina con los colores de siempre. */
+    @org.junit.Before @org.junit.After fun bare() { wear(com.forja.app.domain.Looks.DEFAULT) }
 
     /** Ninguna paleta, lista o propia, puede dejar un texto que cueste leer. */
     @Test fun palettesRead() {
