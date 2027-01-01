@@ -289,7 +289,6 @@ fun SkillScreen(id: String, nav: NavController, onBack: () -> Unit) {
     var party by remember { mutableStateOf(false) }
     val (day, notes) = remember(s, p) { CaliRoutines.fit(s.day(), p) }
     ScreenScaffold(s.name, onBack) {
-        if (party && done) Achieved("¡Lo lograste!", "Queda guardado entre tus metas.", s.done)
         ExerciseAnim(s.target, s.name, Modifier.fillMaxWidth().height(210.dp).clip(Rx.Card), inset = 8.dp)
         Text(s.about, style = MaterialTheme.typography.bodyLarge)
         if (!fits) InfoBox(Calisthenics.ladders.firstNotNullOf { l -> l.steps.firstOrNull { it.id == s.target } }.let { why(it, p) } + ".", color = Fx.Gold, title = "Antes de elegirla")
@@ -308,6 +307,7 @@ fun SkillScreen(id: String, nav: NavController, onBack: () -> Unit) {
         if (mine) Text(if (p.style == Style.CLASSIC) "Es tu meta. Practícala con la sesión de abajo, o elige Calistenia en Mis datos para que tu rutina la incluya." else "Es tu meta. Cuando vuelvas a armar tu rutina, le sumo trabajo para llegar.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
         if (fits && day.main.size >= 2) { Text("Sesión para practicarla", style = MaterialTheme.typography.titleLarge); DayList(day, nav); Notes(notes); StartOrPlace(day, nav) }
         ForjaCard { Text("En qué fijarte", style = MaterialTheme.typography.titleMedium); Points(s.tips) }
+        if (party && done) Achieved("¡Lo lograste!", "Queda guardado entre tus metas.", s.done)
         if (done) TextButton({ scope.launch { repo.setSkillDone(s.id, false) } }, Modifier.fillMaxWidth()) { Text("Quitar de mis logros", color = Fx.Sub) }
         else SecondaryButton("¡Ya me sale!", Modifier.fillMaxWidth(), icon = Icons.Rounded.EmojiEvents) { party = true; scope.launch { repo.setSkillDone(s.id, true) } }
     }
