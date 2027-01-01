@@ -16,7 +16,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "forja_settings")
+private val Context.rawSettings: DataStore<Preferences> by preferencesDataStore(name = "forja_settings")
+private val Context.dataStore: DataStore<Preferences> get() = SafeStore(rawSettings)
 
 val ForjaJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 

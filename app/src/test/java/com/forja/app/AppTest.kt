@@ -922,7 +922,7 @@ class AppTest {
     }) { MainTabs(rememberNavController()) } }
     /** Quien empieza a mirar los ajustes justo mientras se guardan debe ver igual el valor nuevo (falla conocida de DataStore 1.1). */
     @Test fun settingsNeverMissed() = runBlocking {
-        val missed = (1..300).count { n ->
+        val missed = (1..2000).count { n ->
             repo.settings.setWorkout(null)
             val seen = async(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(3000) { repo.settings.workout.first { it?.index == n } } }
             launch(kotlinx.coroutines.Dispatchers.IO) { repeat(n % 7) { Thread.yield() }; repo.settings.setWorkout(com.forja.app.data.WorkoutState(today.toEpochDay(), n)) }
