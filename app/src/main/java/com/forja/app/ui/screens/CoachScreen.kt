@@ -273,11 +273,13 @@ private fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             if (c.messages.isEmpty()) item(key = "titulo") { Text("¿En qué te ayudo${profile?.name?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()}?", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) }
             items(c.messages.size, key = { "mensaje-$it" }) { i -> Bubble(c.messages[i]) }
             if (c.typing) item(key = "escribiendo") { TypingDots() }
-            val left = questions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }
+            // Tras un mensaje de ayuda no se ofrecen preguntas de entrenamiento: quedan solo los teléfonos.
+            val helping = c.messages.lastOrNull()?.let { !it.fromUser && "*4141" in it.text } == true
+            val left = if (helping) emptyList() else questions.filter { q -> c.messages.none { it.fromUser && it.text == q.first } }
             items(left, key = { "pregunta-" + it.first }) { (q, icon, area) ->
                 Row(Modifier.fillMaxWidth().pressable({ send(q) }).clip(Rx.Control).background(Fx.Surface).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Badge(tipIcon(icon), areaColor(area)); Spacer(Modifier.width(14.dp)); Text(q, style = MaterialTheme.typography.titleSmall) }
             }
-            item(key = "ayuda") { HelpLine() }
+            if (!helping) item(key = "ayuda") { HelpLine() }
             if (c.messages.isNotEmpty() && !c.typing) item(key = "borrar") { Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(Fx.Surface).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -858,7 +858,7 @@ class AppTest {
         SafetyEngine.assessMessage("me duele el pecho y siento que me voy a morir").let { assertEquals(SafetyLevel.URGENT, it.level); assertTrue("131" in it.message && "*4141" in it.message) }
         seed(); show("crisis", act = {
             rule.onNodeWithText("Preguntar").performClick(); snap("crisis_inicio")
-            rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput("ya no quiero vivir"); rule.onNodeWithContentDescription("Enviar").performClick(); snap("crisis_aviso")
+            rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput("ya no quiero vivir"); rule.onNodeWithContentDescription("Enviar").performClick(); snap("crisis_aviso"); rule.onNodeWithText("¿Cómo voy?").assertDoesNotExist()
             rule.onNodeWithText("Llamar al *4141").performScrollTo().performClick()
             val call = org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<ForjaApp>()).nextStartedActivity ?: org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
             assertEquals(android.content.Intent.ACTION_DIAL, call.action); assertEquals("*4141", call.data!!.schemeSpecificPart)
