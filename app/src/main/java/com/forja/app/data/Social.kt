@@ -191,6 +191,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val admin = stringPreferencesKey("admin")
         val seenReport = stringPreferencesKey("seen_report")
         val seenInvite = stringPreferencesKey("seen_invite")
+        val fullSync = stringPreferencesKey("full_sync")
         val groups = stringPreferencesKey("groups_cache")
         val groupPhotos = stringPreferencesKey("groups_photos_day")
         val group = stringPreferencesKey("group_open")
@@ -308,7 +309,13 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
     }
 
     /** La invitación, solo la primera vez que se ve: para avisar una sola vez. */
-    suspend fun freshInvite(): DuoInvite? = duoInbox()?.takeIf { it.id.toString() != context.socialStore.data.first()[K.seenInvite] }?.also { i -> context.socialStore.edit { it[K.seenInvite] = i.id.toString() } }
+    suspend fun freshInvite(): DuoInvite? = duoInbox()?.takeIf { it.id > (context.socialStore.data.first()[K.seenInvite]?.toLongOrNull() ?: 0L) }?.also { i -> context.socialStore.edit { it[K.seenInvite] = i.id.toString() } }
+
+    /** Lo que pesa más no hace falta cada 15 minutos: al entrenar se sube al momento. */
+    suspend fun fullSyncDue(now: Long = System.currentTimeMillis()): Boolean {
+        val last = context.socialStore.data.first()[K.fullSync]?.toLongOrNull() ?: 0L
+        return (now - last > 55 * 60_000L).also { if (it) context.socialStore.edit { p -> p[K.fullSync] = now.toString() } }
+    }
 
     suspend fun duoAnswer(invite: DuoInvite, accept: Boolean) {
         SocialApi.rpc("forja_duo_answer", auth(acc()).withArgs("p_duo" to JsonPrimitive(invite.id), "p_accept" to JsonPrimitive(accept)))
@@ -641,10 +648,10 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         fun notifyInvite(context: Context, i: DuoInvite) {
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val pi = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, if (i.plan.done) "compartida/${i.id}" else "inicio"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_mono)
                 .setContentTitle(if (i.plan.done) "${i.from} te compartió su rutina" else "${i.from} te invita a entrenar")
-                .setContentText("${i.title}. Ábrela en Inicio${if (i.plan.done) " o en Amigos" else ""}.")
+                .setContentText(if (i.plan.done) "${i.title}, ${i.plan.main.size} ${if (i.plan.main.size == 1) "ejercicio" else "ejercicios"}. Toca para verla." else "${i.title}. Ábrela en Inicio.")
                 .setLargeIcon(com.forja.app.ui.components.PudoArt.portrait(context, com.forja.app.domain.PudoMood.STRONG))
                 .setContentIntent(pi).setAutoCancel(true).build()
             runCatching { NotificationManagerCompat.from(context).notify(98, n) }
@@ -686,21 +693,21 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         }
 
         fun schedule(context: Context) {
-            val req = PeriodicWorkRequestBuilder<SocialWorker>(30, TimeUnit.MINUTES)
+            val req = PeriodicWorkRequestBuilder<SocialWorker>(15, TimeUnit.MINUTES)   // lo mínimo que permite Android
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("forja_social", ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("forja_social", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
     }
 }
 
-/** Cada 30 minutos: sube tus rachas y revisa si un amigo te mandó ánimo o un duelo. */
+/** Cada 15 minutos mira si te mandaron una rutina, ánimo o un duelo; una vez por hora, además, pone al día tus rachas y grupos. */
 class SocialWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!SocialApi.enabled) return Result.success()
         val social = (applicationContext as ForjaApp).social
         runCatching { social.loadCache() }
-        runCatching { social.pushStats() }
+        runCatching { if (social.fullSyncDue()) social.pushStats() }
         runCatching { social.groupAtRisk(java.time.LocalTime.now().hour)?.let { com.forja.app.work.Reminders.fireGroup(applicationContext, it) } }
         runCatching { SocialRepository.notifyNudges(applicationContext, social.inbox()) }
         runCatching { social.freshInvite()?.let { SocialRepository.notifyInvite(applicationContext, it) } }

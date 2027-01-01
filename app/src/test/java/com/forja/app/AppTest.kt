@@ -397,6 +397,25 @@ class AppTest {
         } finally { com.forja.app.data.SocialApi.transport = null }
     }
 
+    /** Cuando te comparten una rutina llega un aviso, una sola vez, que abre esa rutina. */
+    @Test fun sharedNotice() {
+        val app = ApplicationProvider.getApplicationContext<Context>() as ForjaApp; var id = 41
+        org.robolectric.Shadows.shadowOf(app as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        com.forja.app.data.SocialApi.transport = { fn, _ -> when (fn) { "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""; "forja_me" -> """{"id":"a","name":"Nico"}"""
+            "forja_duo_inbox" -> """{"id":$id,"from":"Cami","title":"Piernas","plan":{"done":true,"main":[{"exerciseId":"squat","sets":3,"reps":10},{"exerciseId":"glute_bridge","sets":3,"reps":12}]}}"""; else -> "[]" } }
+        try { runBlocking {
+            if (app.social.account.first() != null) app.social.deleteAccount(); app.social.register("Nico", "#FF6A2B")
+            val i = app.social.freshInvite(); assertNotNull(i); assertNull(app.social.freshInvite())
+            SocialRepository.notifyInvite(app, i!!)
+            val nm = app.getSystemService(android.app.NotificationManager::class.java)
+            val n = org.robolectric.Shadows.shadowOf(nm).allNotifications.last { it.extras.getCharSequence("android.title").toString().startsWith("Cami") }
+            assertEquals("Cami te compartió su rutina", n.extras.getCharSequence("android.title").toString()); assertEquals("Piernas, 2 ejercicios. Toca para verla.", n.extras.getCharSequence("android.text").toString())
+            assertEquals("compartida/41", org.robolectric.Shadows.shadowOf(n.contentIntent).savedIntent.getStringExtra(com.forja.app.work.DeepLink.EXTRA))
+            id = 42; assertEquals(42L, app.social.freshInvite()?.id); id = 41; assertNull(app.social.freshInvite())
+            assertTrue(app.social.fullSyncDue(10_000_000_000_000)); assertFalse(app.social.fullSyncDue(10_000_000_600_000))
+        } } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+
     /** La imagen de invitación lleva un QR que de verdad se lee y abre el enlace con el código. */
     @Test fun inviteCard() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
