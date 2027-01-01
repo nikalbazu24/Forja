@@ -105,7 +105,7 @@ class AppTest {
 
     /** Elegir calistenia en Mis datos cambia la rutina. */
     @Test fun calisthenicsChoice() {
-        seed(); show("datos_estilo") { com.forja.app.ui.screens.DataScreen {} }
+        seed(); show("datos_estilo") { com.forja.app.ui.screens.ProfileScreen {} }
         rule.onAllNodesWithText("Calistenia").onFirst().performScrollTo().performClick(); snap("datos_calistenia")
     }
 

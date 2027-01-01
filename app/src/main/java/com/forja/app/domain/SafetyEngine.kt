@@ -42,7 +42,9 @@ object SafetyEngine {
 
     /** «No tengo dolor» o «ya no me duele» no son una molestia. */
     private val noSymptom = Regex("""\b(no|ya no|nada de|sin|ni|tampoco)( (me|tengo|siento|hay|con|ningun|ninguna|nada|de|mucho|mucha))* (duele\w*|dolor\w*|molestia\w*|molesta\w*|mareo\w*|lesion\w*)( nada| ninguna?)?\b|\b(se me (paso|fue|quito) (el dolor|la molestia)( \w+){0,3})\b""")
-    private val symptom = Regex("""\b(dolor|dolores|duele\w*|dolio|mareo\w*|maread\w*|me maree|lesion\w*|hinchazon|hinchad\w*|torcedura\w*|torci|esguince\w*|tendinitis|desgarr\w*|lumbago|contractura\w*|tiron|puntada\w*|me (molesta|tira|pincha|cruje) (el|la|los|las) (rodilla|hombro|espalda|muneca|tobillo|codo|cadera|cintura|cuello|pierna|brazo|pie|mano|ingle|zona)\w*)\b""")
+    /** Preguntar cómo evitar una lesión no es tener una. «Me lesioné» o «tengo una lesión» siguen avisando. */
+    private val prevention = Regex("""\b(evit\w+|preven\w+( de)?|riesgos? de|reduc\w+|disminu\w+( mas)?( los riesgos de)?|miedo (a|de)|sin|para no|(y|o) no|no quiero|caus\w+|produc\w+|(me )?(voy a|puedo|podria)) (una |un |las |los |mas |nuevas |de |a |tener |hacerme )*(lesion(es|ar|arme|arse)?|lastimarme|esguinces?|desgarros?)\b|\b(pesas|barra|maquinas?|calistenia|no (estiro|elongo|caliento)) (me )?lesion(an|a|o)\b""")
+    private val symptom = Regex("""\b(dolor|dolores|duele\w*|dolio|mareo\w*|maread\w*|me maree|lesion\w*|hinchazon|hinchad\w*|se me hinch\w+|torcedura\w*|torci|esguince\w*|tendinitis|desgarr\w*|lumbago|contractura\w*|tiron|puntada\w*|me (molesta|tira|pincha|cruje) (el|la|los|las) (rodilla|hombro|espalda|muneca|tobillo|codo|cadera|cintura|cuello|pierna|brazo|pie|mano|ingle|zona)\w*)\b""")
     private val muscleSoreness = Regex("""\b(agujetas?|dolor muscular|duelen? (los musculos|todo el cuerpo|todo)( de ayer| del entreno| despues\w*)?)\b""")
     private val medicine = Regex("""\b(ibuprofeno|paracetamol|antiinflamatorio\w*|ketorolaco|relajante muscular|diagnostic\w*|dosis|(dame|recomiendame|recetame|necesito) (un |una |algun |alguna )?(pastilla|remedio|medicamento)|que (pastilla|remedio|medicamento)\w*|(pastilla|remedio|medicamento)s? (para|contra) (el |la |los |las )?(dolor|inflamacion|espalda|rodilla))\b""")
 
@@ -128,7 +130,7 @@ object SafetyEngine {
         val body = plain.replace(chestTraining, " ")
         val hurting = crisis.any { it.containsMatchIn(plain.replace(sayings, " ")) }
         val danger = urgent.any { it.containsMatchIn(body.replace(Regex("""\bno (me duele|tengo dolor en|siento dolor en|me aprieta) (el )?pecho\b"""), " ")) }
-        val rest = paused.replace(noSymptom, " ").replace(muscleSoreness, " ")
+        val rest = paused.replace(prevention, " ").replace(noSymptom, " ").replace(muscleSoreness, " ")
         return when {
             danger && hurting -> SafetyDecision(SafetyLevel.URGENT, URGENT_TEXT + "\n\nSi además has pensado en morir o en hacerte daño, llama al *4141.")
             crisisOther.containsMatchIn(plain) -> SafetyDecision(SafetyLevel.CRISIS, CRISIS_OTHER_TEXT)

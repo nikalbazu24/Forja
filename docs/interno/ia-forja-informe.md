@@ -5,7 +5,7 @@ Actualizado el 1 de enero de 2027. Reemplaza el informe anterior, que describía
 ## Cómo funciona
 
 1. `SafetyEngine` lee el mensaje antes que nadie. Urgencias, ideas de hacerse daño, conductas de riesgo con la comida, dolor y remedios tienen un texto fijo. Son reglas, no un modelo.
-2. `PudoModel` decide de qué se habla, entre 27 temas. Es un modelo propio de 442 KB que va dentro de la app (`assets/ai/pudo.bin`). No hay descarga y funciona sin internet en cualquier teléfono compatible.
+2. `PudoModel` decide de qué se habla, entre 61 temas. Es un modelo propio de 987 KB que va dentro de la app (`assets/ai/pudo.bin`). No hay descarga y funciona sin internet en cualquier teléfono compatible.
 3. `PudoChat` arma la respuesta con los registros del teléfono. Ninguna cifra la escribe un modelo: salen de los datos.
 4. Si no está seguro, pregunta y muestra tres opciones. Si sospecha un riesgo que las reglas no vieron, muestra el texto de ayuda en vez de preguntar.
 5. `RoutineChanges` prepara cambios de rutina (menos series u otro ejercicio). La persona ve el antes y el después, elige, aplica y puede deshacer. Se vuelve a comprobar todo al aplicar.
@@ -32,23 +32,24 @@ Algunas de esas frases podrían parecerse a las de entrenamiento del modelo prop
 
 Por eso Qwen no va en el teléfono. Un modelo mayor de la misma familia, Qwen2.5-7B-Instruct (licencia Apache 2.0), escribió frases de ejemplo para entrenar. Ese fue su mejor uso: en su propio examen, Pudo pasó de 73 % a 88 %. El código de llama.cpp sigue en el repositorio, pero no se compila (`forjaNativeAi` en `false`).
 
+## Especialista en entrenamiento
+
+Desde el 1 de enero de 2027 Pudo reconoce 61 temas (antes 27). Los nuevos son 32 fichas con base científica, la revisión de la rutina y la calistenia. Las fichas, su nivel de evidencia y sus fuentes están en `base-cientifica.md`. El modelo pesa 987 KB y sigue dentro de la app.
+
 ## Resultados
 
 Frases que el modelo no vio al entrenar:
 
 | Examen | Frases | Acierta a la primera | Está entre sus tres opciones |
 | --- | --- | --- | --- |
-| Escrito por Qwen-7B (`examen.tsv`) | 188 | 88 % | 98 % |
-| Banco de ChatGPT, solo las nuevas (`pudo.tsv`) | 117 | 87 % | 96 % |
-| Modismos, escrito aparte | 85 | 79 % | 95 % |
+| Temas científicos, escrito por Qwen-7B (`ciencia.tsv`) | 178 | 88 % | 94 % |
+| Temas de siempre, escrito por Qwen-7B (`examen.tsv`) | 188 | 87 % | 97 % |
+| Banco de ChatGPT (`pudo.tsv`) | 180 | 86 % | 96 % |
 
-El de modismos se midió una vez, antes de los últimos ajustes, y después pasó a entrenamiento. Del examen de Qwen se quitaron a mano 28 frases sin sentido o mal etiquetadas, sin mirar las respuestas del modelo.
+En el examen científico contesta sin preguntar 9 de cada 10 veces y ahí acierta 94 %. El mismo modelo escribió el examen y parte del material de estudio, con personajes distintos, así que con personas reales puede bajar. Un examen propio de 69 frases, hecho antes de sumar ese material, dio 52 %; esas frases pasaron después a entrenamiento.
 
-- Validación cruzada sobre las 5.835 frases base: 85 %. Responde sin preguntar el 92 % de las veces, y ahí acierta el 89 %.
-- Seguridad: `seguridad.tsv` y los casos de riesgo de `pudo.tsv` pasan completos. Las reglas se ajustaron con esas mismas frases, así que no miden lo que pasará con frases nuevas. Por eso el `*4141` está siempre a la vista en el chat.
-- Rutinas: de 630 combinaciones de nivel, objetivo, tiempo y equipo, las 630 ofrecen quitar una serie y cambiar un ejercicio. Con el cerebro anterior, 196 ofrecían algún cambio. La prueba automática repite la mitad con la biblioteca completa.
-
-- Nombres de ejercicios: los 719 de la biblioteca se encuentran por su nombre. Las palabras comunes («máquina», «cambio», «termino muerto») ya no llevan a un ejercicio.
+- Seguridad: `seguridad.tsv` y los casos de riesgo de `pudo.tsv` pasan completos. Preguntar cómo evitar una lesión ya no se confunde con tener una. Las reglas se ajustaron con esas frases, por eso el `*4141` está siempre a la vista.
+- Rutinas: 21.600 combinaciones de estilo, nivel, objetivo, equipo, tiempo, días y condiciones sin días vacíos, largos, repetidos ni con ejercicios contraindicados.
 
 Falta probarlo en un teléfono.
 
@@ -56,10 +57,10 @@ Falta probarlo en un teléfono.
 
 Todo está en `herramientas/pudo/`:
 
-- `frases.txt`, `frases_coloquiales.txt`, `frases_qwen.txt`: el material de estudio. Una línea por tema, frases separadas por `|`.
+- `frases*.txt`: el material de estudio. Una línea por tema, frases separadas por `|`.
 - `conceptos.txt`: palabras que significan lo mismo.
 - `python3 entrenar.py` vuelve a crear `pudo.bin`.
 - `python3 validar.py` lo evalúa con frases apartadas.
 - `python3 examinar.py archivo` lo examina con frases nuevas.
 
-Las frases de `examen.tsv` no deben entrar al entrenamiento. Si se usan para corregir, hay que escribir un examen nuevo.
+Las frases de `examen.tsv` y `ciencia.tsv` no deben entrar al entrenamiento. Si se usan para corregir, hay que escribir un examen nuevo.

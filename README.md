@@ -15,7 +15,7 @@ Cada cambio en `main` se compila solo y se publica en **Releases** como APK.
 - Reportes: al cerrarse inesperadamente, la app ofrece enviar el error. Llegan a quien administra Forja, en Ajustes, Reportes recibidos.
 
 ### La IA del coach
-Pudo responde con un modelo propio de 442 KB incluido en la app (`domain/ai/`), que reconoce el tema, y con los registros del teléfono. Funciona sin internet y sin descargas. Cómo se entrena y qué resultados tiene: `docs/interno/ia-forja-informe.md`.
+Pudo responde con un modelo propio de 987 KB incluido en la app (`domain/ai/`), que reconoce el tema, y con los registros del teléfono. Funciona sin internet y sin descargas. Cómo se entrena y qué resultados tiene: `docs/interno/ia-forja-informe.md`.
 
 ### Dos versiones, un mismo código
 - `github`: el APK de Releases, que se actualiza solo.

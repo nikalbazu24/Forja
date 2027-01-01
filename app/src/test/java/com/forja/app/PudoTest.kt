@@ -30,7 +30,7 @@ class PudoTest {
 
     /** Frases que el modelo no vio al entrenar. Los bancos los escribieron autores distintos. */
     @Test fun understands() {
-        for ((file, min) in listOf("examen.tsv" to MIN_EXAM, "pudo.tsv" to 0.85)) {
+        for ((file, min) in listOf("examen.tsv" to MIN_EXAM, "pudo.tsv" to 0.85, "ciencia.tsv" to MIN_EXAM)) {
             val l = rows(file).map { it.split('\t') }.filter { (k, _) -> k !in SafetyLevel.entries.map { it.name } }
             val right = l.count { (k, q) -> model.read(q).first().topic == k }; val near = l.count { (k, q) -> model.read(q).take(3).any { it.topic == k } }
             println("AVISO PUDO $file: $right de ${l.size}, entre las 3 primeras $near")
@@ -143,7 +143,7 @@ class PudoTest {
     /** Pudo entiende modismos, pero habla en español neutro. */
     @Test fun speaksNeutral() {
         val local = Regex("""\b(al tiro|altiro|cachai|bac[aá]n|pega|fome|polola?|caleta|porfa|po|wena|guata|once|liviano y anda|hno|bkn|dale|andas|chico|partes|partir|bota el aire|polera)\b""", RegexOption.IGNORE_CASE)
-        (rows("examen.tsv") + rows("pudo.tsv") + Science.facts.map { "x\t${it.question}" }).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
+        (rows("examen.tsv") + rows("pudo.tsv") + rows("ciencia.tsv") + Science.facts.map { "x\t${it.question}" }).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
     }
     private companion object { const val MIN_EXAM = 0.8 }
 }
