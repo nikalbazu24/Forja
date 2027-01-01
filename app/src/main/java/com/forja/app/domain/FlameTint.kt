@@ -31,7 +31,7 @@ object FlameTint {
         val white = BooleanArray(cw * ch) { whites[it] * 100 > cell * cell * 30 }
         val rest = top + (30 * k).toInt()                  // con Pudo apagado no hay llama que teñir, solo el cintillo
         val lowAt = IntArray(cw) { x -> var m = -1; for (q in max(0, x - 4)..min(cw - 1, x + 4)) m = max(m, lows[q]); if (m < 0) rest else m }
-        val near = spread(hot, cw, ch, 5); val line = spread(white, cw, ch, 1)
+        val near = spread(hot, cw, ch, 3, 4); val wide = spread(hot, cw, ch, 6, 6); val line = spread(white, cw, ch, 1, 1)
         val mask = FloatArray(w * bottom)
         for (yy in 0 until bottom) for (xx in left until right) {
             val i = yy * w + xx; val c = px[i]; val a = c ushr 24; if (a < 3) continue
@@ -39,7 +39,9 @@ object FlameTint {
             val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
             val v = max(r, max(g, b)); val m = min(r, min(g, b)); if (v == 0) continue
             val sat = (v - m) / v.toFloat()
-            if (yy < end && near[at] && !(line[at] && yy > low) && (a < 200 || sat > .3f || yy < low)) {
+            // Lo muy intenso es llama aunque quede al borde o pegado al cintillo; lo demás, solo junto a lo amarillo.
+            val full = sat > .74f && (a < 200 || r > 238)
+            if (yy < end && (full && wide[at] || near[at] && !(line[at] && yy > low) && (sat > .3f || yy < low))) {
                 // La llama brilla: su rojo está al tope. El pelo nunca llega ahí.
                 mask[i] = max(((r - 234) / 10f).coerceIn(0f, 1f), if (a < 200) ((sat - .74f) / .08f).coerceIn(0f, 1f) else 0f)
             } else if (line[at] && v > 140 && sat > .22f && yy > low) {
@@ -75,9 +77,10 @@ object FlameTint {
         return if (h < 0) h + 360 else h
     }
 
-    private fun spread(a: BooleanArray, w: Int, h: Int, by: Int): BooleanArray {
+    /** Agranda lo marcado [by] cuadros hacia los lados y arriba, y [down] hacia abajo. */
+    private fun spread(a: BooleanArray, w: Int, h: Int, by: Int, down: Int): BooleanArray {
         val o = BooleanArray(a.size)
-        for (y in 0 until h) for (x in 0 until w) if (a[y * w + x]) for (yy in max(0, y - by)..min(h - 1, y + by)) for (xx in max(0, x - by)..min(w - 1, x + by)) o[yy * w + xx] = true
+        for (y in 0 until h) for (x in 0 until w) if (a[y * w + x]) for (yy in max(0, y - by)..min(h - 1, y + down)) for (xx in max(0, x - by)..min(w - 1, x + by)) o[yy * w + xx] = true
         return o
     }
 }
