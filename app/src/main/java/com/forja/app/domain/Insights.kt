@@ -92,7 +92,7 @@ object Insights {
             append("En las últimas semanas te mueves cerca de ${"%.0f".format(days)} ${if ("%.0f".format(days) == "1") "día" else "días"} por semana")
             if (plan > 0) append(when { days >= plan - 0.3 -> ", justo lo que planificaste. "; days >= plan * 0.6 -> ", bastante cerca de tu plan de $plan. "; else -> ". Tu plan dice $plan: si te queda grande, ajustarlo también es avanzar. " }) else append(". ")
             if (before.size >= 2) { val b = before.average(); if (b > 0) append(when { recent > b * 1.15 -> "Estás sumando más minutos que antes. "; recent < b * 0.7 -> "Vienes con menos minutos que antes; una sesión corta esta semana ayuda a retomar. "; else -> "Tus minutos se mantienen parejos: eso es constancia. " }) }
-            if (now.total >= 150) append("Esta semana ya pasaste los 150 minutos que recomienda la OMS para adultos.")
+            if (now.total >= 150) append("Esta semana ya pasaste los 150 minutos en movimiento.")
         }.trim()
     }
 

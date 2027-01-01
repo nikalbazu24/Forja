@@ -60,7 +60,7 @@ object Coaching {
             )
         }
         if (weeklyMinutes < 150) {
-            out += Advice("Meta de la semana", "La OMS recomienda al menos 150 minutos de actividad a la semana y tu plan suma unos $weeklyMinutes. Una caminata de 20 minutos en tus días libres te deja en la meta.")
+            out += Advice("Meta de la semana", "Tu plan suma unos $weeklyMinutes minutos. La OMS recomienda 150 de cardio moderado a la semana, además de 2 días de fuerza. Una caminata de 20 minutos en tus días libres te acerca a la meta.")
         }
         if (active >= 6) out += Advice("Descansar también es entrenar", "Tienes $active días activos: deja al menos uno de descanso total. Ahí es cuando el músculo se recupera y crece.")
 

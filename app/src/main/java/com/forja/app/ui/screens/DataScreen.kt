@@ -154,10 +154,10 @@ fun ProfileScreen(onBack: () -> Unit) {
                     val weekly = p.gymDays.size * p.minutesPerSession + p.sportPlans.sumOf { it.minutes * it.days.size }
                     Row(Modifier.padding(top = 6.dp)) {
                         Text("$weekly min a la semana", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text(if (weekly >= 150) "Meta OMS cumplida" else "Faltan ${150 - weekly} min", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
+                        Text(if (weekly >= 150) "Buena semana" else "Suma un poco si puedes", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
                     }
                     StepBar(weekly.coerceAtMost(150), 150, color = if (weekly >= 150) Fx.Lime else Fx.Ring)
-                    Text("La OMS recomienda al menos 150 minutos de actividad a la semana.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+                    Text("Para la salud, la OMS recomienda 150 minutos de cardio moderado, como caminar rápido, además de 2 días de fuerza.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
                 }
                 Section("Tu nivel") {
                     Level.entries.forEach { l -> val (icon, color) = levelLook(l); Option(icon, color, l.label, l.sub, p.level == l) { p = p.copy(level = l, split = if (l == Level.BEGINNER) Split.AUTO else p.split) } }

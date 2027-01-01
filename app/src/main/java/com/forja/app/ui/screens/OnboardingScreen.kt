@@ -877,12 +877,12 @@ private fun WeeklyMeter(p: Profile) {
     Column(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row {
             Text("$weekly min a la semana", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(if (weekly >= 150) "¡Meta OMS cumplida!" else "Te faltan ${150 - weekly} min", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
+            Text(if (weekly >= 150) "Buena semana" else "Suma un poco si puedes", style = MaterialTheme.typography.labelMedium, color = if (weekly >= 150) Fx.Lime else Fx.Gold)
         }
         Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Fx.Surface2)) {
             Box(Modifier.fillMaxWidth(progress).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Brush.horizontalGradient(listOf(Fx.Gold, Fx.Ember, Fx.Lime))))
         }
-        Text("La OMS recomienda al menos 150 minutos de actividad a la semana.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+        Text("Para la salud, la OMS recomienda 150 minutos de cardio moderado, como caminar rápido, además de 2 días de fuerza.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
     }
 }
 

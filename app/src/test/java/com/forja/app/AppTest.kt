@@ -106,7 +106,9 @@ class AppTest {
     /** Elegir calistenia en Mis datos cambia la rutina. */
     @Test fun calisthenicsChoice() {
         seed(); show("datos_estilo") { com.forja.app.ui.screens.ProfileScreen {} }
-        rule.onAllNodesWithText("Calistenia").onFirst().performScrollTo().performClick(); snap("datos_calistenia")
+        rule.onAllNodesWithText("Con qué entrenas").onFirst().performScrollTo(); rule.onAllNodesWithText("Calistenia").onFirst().performClick(); snap("datos_calistenia")
+        rule.onAllNodesWithText("Para dominadas y fondos necesitas una barra", substring = true).assertCountEquals(0)   // con gimnasio ya la tienes
+        assertTrue(rule.onAllNodesWithText("Sin cambios").fetchSemanticsNodes().isEmpty())
     }
 
     /** Las imágenes de Pudo están completas y sus animaciones de verdad son animaciones. */
