@@ -69,7 +69,7 @@ class LocalRoutineEngine : RoutineEngine {
                 if (main.size >= 4) break
                 pick(pool, extra, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex -> main += planFor(ex, dose, profile) }
             }
-            if (calisthenics && legScore(t) <= 2) Calisthenics.static(profile, main.map { it.exerciseId })?.let { main += ladderPlan(it, dose.copy(sets = 2), profile) }
+            if (calisthenics && legScore(t) <= 2) Calisthenics.extra(profile, main.map { it.exerciseId })?.let { main += ladderPlan(it, dose.copy(sets = 2), profile) }
             prepFor(profile, pool, main.map { it.exerciseId }, i)?.let { ex -> main += planFor(ex, dose, profile) }
             if (t.cardioMinutes > 0) {
                 pick(pool, Pattern.CARDIO, profile.level, seed = i, exclude = main.map { it.exerciseId })?.let { ex ->

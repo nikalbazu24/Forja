@@ -187,7 +187,7 @@ fun MeScreen(nav: NavController, onBack: (() -> Unit)?) {
             Group {
                 Entry(Icons.Rounded.Person, "Mis datos", "Objetivo, días, nivel, deportes y salud", Fx.Ember) { nav.navigate("profile") }; Hair()
                 Entry(Icons.Rounded.CloudUpload, if (google.email == null) "Iniciar sesión con Google" else "Respaldo con Google", google.email ?: "Para no perder nada si cambias de teléfono", Fx.Sky) { nav.navigate("backup") }; Hair()
-                Entry(Icons.Rounded.Groups, "Equipo", "Tus amigos, sus rachas y ánimos", Fx.Blue) { nav.navigate("team") }; Hair()
+                Entry(Icons.Rounded.Groups, "Amigos", "Sus rachas, ánimos y entrenar juntos", Fx.Blue) { nav.navigate("team") }; Hair()
                 Entry(Icons.Rounded.Watch, "Salud y reloj", "Samsung Health, Garmin y otras", Fx.Lime) { nav.navigate("health") }; Hair()
                 Entry(Icons.Rounded.Straighten, "Medidas", "Peso, contornos y fotos", Fx.Violet) { nav.navigate("measures") }; Hair()
                 Entry(Icons.Rounded.Healing, "Molestias", "Marca la zona y ajusto tu rutina", Fx.Danger) { nav.navigate("injury") }; Hair()

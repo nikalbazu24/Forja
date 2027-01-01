@@ -263,7 +263,7 @@ internal fun ChecklistWorkout(plan: RoutineDay, index: Int, adapt: String, onGui
                     if (canShare && duo?.joined != true) SecondaryButton("Enviar esta rutina a un amigo", Modifier.fillMaxWidth(), icon = Icons.Rounded.Share) { sending = true }
                     if (sending) SendRoutineSheet(com.forja.app.data.SessionEntry(epochDay = repo.today().toEpochDay(), type = com.forja.app.data.SessionType.ROUTINE.name, title = plan.title, minutes = day.estimatedMinutes, effort = 7)) { sending = false }
                     if (canShare) ForjaCard(Modifier.fillMaxWidth()) {
-                        SwitchRow("Compartir con mi equipo", share, "Verán: ${shareText(prs, doneCount, items.size, day.title, showKilos)}") { share = it }
+                        SwitchRow("Contarlo a mis amigos y grupos", share, "Verán: ${shareText(prs, doneCount, items.size, day.title, showKilos)}") { share = it }
                         if (share && prs.any { it.to.weight > 0 }) SwitchRow("Mostrar los kilos", showKilos) { showKilos = it }
                     }
                 }) { minutes, effort, notes, feel ->

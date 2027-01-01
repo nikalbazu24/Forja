@@ -109,15 +109,20 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
             has(m, "dominada", "muscle", "colgar", "pull up", "barra") -> "pull"
             has(m, "parada de manos", "pararme de manos", "pararse de manos", "pino", "handstand", "vertical") -> "handstand"
             has(m, "pistol", "una pierna", "sentadilla") -> "leg"
-            has(m, "front lever", "l sit", "l-sit", "estatic", "dragon") -> "static"
+            has(m, "l sit", "l-sit") -> "lsit"
+            has(m, "front lever", "back lever", "estatic", "dragon") -> "lever"
+            has(m, "planche") -> "planche"
+            has(m, "anilla") -> "rings"
+            has(m, "bandera", "flag", "oblicuo") -> "side"
+            has(m, "pantorrilla", "gemelo") -> "calf"
             has(m, "fondo", "paralela", "dips") -> "dip"
             has(m, "flexion", "lagartija", "push", "plancha") -> "push"
             has(m, "abdom", "core") -> "core"
             else -> null
         }
         if (id == null) return PudoReply(
-            if (p.style == com.forja.app.data.Style.CLASSIC) "En calistenia la fuerza se gana pasando a versiones más difíciles de cada movimiento. Para que arme tu rutina así, ve a Perfil, Mis datos, «Cómo quieres entrenar», y elige Calistenia o Las dos."
-            else "Tu rutina ya es de calistenia. Cada movimiento tiene su escalera: cuando completas la meta en todas las series, toca «Evolucionar» en Entrenar y subes.",
+            if (p.style == com.forja.app.data.Style.CLASSIC) "En calistenia la fuerza se gana pasando a versiones más difíciles de cada movimiento. Para que arme tu rutina así, ve a Perfil, Mis datos, «Cómo quieres entrenar», y elige Calistenia o Las dos. En Entrenar, Calistenia, tienes las escaleras, metas, rutinas listas y guías."
+            else "Tu rutina ya es de calistenia. Cada movimiento tiene su escalera: cuando completas la meta en todas las series, toca «Evolucionar» en Entrenar y subes. En Entrenar, Calistenia, están todas las escaleras, metas, rutinas listas y guías.",
             listOf(Choice("Mis dominadas", "¿En qué escalón voy en dominadas?"), Choice("Mis flexiones", "¿En qué escalón voy en flexiones?"), Choice("Parada de manos", "¿Cómo logro la parada de manos?")))
         val l = com.forja.app.domain.Calisthenics.ladders.first { it.id == id }; val cali = com.forja.app.domain.Calisthenics
         val at = cali.current(l, p); val now = (at downTo 0).map { l.steps[it] }.firstOrNull { cali.canDo(it, p) }
@@ -248,7 +253,7 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
             "TODAY" to Choice("Lo que toca hoy", "¿Qué me toca hoy?"), "PROGRESS" to Choice("Mi progreso", "¿Cómo voy?"), "STREAK" to Choice("Mi racha", "¿Cómo va mi racha?"),
             "RECOVERY" to Choice("Cansancio y descanso", "Estoy cansado, ¿entreno igual?"), "ROUTINE" to Choice("Mi rutina", "¿Cómo es mi rutina?"), "NUTRITION" to Choice("Qué comer", "¿Qué como antes de entrenar?"),
             "MOTIVATION" to Choice("No tengo ganas", "No tengo ganas de entrenar"), "RESTART" to Choice("Volver a entrenar", "Quiero volver a entrenar"), "TECHNIQUE" to Choice("Cómo se hace un ejercicio", "¿Cómo hago bien un ejercicio?"),
-            "SCHEDULE" to Choice("Mis días", "¿Qué días entreno?"), "SOCIAL" to Choice("Mi equipo", "¿Qué ven mis amigos?"), "WIDGETS" to Choice("Widgets", "¿Cómo pongo un widget?"), "ADAPTATION" to Choice("Algo más corto o suave", "Quiero algo más corto hoy"),
+            "SCHEDULE" to Choice("Mis días", "¿Qué días entreno?"), "SOCIAL" to Choice("Amigos y grupos", "¿Qué ven mis amigos?"), "WIDGETS" to Choice("Widgets", "¿Cómo pongo un widget?"), "ADAPTATION" to Choice("Algo más corto o suave", "Quiero algo más corto hoy"),
             "SPORT" to Choice("Mi deporte", "Mis deportes"), "LOAD" to Choice("Cuánto peso usar", "¿Cuánto peso uso?"), "WATER" to Choice("Mi agua", "¿Cuánta agua llevo?"), "SLEEP" to Choice("Mi sueño", "¿Cuánto dormí?"),
             "LESS" to Choice("Quitar series", "Quiero una serie menos"), "SWAP" to Choice("Cambiar un ejercicio", "Cambia un ejercicio"), "ABOUT" to Choice("Qué puedes hacer", "¿Qué puedes hacer?"),
         )

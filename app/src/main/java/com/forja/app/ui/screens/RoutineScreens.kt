@@ -243,6 +243,7 @@ fun RoutineScreen(nav: NavController) {
 
         // Herramientas
         Group {
+            LineRow(Icons.Rounded.SportsGymnastics, "Calistenia", "Escaleras, metas, rutinas listas y guías", Fx.Violet, onClick = { nav.navigate("calistenia") }); Hair()
             LineRow(Icons.Rounded.EditNote, "Editar mi rutina", "Ejercicios, orden, series y descansos", Fx.Ember, onClick = { nav.navigate("routine_edit?day=${slot.index}") }); Hair()
             LineRow(Icons.Rounded.AutoGraph, "Evolucionar", "Reviso tus series y te propongo cambios", Fx.Lime, onClick = { scope.launch { proposal = repo.proposeEvolution() } }); Hair()
             LineRow(Icons.Rounded.MenuBook, "Ejercicios", "Buscar, guardar favoritos y ver la técnica", Fx.Sky, onClick = { nav.navigate("exercises") }); Hair()
@@ -594,10 +595,11 @@ fun WorkoutScreen(dayIndex: Int, adaptation: com.forja.app.domain.Adaptation = c
     var guided by rememberSaveable { mutableStateOf(false) }
     val daySwaps by repo.daySwaps.collectAsState(initial = null)
     val home = planB?.takeIf { it.kind == com.forja.app.domain.PlanB.HOME && it.index == dayIndex }?.home
-    // -1: la rutina que te compartieron hoy.
+    // -1: la rutina que te compartieron hoy. -2: una suelta que elegiste en Calistenia.
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.forja.app.ForjaApp
     val shared by app.social.duo.collectAsState(initial = null)
-    val raw = home ?: if (dayIndex < 0) shared?.plan else plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
+    val free by repo.freeDay.collectAsState(initial = null)
+    val raw = home ?: if (dayIndex == com.forja.app.data.ForjaRepository.FREE) free else if (dayIndex < 0) shared?.plan else plan?.days?.getOrNull(dayIndex); val prof = profile; val hurt = injuries
     if (raw == null || prof == null || hurt == null || planB == null || daySwaps == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Cargando…", color = Fx.Sub) }
         return

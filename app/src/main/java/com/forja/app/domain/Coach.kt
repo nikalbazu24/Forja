@@ -85,7 +85,8 @@ class LocalCoach : CoachEngine {
                 if ((c.checkin?.mood ?: 0) == 0) "Dime en Inicio cómo te sientes y te propongo una versión: completa, express, suave o descanso activo. Todas cuentan."
                 else "Para cómo te sientes hoy, te propongo: ${r.label.lowercase()}. ${r.sub}"
             }
-            CoachTopic.SOCIAL -> "En Equipo ves los avances de tus amigos y ellos ven solo lo que tú compartes. Nunca tu peso, tu salud ni tu ánimo."
+            CoachTopic.SOCIAL -> if ("grupo" in message.lowercase()) "En Grupo creas uno o entras con un código. El día cuenta si entrenan los suficientes, y hay un comodín por semana. El grupo ve tu nombre, tu foto, tu racha y qué días entrenaste. Nunca tu peso, tu salud, tu ánimo ni lo que comes."
+                else "Tus amigos ven tu perfil, tu racha y los entrenamientos que terminas. En Grupo, además, cuidan una racha juntos. Nadie ve tu peso, tu salud ni tu ánimo."
             CoachTopic.WIDGETS -> "Puedes llevar tu racha, tu rutina, tu agua o tu ánimo a la pantalla de inicio del teléfono. Están en Perfil, Ajustes, Widgets."
             CoachTopic.ROUTINE -> c.plan?.let { p ->
                 "Tu plan reparte ${p.days.count { it.sport == null }} días de rutina" + (p.days.count { it.sport != null }.takeIf { it > 0 }?.let { " y $it de deporte" } ?: "") + ". " +
@@ -172,7 +173,7 @@ class LocalCoach : CoachEngine {
                 has("no pude", "hace tiempo", "retomar", "volver a entrenar", "deje de entrenar") -> CoachTopic.RESTART
                 has("como hago", "como se hace", "tecnica") -> CoachTopic.TECHNIQUE
                 has("widget") -> CoachTopic.WIDGETS
-                has("amigos", "mi equipo") -> CoachTopic.SOCIAL
+                has("amigos", "mi equipo", "mi grupo", "un grupo", "racha del grupo") -> CoachTopic.SOCIAL
                 has("express", "version suave", "descanso activo", "adapt", "como me siento") -> CoachTopic.ADAPTATION
                 has("mis deportes", "mi deporte", "dias de deporte") -> CoachTopic.SPORT
                 has("cambiar dia", "cambiar el dia", "lo de hoy", "mover la rutina", "no puedo hoy") -> CoachTopic.SCHEDULE

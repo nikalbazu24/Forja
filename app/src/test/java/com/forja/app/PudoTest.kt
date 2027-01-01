@@ -133,6 +133,30 @@ class PudoTest {
         PlanReview.of(engine.generate(gym.copy(trainingDays = listOf(1, 2, 4, 5), minutesPerSession = 60)), gym).let { assertTrue(it.once.toString(), it.once.isEmpty()) }
     }
 
+    /** Metas, rutinas listas y consejos: todo existe, se puede hacer con lo que dice pedir y respeta la salud. */
+    @Test fun calisthenicsContent() {
+        Calisthenics.ladders.forEach { l -> assertTrue(l.id, l.start.size == 3 && l.start.all { it in l.steps.indices }); l.steps.forEach { assertTrue(it.id, CaliTips.of(it.id).length > 10 && it.from < it.goal) } }
+        val all = Skills.all.map { it.day() } + CaliRoutines.all.map { it.day }
+        all.forEach { d -> (d.warmup + d.main + d.cooldown).forEach { assertNotNull("${d.title} ${it.exerciseId}", ExerciseLibrary.get(it.exerciseId)) }; assertTrue(d.title, d.main.size >= 3 && d.estimatedMinutes in 5..60) }
+        Skills.all.forEach { s -> assertTrue(s.id, Calisthenics.find(s.target) != null && s.needs.all { Calisthenics.find(it.id) != null } && s.ladders.all { Calisthenics.ladder(it) != null }) }
+        val none = Profile(level = Level.ADVANCED, equipment = setOf(Equipment.NONE)); val bar = none.copy(equipment = setOf(Equipment.NONE, Equipment.BAR))
+        CaliRoutines.all.forEach { r -> assertEquals(r.id, emptyList<String>(), CaliRoutines.fit(r.day, if (r.bar) bar else none).second) }
+        for (d in all) for (c in Condition.entries) for (p in listOf(none, bar)) assertTrue("${d.title} $c", CaliRoutines.fit(d, p.copy(conditions = setOf(c))).first.main.none { c in ExerciseLibrary.get(it.exerciseId)!!.avoidIf })
+        assertEquals(mapOf("push" to 1, "handstand" to 0, "pull" to 0), Calisthenics.place(0, 0, null, null, null, 5)); assertEquals(emptyMap<String, Int>(), Calisthenics.place(null, null, null, null, null, null))
+    }
+
+    /** El grupo: lo que se cuenta de cada día y lo que dice la pizarra. */
+    @Test fun groupRules() {
+        val d = LocalDate.of(2027, 1, 1)   // viernes
+        fun e(t: Boolean, rest: Boolean = false) = DayEntry(d.toEpochDay(), trained = t, swappedRest = rest)
+        assertEquals(listOf("y", "m", "r", "x", "r", "r"), listOf(GroupRules.state(e(true), d, listOf(5)), GroupRules.state(null, d, listOf(5)), GroupRules.state(null, d, listOf(1)), GroupRules.state(e(true), d, listOf(1)), GroupRules.state(e(false, true), d, listOf(5)), GroupRules.state(null, d, listOf(5), stopped = true)))
+        fun g(me: Char, trained: Int, need: Int, status: String = "missed", streak: Int = 4) = TeamGroup("g", streak = streak, trained = trained, need = need, status = status, members = listOf(GroupMember("a", me = true, week = "mmmm$me.."), GroupMember("b", "Cami", week = "yyyym.."), GroupMember("c", "Pipe", week = "yyyym..", paused = true)))
+        assertEquals("Falta una persona para que hoy cuente. Puedes ser tú.", GroupRules.line(g('m', 1, 2), d)); assertEquals("Ya sumaste. Faltan 2 personas para que hoy cuente.", GroupRules.line(g('y', 1, 3), d))
+        assertEquals("Hoy el grupo cumplió, y tú sumaste.", GroupRules.line(g('x', 2, 2, "done"), d)); assertEquals(listOf("b"), GroupRules.waiting(g('m', 1, 2), d).map { it.id })
+        assertNotNull(GroupRules.nudgeMe(listOf(g('m', 1, 2)), d)); listOf(g('r', 1, 2), g('m', 2, 2, "done"), g('m', 0, 4), g('m', 1, 2, streak = 0)).forEach { assertNull(GroupRules.nudgeMe(listOf(it), d)) }
+        assertEquals("El comodín salvó el martes", GroupRules.pass(g('m', 1, 2).copy(savedOn = "2026-12-29")).first); assertEquals("Mejor racha: 9 días. Faltan 3 para llegar a 7.", GroupRules.sub(g('m', 1, 2).copy(best = 9)))
+    }
+
     /** Las novedades existen, son claras y están en español neutro. */
     @Test fun news() {
         val l = News.parse(File("src/main/assets/novedades.json").readText())

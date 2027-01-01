@@ -159,6 +159,10 @@ object SocialApi {
     private fun friendly(msg: String) = when {
         "codigo no encontrado" in msg -> "No encontramos ese código. Revísalo e intenta de nuevo."
         "propio codigo" in msg -> "Ese es tu propio código."
+        "grupo no encontrado" in msg -> "No encontramos ese grupo. Revisa el código: quizás lo cambiaron."
+        "grupo lleno" in msg -> "Ese grupo ya tiene 12 personas."
+        "muchos grupos" in msg -> "Puedes estar en 5 grupos a la vez. Sal de uno para entrar a otro."
+        "no estas a cargo" in msg -> "Solo quien está a cargo del grupo puede hacer eso."
         "persona bloqueada" in msg -> "Bloqueaste a esta persona. Desbloquéala en Ajustes, Privacidad y mis datos."
         "muchos reportes" in msg -> "Ya llegaron varios reportes hoy. Prueba mañana."
         "no autorizado" in msg -> "Tu cuenta no es válida en este teléfono. Usa tu código de recuperación."
@@ -186,6 +190,10 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         val admin = stringPreferencesKey("admin")
         val seenReport = stringPreferencesKey("seen_report")
         val seenInvite = stringPreferencesKey("seen_invite")
+        val groups = stringPreferencesKey("groups_cache")
+        val groupPhotos = stringPreferencesKey("groups_photos_day")
+        val group = stringPreferencesKey("group_open")
+        val groupAlert = stringPreferencesKey("group_alert")
     }
 
     // ───────── Cuidar el equipo: condiciones, bloquear, reportar y borrar ─────────
@@ -238,7 +246,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
     suspend fun deleteAccount() {
         SocialApi.rpc("forja_delete_account", auth(acc()))
         context.socialStore.edit { it.clear() }
-        _me.value = null; _friends.value = emptyList(); _feed.value = emptyList(); _duels.value = emptySet()
+        _me.value = null; _friends.value = emptyList(); _feed.value = emptyList(); _duels.value = emptySet(); _groups.value = null
         repo.onChanged?.invoke()
     }
 
@@ -317,14 +325,14 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
 
     /** Copia de todo lo guardado (para el respaldo con Google). */
     suspend fun exportPrefs(): Map<String, String> = context.socialStore.data.first().asMap()
-        .filterKeys { it.name != K.me.name && it.name != K.friends.name }
+        .filterKeys { it.name !in setOf(K.me.name, K.friends.name, K.groups.name, K.groupPhotos.name, K.groupAlert.name) }
         .mapKeys { it.key.name }.mapValues { it.value.toString() }
 
     suspend fun importPrefs(m: Map<String, String>) {
         context.socialStore.edit { p ->
             m.forEach { (k, v) -> if (k == K.pact.name) p[K.pact] = v.toIntOrNull() ?: 0 else p[stringPreferencesKey(k)] = v }
         }
-        _me.value = null
+        _me.value = null; _groups.value = null
     }
 
     val account: Flow<Account?> = context.socialStore.data.map { p ->
@@ -350,6 +358,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
     suspend fun loadCache() {
         val p = context.socialStore.data.first()
         p[K.me]?.let { runCatching { _me.value = ForjaJson.decodeFromString(FriendProfile.serializer(), it) } }
+        if (_groups.value == null) p[K.groups]?.let { runCatching { _groups.value = ForjaJson.decodeFromString(ListSerializer(TeamGroup.serializer()), it) } }
         p[K.friends]?.let { runCatching { _friends.value = ForjaJson.decodeFromString(ListSerializer(FriendProfile.serializer()), it) } }
     }
 
@@ -429,6 +438,92 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         if (kind == "duelo") _duels.value = _duels.value + to
     }
 
+    // ───────── Grupos ─────────
+
+    private val _groups = MutableStateFlow<List<TeamGroup>?>(null)
+    /** Tus grupos; null mientras no se han leído nunca. */
+    val groups: StateFlow<List<TeamGroup>?> = _groups
+    /** El grupo que estabas mirando. */
+    val openGroup: Flow<String> = context.socialStore.data.map { it[K.group].orEmpty() }
+    suspend fun openGroup(id: String) { context.socialStore.edit { it[K.group] = id } }
+
+    /** Tus últimas dos semanas, día por día: entrenaste, descansabas o te tocaba. Es todo lo que el grupo recibe. */
+    private suspend fun pushDays() {
+        val p = repo.profile.first(); val t = repo.today(); val from = t.minusDays(13)
+        val days = repo.daysBetween(from, t).first().associateBy { it.epochDay }
+        val stop = repo.activeInjuries.first().filter { com.forja.app.domain.InjuryRules.stopsAll(listOf(it)) }.minOfOrNull { it.day }
+        val states = buildJsonObject {
+            (0L..13L).map { from.plusDays(it) }.forEach { d -> put(d.toString(), com.forja.app.domain.GroupRules.state(days[d.toEpochDay()], d, p.activeDays, stop != null && d.toEpochDay() >= stop)) }
+        }
+        SocialApi.rpc("forja_days", auth(acc()).withArgs("p_plan" to buildJsonArray { p.activeDays.forEach { add(JsonPrimitive(it)) } }, "p_days" to states))
+    }
+
+    /** Sube tus días y trae los grupos. Las fotos viajan una vez al día o cuando llega alguien nuevo. */
+    suspend fun refreshGroups() {
+        val a = account.first() ?: return
+        if (_groups.value == null) loadCache()
+        val old = _groups.value.orEmpty(); val day = repo.today().toString()
+        suspend fun ask(photos: Boolean) = ForjaJson.decodeFromString(ListSerializer(TeamGroup.serializer()),
+            SocialApi.rpc("forja_groups", auth(a).withArgs("p_day" to JsonPrimitive(day), "p_photos" to JsonPrimitive(photos))).takeIf { it != "null" } ?: "[]")
+        if (old.isNotEmpty()) pushDays()
+        val known = old.flatMap { it.members }.associateBy { it.id }
+        val withPhotos = known.isEmpty() || context.socialStore.data.first()[K.groupPhotos] != day
+        var list = ask(withPhotos); var fresh = withPhotos
+        if (!withPhotos && list.any { g -> g.members.any { it.id !in known } }) { list = ask(true); fresh = true }
+        if (!fresh) list = list.map { g -> g.copy(members = g.members.map { m -> if (m.blocked) m else m.copy(photo = known[m.id]?.photo.orEmpty()) }) }
+        _groups.value = list
+        context.socialStore.edit { it[K.groups] = ForjaJson.encodeToString(ListSerializer(TeamGroup.serializer()), list); if (fresh) it[K.groupPhotos] = day }
+    }
+
+    private suspend fun entered(res: String): String {
+        val id = res.trim().trim('"'); openGroup(id)
+        runCatching { pushStats(); pushDays() }
+        context.socialStore.edit { it.remove(K.groupPhotos) }
+        refreshGroups()
+        return id
+    }
+
+    suspend fun createGroup(name: String, color: String, rule: String): String = entered(SocialApi.rpc("forja_group_create",
+        auth(acc()).withArgs("p_name" to JsonPrimitive(name), "p_color" to JsonPrimitive(color), "p_rule" to JsonPrimitive(rule), "p_day" to JsonPrimitive(repo.today().toString()))))
+
+    suspend fun joinGroup(code: String): String = entered(SocialApi.rpc("forja_group_join", auth(acc()).withArgs("p_code" to JsonPrimitive(code), "p_day" to JsonPrimitive(repo.today().toString()))))
+
+    /** Solo quien está a cargo. Una meta de 0 vuelve a la automática. */
+    suspend fun editGroup(id: String, name: String, color: String, rule: String, goal: Int) {
+        SocialApi.rpc("forja_group_edit", auth(acc()).withArgs("p_group" to JsonPrimitive(id), "p_name" to JsonPrimitive(name), "p_color" to JsonPrimitive(color), "p_rule" to JsonPrimitive(rule), "p_goal" to JsonPrimitive(goal)))
+        refreshGroups()
+    }
+
+    /** Te vas tú o, si estás a cargo, sacas a [member]. */
+    suspend fun leaveGroup(id: String, member: String? = null) {
+        val body = auth(acc()).withArgs("p_group" to JsonPrimitive(id))
+        SocialApi.rpc("forja_group_leave", if (member == null) body else body.withArgs("p_member" to JsonPrimitive(member)))
+        refreshGroups()
+    }
+
+    suspend fun cheer(memberId: String) {
+        nudge(memberId, "animo")
+        _groups.value = _groups.value?.map { g -> g.copy(members = g.members.map { if (it.id == memberId) it.copy(cheered = true) else it }) }
+    }
+
+    suspend fun reactInGroup(eventId: Long, kind: String) {
+        fun FeedEvent.flip(): FeedEvent {
+            val on = kind !in mine; val n = if (on) 1 else -1
+            return copy(mine = if (on) mine + kind else mine - kind, vamos = vamos + if (kind == "vamos") n else 0, punos = punos + if (kind == "punos") n else 0, fuego = fuego + if (kind == "fuego") n else 0)
+        }
+        fun turn() { _groups.value = _groups.value?.map { g -> g.copy(feed = g.feed.map { if (it.id == eventId) it.flip() else it }) } }
+        turn()
+        runCatching { SocialApi.rpc("forja_react", auth(acc()).withArgs("p_event" to JsonPrimitive(eventId), "p_kind" to JsonPrimitive(kind))) }.onFailure { turn(); throw it }
+    }
+
+    /** El aviso de la tarde: como mucho uno al día, y solo si tu entrenamiento puede cambiar el resultado. */
+    suspend fun groupAtRisk(hour: Int): TeamGroup? {
+        val day = repo.today()
+        if (hour !in 18..21 || context.socialStore.data.first()[K.groupAlert] == day.toString()) return null
+        if (!repo.settings.reminders.first() || "GROUP" in repo.settings.alerts.first().off) return null
+        return com.forja.app.domain.GroupRules.nudgeMe(_groups.value.orEmpty(), day)?.also { context.socialStore.edit { it[K.groupAlert] = day.toString() } }
+    }
+
     suspend fun inbox(): List<Nudge> {
         val a = account.first() ?: return emptyList()
         val res = SocialApi.rpc("forja_inbox", auth(a))
@@ -489,6 +584,7 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
         } else events.forEach { (kind, text) ->
             SocialApi.rpc("forja_push_stats", auth(a).withArgs("p_stats" to stats, "p_event_kind" to JsonPrimitive(kind), "p_event_text" to JsonPrimitive(text)))
         }
+        if (!_groups.value.isNullOrEmpty()) runCatching { refreshGroups() }
     }
 
     private fun stationFor(last: SessionEntry?, adaptation: String): String {
@@ -551,10 +647,10 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
             ) return
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Amigos", NotificationManager.IMPORTANCE_DEFAULT))
-            val pi = PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val pi = PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java).putExtra(com.forja.app.work.DeepLink.EXTRA, "grupo"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             nudges.forEach { n ->
                 val text = if (n.kind == "duelo") "${n.from} te retó a un duelo: ¿quién suma más días activos esta semana?"
-                else "${n.from} te manda ánimo: ¡vamos, que tu racha te espera!"
+                else "${n.from} te manda ánimo para hoy."
                 val notification = NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_launcher_mono)
                     .setContentTitle(if (n.kind == "duelo") "¡Duelo!" else "¡Ánimo!")
@@ -580,7 +676,9 @@ class SocialWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         if (!SocialApi.enabled) return Result.success()
         val social = (applicationContext as ForjaApp).social
+        runCatching { social.loadCache() }
         runCatching { social.pushStats() }
+        runCatching { social.groupAtRisk(java.time.LocalTime.now().hour)?.let { com.forja.app.work.Reminders.fireGroup(applicationContext, it) } }
         runCatching { SocialRepository.notifyNudges(applicationContext, social.inbox()) }
         runCatching { social.freshInvite()?.let { SocialRepository.notifyInvite(applicationContext, it) } }
         runCatching { SocialRepository.notifyReports(applicationContext, social.freshReports()) }

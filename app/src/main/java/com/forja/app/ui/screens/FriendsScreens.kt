@@ -119,7 +119,7 @@ fun FriendsScreen(nav: NavController) {
 }
 
 @Composable
-private fun JoinView() {
+internal fun JoinView(title: String = "Entrena con tus amigos", text: String = "Crea tu perfil, agrega amigos con un código y cuiden sus rachas juntos.") {
     val social = social()
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
@@ -135,15 +135,16 @@ private fun JoinView() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Entrena con tus amigos", style = MaterialTheme.typography.headlineLarge)
+        Text(title, style = MaterialTheme.typography.headlineLarge)
         com.forja.app.Invite.code?.let { InfoBox("Te invitaron con el código $it. Crea tu perfil y lo agregamos enseguida.", color = Fx.Lime, title = "Invitación") }
-        Text("Crea tu perfil, agrega amigos con un código y cargan la barra juntos cada día.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
-        Barbell(listOf(ProfileColors[0] to true, ProfileColors[1] to true, ProfileColors[2] to true, ProfileColors[3] to false))
+        com.forja.app.Invite.group?.let { InfoBox("Te invitaron al grupo $it. Crea tu perfil y entras enseguida.", color = Fx.Lime, title = "Invitación") }
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+        if (com.forja.app.Invite.group == null) Barbell(listOf(ProfileColors[0] to true, ProfileColors[1] to true, ProfileColors[2] to true, ProfileColors[3] to false))
         if (!recovering) {
             OutlinedTextField(name, { name = it.take(30) }, label = { Text("Tu nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors)
             Text("Tu color", style = MaterialTheme.typography.titleSmall)
             ColorPicker(color) { color = it }
-            InfoBox("Tus amigos verán tu nombre, foto, rachas, días activos, deportes y gustos. Nunca tu peso, salud, ánimo ni tu chequeo diario.", color = Fx.Lime, title = "Privacidad")
+            InfoBox("Tus amigos verán tu nombre, foto, rachas, días activos, deportes y gustos. Tus grupos, tu nombre, foto, racha y qué días entrenaste. Nunca tu peso, salud, ánimo ni tu chequeo diario.", color = Fx.Lime, title = "Privacidad")
             TermsCheck(terms) { terms = it }
             PrimaryButton(if (busy) "Creando…" else "Crear mi perfil", Modifier.fillMaxWidth(), enabled = !busy && terms && name.isNotBlank()) {
                 busy = true; error = null
@@ -166,7 +167,7 @@ private fun JoinView() {
 }
 
 @Composable
-private fun ColorPicker(selected: String, onPick: (String) -> Unit) {
+internal fun ColorPicker(selected: String, onPick: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ProfileColors.forEach { c ->
             Box(
@@ -196,32 +197,16 @@ private fun TeamHome(nav: NavController) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val teamName by social.teamName.collectAsState(initial = "Los Brasas")
-            var rename by remember { mutableStateOf(false) }
-            Box(Modifier.size(48.dp).clip(Rx.Small).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Fx.Gold, Fx.Magenta))), contentAlignment = Alignment.Center) {
-                Icon(androidx.compose.material.icons.Icons.Rounded.LocalFireDepartment, null, tint = Fx.Bg, modifier = Modifier.size(28.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f).pressable({ rename = true })) {
-                Text("TU EQUIPO  ✎", style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
-                Text(teamName, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Column(Modifier.weight(1f)) {
+                Text(if (friends.size == 1) "1 amigo" else "${friends.size} amigos", style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+                Text("Para cuidar una racha juntos, entra a Grupo", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             }
             TextButton({ showAdd = true }) {
                 Icon(Icons.Rounded.PersonAdd, null, tint = Fx.Ember); Spacer(Modifier.width(6.dp)); Text("Invitar", color = Fx.Ember)
             }
-            if (rename) {
-                var n by remember { mutableStateOf(teamName) }
-                AlertDialog(
-                    onDismissRequest = { rename = false },
-                    title = { Text("Nombre de tu equipo") },
-                    text = { OutlinedTextField(n, { n = it.take(24) }, singleLine = true, colors = fieldColors) },
-                    confirmButton = { TextButton({ rename = false; scope.launch { social.setTeamName(n.trim().ifBlank { "Los Brasas" }) } }) { Text("Guardar", color = Fx.Ember) } },
-                    dismissButton = { TextButton({ rename = false }) { Text("Cancelar", color = Fx.Sub) } },
-                )
-            }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Equipo", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            Pill("Amigos", tab == 0, Modifier.weight(1f)) { tab = 0 }
             Pill("Mi perfil", tab == 1, Modifier.weight(1f)) { tab = 1 }
         }
         AnimatedContent(tab, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, label = "friends", modifier = Modifier.weight(1f)) { t ->
@@ -245,9 +230,6 @@ private fun TeamTab(
     onAdd: () -> Unit, onReact: (Long, String) -> Unit, onNudge: (String) -> Unit,
 ) {
     val team = listOfNotNull(me) + friends
-    val social = social()
-    val scope = rememberCoroutineScope()
-    val pact by social.pact.collectAsState(initial = 0)
     var quick by remember { mutableStateOf<FriendProfile?>(null) }
     var cheerMsg by remember { mutableStateOf<String?>(null) }
     GymCard(team, me?.id, onOpen = { quick = it }, onCheerBench = {
@@ -259,14 +241,13 @@ private fun TeamTab(
     if (friends.isEmpty()) {
         ForjaCard(onClick = onAdd, border = Fx.Ember) {
             Text("Agrega a tu primer amigo", style = MaterialTheme.typography.titleLarge)
-            Text("Comparte tu enlace: abre Forja y te agrega enseguida. Con amigos se activan tu Spotter, el Pacto del equipo y las fichas.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Text("Comparte tu enlace: abre Forja y te agrega enseguida. Después pueden entrenar juntos, darse ánimo y armar un grupo.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
         }
         return
     }
     val spotter = spotterFor(me, friends)
     if (me != null && spotter != null) SpotterCard(me, spotter) { nav.navigate("friend/${spotter.id}") }
-    PactCard(team, pact) { scope.launch { social.setPact(pact + 1) } }
-    SectionTitle("Fichas del equipo")
+    SectionTitle("Sus fichas")
     TeamCards(team, me?.id) { quick = it }
     quick?.let { f ->
         QuickFriendSheet(f, isMe = f.id == me?.id, onDismiss = { quick = null },
@@ -275,7 +256,7 @@ private fun TeamTab(
     }
     // Actividad
     if (feed.isNotEmpty()) {
-        SectionTitle("Lo que pasa en el equipo")
+        SectionTitle("Lo que han hecho")
         feed.forEach { e ->
             val who = team.firstOrNull { it.id == e.profileId } ?: return@forEach
             FeedCard(e, who, isMe = who.id == me?.id, onReact = onReact)
@@ -284,7 +265,7 @@ private fun TeamTab(
 }
 
 @Composable
-private fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (Long, String) -> Unit) {
+internal fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (Long, String) -> Unit) {
     val accent = parseColor(who.color)
     Row(Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Surface)) {
         Box(Modifier.width(4.dp).height(118.dp).background(accent))
@@ -295,10 +276,10 @@ private fun FeedCard(e: FeedEvent, who: FriendProfile, isMe: Boolean, onReact: (
                 Text((if (isMe) "Tú " else "${who.name} ") + e.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(Triple("vamos", "¡Una más!", e.vamos), Triple("punos", "Te spoteo", e.punos), Triple("fuego", "Pump 🔥", e.fuego)).forEach { (k, label, count) ->
+                listOf(Triple("vamos", "Bien ahí", e.vamos), Triple("punos", "Otra más", e.punos), Triple("fuego", "Me motivaste", e.fuego)).forEach { (k, label, count) ->
                     val on = k in e.mine
                     Text(
-                        "$label $count", style = MaterialTheme.typography.labelMedium, color = if (on) accent else Fx.Soft,
+                        if (count > 0) "$label $count" else label, style = MaterialTheme.typography.labelMedium, color = if (on) accent else Fx.Soft,
                         modifier = Modifier.pressable({ onReact(e.id, k) }).clip(Rx.Control)
                             .background(if (on) accent.copy(alpha = 0.18f) else Fx.Surface2)
                             .border(1.dp, if (on) accent else Fx.Line, Rx.Control).padding(horizontal = 12.dp, vertical = 8.dp),

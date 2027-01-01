@@ -49,6 +49,7 @@ class Settings(private val context: Context) {
         val theme = stringPreferencesKey("theme_mode")
         val favorites = stringPreferencesKey("favorite_exercises")
         val workout = stringPreferencesKey("workout_state")
+        val free = stringPreferencesKey("free_day")
         val seenAch = stringPreferencesKey("seen_achievements")
         val look = stringPreferencesKey("profile_look")
         val intro = booleanPreferencesKey("intro_on")
@@ -159,6 +160,9 @@ class Settings(private val context: Context) {
     }
     val workout: Flow<WorkoutState?> = ds.data.map { p -> p[K.workout]?.takeIf { it.isNotBlank() }?.let { runCatching { ForjaJson.decodeFromString<WorkoutState>(it) }.getOrNull() } }
     suspend fun setWorkout(w: WorkoutState?) = ds.edit { p -> if (w == null) p.remove(K.workout) else p[K.workout] = ForjaJson.encodeToString(w) }
+    /** Una rutina suelta para hacer hoy, fuera de tu plan (calistenia). */
+    val freeDay: Flow<RoutineDay?> = ds.data.map { p -> p[K.free]?.let { runCatching { ForjaJson.decodeFromString<RoutineDay>(it) }.getOrNull() } }
+    suspend fun setFreeDay(d: RoutineDay) = ds.edit { it[K.free] = ForjaJson.encodeToString(d) }
     /** null = primera vez que se calculan (los que ya tenías no se celebran todos juntos). */
     val seenAchievements: Flow<Set<String>?> = ds.data.map { p -> p[K.seenAch]?.split(",")?.filter { it.isNotBlank() }?.toSet() }
     suspend fun setSeenAchievements(ids: Set<String>) = ds.edit { it[K.seenAch] = ids.joinToString(",") }

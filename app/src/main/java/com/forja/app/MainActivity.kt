@@ -52,10 +52,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val repo = (application as ForjaApp).repo
-        Invite.parse(intent?.data)?.let { Invite.code = it }
+        Invite.parseGroup(intent?.data)?.let { Invite.group = it } ?: Invite.parse(intent?.data)?.let { Invite.code = it }
         if (savedInstanceState == null) intent?.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
         // La entrada se ve al abrir la app desde cero, no al llegar por un aviso o una invitación.
-        if (firstOpen && savedInstanceState == null && com.forja.app.work.DeepLink.route == null && Invite.code == null) com.forja.app.ui.screens.IntroState.pending = true
+        if (firstOpen && savedInstanceState == null && com.forja.app.work.DeepLink.route == null && Invite.code == null && Invite.group == null) com.forja.app.ui.screens.IntroState.pending = true
         firstOpen = false
         setContent {
             val theme by repo.settings.theme.collectAsState(initial = null)
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        Invite.parse(intent.data)?.let { Invite.code = it }
+        Invite.parseGroup(intent.data)?.let { Invite.group = it } ?: Invite.parse(intent.data)?.let { Invite.code = it }
         intent.getStringExtra(com.forja.app.work.DeepLink.EXTRA)?.let { com.forja.app.work.DeepLink.route = it }
     }
 }
@@ -116,6 +116,7 @@ private fun AppNav() {
             "hoy" -> repo.todayRoute()
             "corta" -> repo.todayRoute(express = true)
             "inicio" -> { com.forja.app.work.DeepLink.tab = 0; null }
+            "grupo" -> { com.forja.app.work.DeepLink.tab = 5; null }
             "comida", "cambiar" -> { com.forja.app.ui.screens.SessionFlags.openOnHome = asked; null }
             else -> asked
         }
@@ -172,6 +173,11 @@ private fun AppNav() {
             com.forja.app.ui.screens.RoutineEditScreen(it.arguments?.getInt("day") ?: -1, nav) { nav.popBackStack() }
         }
         composable("team") { com.forja.app.ui.screens.TeamScreen(nav) { nav.popBackStack() } }
+        composable("group_new") { com.forja.app.ui.screens.GroupNewScreen { nav.popBackStack() } }
+        composable("calistenia") { com.forja.app.ui.screens.CalisthenicsScreen(nav) { nav.popBackStack() } }
+        composable("escalera/{id}") { com.forja.app.ui.screens.LadderScreen(it.arguments?.getString("id").orEmpty(), nav) { nav.popBackStack() } }
+        composable("cali_rutina/{id}") { com.forja.app.ui.screens.CaliRoutineScreen(it.arguments?.getString("id").orEmpty(), nav) { nav.popBackStack() } }
+        composable("cali_meta/{id}") { com.forja.app.ui.screens.SkillScreen(it.arguments?.getString("id").orEmpty(), nav) { nav.popBackStack() } }
         composable("me") { com.forja.app.ui.screens.MeScreen(nav) { nav.popBackStack() } }
         composable("measures?add={add}", arguments = listOf(navArgument("add") { type = NavType.BoolType; defaultValue = false })) {
             com.forja.app.ui.screens.MeasuresScreen(it.arguments?.getBoolean("add") == true) { nav.popBackStack() }

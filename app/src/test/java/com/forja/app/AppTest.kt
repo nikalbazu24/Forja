@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -396,6 +397,105 @@ class AppTest {
         val read = com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(b.width, b.height, px))))
         assertEquals("https://nikalbazu24.github.io/Forja/amigo/?c=FORJA-7K2P", read.text)
         assertEquals("FORJA-7K2P", com.forja.app.Invite.parse(android.net.Uri.parse(read.text + "&t=play")))
+    }
+
+    /** Un grupo de verdad: la pizarra, dar ánimo, reaccionar, invitar, ajustar y salir. Lo que se sube es solo el estado de cada día. */
+    @Test fun groups() {
+        seed(); val calls = mutableListOf<Pair<String, String>>(); val dx = today.dayOfWeek.value - 1
+        fun week(on: Set<Int>, rest: Set<Int>, now: Char) = (0..6).joinToString("") { i -> if (i == dx) "$now" else if (i in rest) "r" else if (i > dx) "." else if (i in on) "y" else "m" }
+        fun m(id: String, n: String, c: String, s: Int, w: String, x: String = "") = """{"id":"$id","name":"$n","color":"$c","streak":$s,"week":"$w"$x}"""
+        fun group(mine: Boolean, me: Char, solo: Boolean = false) = """{"id":"g1","code":"GRUPO-7K2QXM","name":"Los de siempre","color":"#1B669F","rule":"half","goal":20,"goal_auto":true,"mine":$mine,"streak":18,"best":24,"saved_on":null,"status":"${if (me == 'y') "done" else "missed"}","trained":${if (me == 'y') 3 else 2},"need":3,"week_total":11,"last_total":17,"members":[${
+            (listOf(m("a", "Nico", "#FF6A2B", 12, week(setOf(0, 1, 3), setOf(2, 6), me), ""","me":true,"owner":$mine""")) + if (solo) emptyList() else listOf(m("b", "Cami", "#5DA9FF", 21, week(setOf(0, 2, 3), setOf(1, 5), 'y')), m("c", "Pipe", "#9BE15D", 5, week(setOf(1, 2), setOf(0, 3), 'm')),
+                m("d", "Valentina Andrea", "#B78CFF", 34, week(setOf(0, 1, 2), setOf(3), 'y')), m("e", "Diego", "#FF4F9A", 0, week(emptySet(), setOf(1, 6), 'm'), ""","paused":true"""))).joinToString(",")}],"feed":[{"id":5,"profile_id":"d","kind":"skill","text":"logró su primera dominada.","created_at":"2027-01-01T12:00:00Z","vamos":2,"fuego":1,"mine":["vamos"]},{"id":4,"profile_id":"b","kind":"train","text":"completó Tren superior · 52 min.","created_at":"2027-01-01T11:00:00Z"}]}"""
+        var list = "[]"
+        com.forja.app.data.SocialApi.transport = { fn, body ->
+            synchronized(calls) { calls.add(fn to body.toString()) }
+            when (fn) {
+                "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""
+                "forja_me" -> """{"id":"a","code":"FORJA-AAAA","name":"Nico"}"""
+                "forja_group_create" -> { list = "[${group(true, 'm', solo = true)}]"; "\"g1\"" }
+                "forja_group_join" -> if ("ZZZZZZ" in body.toString()) throw com.forja.app.data.SocialException("No encontramos ese grupo.") else { list = "[${group(false, 'm')}]"; "\"g1\"" }
+                "forja_group_leave" -> { list = "[]"; "" }
+                "forja_groups" -> list
+                "forja_friends", "forja_feed", "forja_duels", "forja_inbox" -> "[]"
+                else -> "null"
+            }
+        }
+        fun sent(fn: String) = synchronized(calls) { calls.lastOrNull { it.first == fn }?.second }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() != null) social.deleteAccount(); social.register("Nico", "#FF6A2B"); social.acceptTerms() }
+            assertEquals(null, sent("forja_days"))   // sin grupos, tus días no salen del teléfono
+            var page by mutableStateOf(0)
+            show("grupo_vacio", c = { val nav = rememberNavController(); key(page) { when (page) { 0 -> com.forja.app.ui.screens.GroupScreen(nav) {}; 1 -> com.forja.app.ui.screens.GroupNewScreen {}; else -> HomeScreen(nav) {} } } })
+            // Crear
+            page = 1; snap("grupo_crear")
+            rule.onNodeWithContentDescription("Nombre del grupo").performTextInput("Los de siempre"); rule.onNodeWithText("Crear grupo").performScrollTo().performClick(); snap("grupo_listo")
+            rule.onNodeWithText("GRUPO-7K2QXM").assertExists()
+            sent("forja_group_create")!!.let { assert("\"p_rule\":\"half\"" in it && "Los de siempre" in it) { it } }
+            // Lo que sube: fechas y una letra. Nada más.
+            val days = com.forja.app.data.ForjaJson.parseToJsonElement(sent("forja_days")!!).let { it as kotlinx.serialization.json.JsonObject }
+            assertEquals(setOf("p_id", "p_secret", "p_plan", "p_days"), days.keys)
+            (days["p_days"] as kotlinx.serialization.json.JsonObject).let { d -> assertEquals(14, d.size); assertTrue(d.toString(), d.values.all { it.toString() in setOf("\"y\"", "\"x\"", "\"r\"", "\"m\"") }) }
+            page = 0; snap("grupo_solo")
+            rule.onNodeWithContentDescription("Ajustes del grupo").performClick(); snap("grupo_ajustes")
+            rule.onNodeWithContentDescription("Subir la meta").performScrollTo().performClick(); rule.onNodeWithText("Guardar cambios").performScrollTo().performClick(); snap("x")
+            assert("\"p_goal\":21" in sent("forja_group_edit")!!)
+            rule.onNodeWithContentDescription("Ajustes del grupo").performClick(); snap("x")
+            rule.onNodeWithText("Salir del grupo").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Salir").performClick(); snap("x")
+            rule.onNodeWithText("Arma tu grupo").assertExists()
+            // Entrar con un código
+            rule.onNodeWithText("Tengo un código").performScrollTo().performClick(); snap("x")
+            rule.onNodeWithContentDescription("Código del grupo").performTextInput("zzzzzz"); rule.onNodeWithText("Entrar").performClick(); snap("grupo_codigo_malo"); rule.onNodeWithText("No encontramos ese grupo.").assertExists()
+            rule.onNodeWithContentDescription("Código del grupo").performTextReplacement("grupo-7k2qxm"); rule.onNodeWithText("Entrar").performClick(); snap("grupo")
+            assert("GRUPO-7K2QXM" in sent("forja_group_join")!!)
+            rule.onNodeWithText("Falta una persona para que hoy cuente. Puedes ser tú.").assertExists()
+            rule.onAllNodesWithText("Dar ánimo").onFirst().performScrollTo().performClick(); snap("x"); assert("\"p_to\":\"c\"" in sent("forja_nudge")!!); rule.onNodeWithText("Enviado").assertExists()
+            rule.onAllNodesWithText("Otra más").onFirst().performScrollTo().performClick(); snap("grupo_actividad"); assert("\"p_event\":5" in sent("forja_react")!!)
+            rule.onNodeWithContentDescription("Invitar al grupo").performScrollTo().performClick(); snap("grupo_invitar"); rule.onNodeWithText("Compartir la invitación").assertExists()
+            page = 2; snap("grupo_inicio"); rule.onNodeWithText("18 días con Los de siempre").assertExists()
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+    @Test fun groupDark() {
+        seed(); val w = (0..6).joinToString("") { if (it < today.dayOfWeek.value) "y" else "." }
+        com.forja.app.data.SocialApi.transport = { fn, _ -> when (fn) { "forja_register" -> """{"id":"a","secret":"s","code":"FORJA-AAAA"}"""; "forja_me" -> """{"id":"a","name":"Nico"}"""
+            "forja_group_join" -> "\"g\""; "forja_groups" -> """[{"id":"g","code":"GRUPO-7K2QXM","name":"Familia","streak":31,"best":31,"saved_on":"${today.minusDays((today.dayOfWeek.value - 1).toLong())}","status":"done","trained":2,"need":1,"goal":8,"week_total":9,"members":[{"id":"a","name":"Nico","week":"$w","me":true},{"id":"b","name":"Mamá","color":"#9BE15D","week":"$w"}]}]"""; "forja_friends", "forja_feed", "forja_duels", "forja_inbox" -> "[]"; else -> "null" } }
+        try {
+            val social = (ApplicationProvider.getApplicationContext<Context>() as ForjaApp).social
+            runBlocking { if (social.account.first() != null) social.deleteAccount(); social.register("Nico", "#FF6A2B"); social.acceptTerms(); social.joinGroup("GRUPO-7K2QXM") }
+            show("grupo_noche", dark = true) { com.forja.app.ui.screens.GroupScreen(rememberNavController()) {} }
+            rule.onNodeWithText("Hoy el grupo cumplió, y tú sumaste.").assertExists(); rule.onNodeWithText("El comodín salvó el lunes").performScrollTo().assertExists()
+        } finally { com.forja.app.data.SocialApi.transport = null }
+    }
+    /** El enlace de un grupo no se confunde con el de un amigo. */
+    @Test fun groupLink() {
+        val inv = com.forja.app.Invite; fun u(s: String) = android.net.Uri.parse(s)
+        assertEquals("GRUPO-7K2QXM", inv.parseGroup(u(inv.groupLink("GRUPO-7K2QXM")))); assertEquals("GRUPO-7K2QXM", inv.parseGroup(u("forja://grupo/GRUPO-7K2QXM"))); assertEquals("GRUPO-7K2QXM", inv.groupCode(" 7k2 qxm"))
+        assertNull(inv.parseGroup(u("forja://amigo/FORJA-AAAA"))); assertNull(inv.parseGroup(u(inv.link("FORJA-AAAA")))); assertNull(inv.groupCode("FORJA-AAAA")); assertNull(inv.parse(u(inv.groupLink("GRUPO-7K2QXM"))))
+    }
+
+    /** Calistenia: ubicarse, subir de escalón, elegir una meta y hacer una rutina lista. */
+    @Test fun calisthenicsPages() {
+        seed(); runBlocking { repo.settings.saveProfile(repo.profile.first().copy(skills = emptyMap(), conditions = emptySet(), equipment = setOf(Equipment.NONE, Equipment.BAR), style = Style.CALISTHENICS, level = Level.INTERMEDIATE)); repo.generateRoutine() }
+        var page by mutableStateOf("home")
+        show("calistenia", c = { val nav = rememberNavController(); key(page) { val (k, id) = (page + "/").split("/"); when (k) {
+            "home" -> com.forja.app.ui.screens.CalisthenicsScreen(nav) {}; "escalera" -> com.forja.app.ui.screens.LadderScreen(id, nav) {}; "meta" -> com.forja.app.ui.screens.SkillScreen(id, nav) {}
+            "sesion" -> WorkoutScreen(com.forja.app.data.ForjaRepository.FREE) {}; else -> com.forja.app.ui.screens.CaliRoutineScreen(id, nav) {} } } })
+        rule.onNodeWithText("¿En qué escalón vas?").performClick(); snap("x")
+        repeat(8) { rule.onNodeWithContentDescription("Más: Flexiones completas seguidas").performClick() }; repeat(3) { rule.onNodeWithContentDescription("Más: Dominadas seguidas").performScrollTo().performClick() }; snap("calistenia_prueba")
+        rule.onNodeWithText("Ubicarme").performScrollTo().performClick(); snap("calistenia_ubicada")
+        runBlocking { repo.profile.first() }.skills.let { assertEquals(it.toString(), 3, it["push"]); assertEquals(3, it["pull"]) }
+        listOf("Metas", "Rutinas", "Guías").forEach { rule.onNodeWithText(it).performScrollTo().performClick(); snap("calistenia_" + it.lowercase().replace("í", "i")) }
+        rule.onNodeWithText("Muñecas sin molestias").performScrollTo().performClick(); snap("calistenia_guia")
+        page = "escalera/pull"; snap("escalera")
+        rule.onNodeWithText("Meta cumplida").performScrollTo().performClick(); snap("escalera_sube"); assertEquals(4, runBlocking { repo.profile.first() }.skills["pull"])
+        assertTrue(runBlocking { repo.activeRoutine.first() }!!.days.any { d -> d.main.any { it.exerciseId == "r-chin-ups" } })   // la rutina también sube
+        rule.onNodeWithText("Practicar ahora").performScrollTo().performClick(); snap("x"); assertTrue(runBlocking { repo.freeDay.first() }!!.main.first().exerciseId == "r-chin-ups")
+        page = "sesion"; snap("escalera_sesion"); rule.onNodeWithText("Saltar calentamiento").assertExists()
+        page = "meta/pullup"; snap("meta"); rule.onNodeWithText("Elegir como mi meta").performScrollTo().performClick(); snap("x"); assertEquals("pullup", runBlocking { repo.profile.first() }.skillGoal)
+        rule.onNodeWithText("¡Ya me sale!").performScrollTo().performClick(); snap("meta_lograda"); runBlocking { repo.profile.first() }.let { assertEquals("", it.skillGoal); assertTrue("pullup" in it.skillsDone) }
+        page = "rutina/parque"; snap("cali_rutina"); rule.onNodeWithText("Ponerla en mi semana").performScrollTo().performClick(); snap("cali_dia")
+        rule.onAllNodesWithText("Ahora: ", substring = true).onFirst().performClick(); snap("x"); assertTrue(runBlocking { repo.activeRoutine.first() }!!.days.any { it.title == "Parque completo" })
     }
 
     /** Sin aceptar las condiciones no se puede crear el perfil. */
@@ -961,7 +1061,7 @@ class AppTest {
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun focusPhone() { seed(); val idx = runBlocking { repo.resolvedToday().index }; show("sesion_fono", act = { rule.onNodeWithText("Saltar calentamiento").performScrollTo().performClick(); snap("sesion_fono2") }) { WorkoutScreen(idx) {} } }
     @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun tabsSmall() { seed(); show("pestanas_chica") { MainTabs(rememberNavController()) } }
     @Config(qualifiers = "w390dp-h844dp-xhdpi") @Test fun tabsPhone() { seed(); show("pestanas_fono", act = {
-        listOf("Entrenar", "Comida", "Progreso", "Coach", "Perfil").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
+        listOf("Entrenar", "Comida", "Progreso", "Coach", "Grupo").forEach { l -> rule.onNodeWithContentDescription(l).performClick(); snap("pestana_" + l.lowercase()) }
     }) { MainTabs(rememberNavController()) } }
     /** Quien empieza a mirar los ajustes justo mientras se guardan debe ver igual el valor nuevo (falla conocida de DataStore 1.1). */
     @Test fun settingsNeverMissed() = runBlocking {

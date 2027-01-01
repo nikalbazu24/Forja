@@ -44,6 +44,7 @@ enum class Alert(val label: String, val sub: String) {
     PLAN("Rutina del día", "En la mañana, con lo que te toca"),
     CLASS("Clases", "Una hora antes de cada clase"),
     STREAK("Racha en riesgo", "En la tarde, solo si aún no entrenas"),
+    GROUP("Racha del grupo", "En la tarde, si tu entrenamiento puede salvar el día"),
     FOOD("Comida", "En la noche, y se responde ahí mismo"),
     MEASURE("Medidas", "Cuando toca volver a medirte"),
     INJURY("Molestias", "Todos los días, mientras siga activa"),
@@ -85,6 +86,12 @@ private object Phrases {
     val start = listOf(
         listOf("¿Encendemos una racha hoy?|Con 10 minutos ya empiezas. ¡Hoy es buen día!"), listOf("Hay una llama buscando dueño|10 minutos y es tuya."),
         listOf("Día 1 es hoy|10 minutos. Mañana será día 2."), listOf("Un pequeño comienzo|10 minutos suaves para volver a moverte."),
+    )
+    val group = listOf(
+        listOf("{s} con {g}|{f} para que hoy cuente, y a ti te toca. ¡Una versión corta también suma!", "{g} te espera|{f} para sumar el día. ¡Tú puedes!"),
+        listOf("{g} mira el reloj|{f} para que hoy cuente. Mis cachitos dicen que eres tú.", "{s} de racha y un puesto vacío|{f}. Hasta una versión corta sirve."),
+        listOf("{s} con {g}|{f} para cumplir hoy. Te toca a ti.", "Tu grupo cuenta contigo|{f} para cerrar el día. Versión corta y listo."),
+        listOf("{s} con {g}|{f} para que hoy cuente. Si puedes, una versión suave ayuda.", "{g} sigue en marcha|{f} para sumar el día. Sin presión: también tienen comodín."),
     )
     /** Varios días sin verte: invita a volver, sin retar. */
     val miss = listOf(
@@ -176,10 +183,10 @@ object Reminders {
     fun sample(kind: Alert, tone: Int, name: String): Pair<String, String> {
         val bank = when (kind) {
             Alert.PLAN -> Phrases.plan; Alert.CLASS -> Phrases.cls; Alert.STREAK -> Phrases.streak; Alert.FOOD -> Phrases.food
-            Alert.MEASURE -> Phrases.measure; Alert.INJURY -> Phrases.injury; Alert.MONTH -> Phrases.month
+            Alert.MEASURE -> Phrases.measure; Alert.INJURY -> Phrases.injury; Alert.MONTH -> Phrases.month; Alert.GROUP -> Phrases.group
         }
         val s = bank[tone.coerceIn(0, 3)].first()
-        val v = mapOf("t" to if (kind == Alert.CLASS) "Body Pump" else "piernas y glúteos", "d" to "7 ejercicios, 50 minutos", "h" to if (kind == Alert.CLASS) "19:00" else "20:00", "s" to "12 días", "w" to "4", "z" to "la rodilla", "n" to name.ifBlank { "Vamos" })
+        val v = mapOf("t" to if (kind == Alert.CLASS) "Body Pump" else "piernas y glúteos", "d" to "7 ejercicios, 50 minutos", "h" to if (kind == Alert.CLASS) "19:00" else "20:00", "s" to "12 días", "w" to "4", "z" to "la rodilla", "g" to "Los de siempre", "f" to "Falta una persona", "n" to name.ifBlank { "Vamos" })
         return fill(s.substringBefore("|"), v) to fill(s.substringAfter("|"), v)
     }
 
@@ -189,11 +196,20 @@ object Reminders {
         return o.replaceFirstChar { it.uppercase() }
     }
 
+    /** El aviso del grupo lo pide la sincronización, que sabe cómo va el día. */
+    suspend fun fireGroup(context: Context, g: com.forja.app.data.TeamGroup) {
+        if (!allowedToday(context)) return
+        val a = (context.applicationContext as ForjaApp).repo.settings.alerts.first(); val n = g.need - g.trained
+        val (t, b) = phrase(context, "group", Phrases.group, a.tone)
+        val v = mapOf("s" to com.forja.app.domain.GroupRules.days(g.streak), "g" to g.name, "f" to if (n == 1) "Falta una persona" else "Faltan $n personas")
+        notify(context, Alert.GROUP, fill(t, v), fill(b, v), "grupo", listOf("Versión corta" to "open:corta"))
+    }
+
     private class Msg(val key: String, val bank: List<List<String>>, val vars: Map<String, String>, val route: String, val actions: List<Pair<String, String>> = emptyList(), val pudo: PudoMood? = null)
 
     /** El Pudo de cada aviso. */
     fun pudo(kind: Alert): PudoMood = when (kind) {
-        Alert.PLAN, Alert.CLASS, Alert.MEASURE -> PudoMood.READY; Alert.STREAK -> PudoMood.WATCH
+        Alert.PLAN, Alert.CLASS, Alert.MEASURE -> PudoMood.READY; Alert.STREAK, Alert.GROUP -> PudoMood.WATCH
         Alert.FOOD -> PudoMood.FOOD; Alert.INJURY -> PudoMood.CARE; Alert.MONTH -> PudoMood.PROUD
     }
 
@@ -250,6 +266,7 @@ object Reminders {
                 Msg("injury", Phrases.injury, mapOf("z" to InjuryRules.label(i)), "injury", listOf("Responder" to "open:injury"))
             }
             Alert.MONTH -> if (today.dayOfMonth == 1 && repo.sessionsBetween(today.minusMonths(1), today.minusDays(1)).isNotEmpty()) Msg("month", Phrases.month, emptyMap(), "diary?tab=1&back=1") else null
+            Alert.GROUP -> null   // lo envía fireGroup
         }
         if (msg == null || (kind != Alert.CLASS && kind != Alert.INJURY && !allowedToday(context))) return
         val (t, b) = phrase(context, msg.key, msg.bank, a.tone)

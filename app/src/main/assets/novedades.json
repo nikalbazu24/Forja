@@ -1,13 +1,58 @@
 [
   {
+    "id": 2,
+    "title": "Ahora la racha también es de tu grupo",
+    "items": [
+      {
+        "title": "Grupos de verdad",
+        "text": "Crea uno con tu familia, tu trabajo o tus amigos, hasta 12 personas. En la pizarra se ve la semana de cada uno."
+      },
+      {
+        "title": "Una racha entre todos",
+        "text": "El día cuenta si entrenan los suficientes. Hay meta semanal, un comodín por semana, y el descanso de nadie resta."
+      },
+      {
+        "title": "Ánimos y reacciones",
+        "text": "Anima a quien falta, reacciona a lo que logran y recibe un aviso si tu entrenamiento puede salvar el día."
+      },
+      {
+        "title": "Mucha más calistenia",
+        "text": "18 escaleras, 14 metas como la primera dominada o la parada de manos, 22 rutinas listas y 12 guías. Está en Entrenar."
+      },
+      {
+        "title": "Prueba de nivel",
+        "text": "Dinos cuánto haces hoy y te ubicamos en cada escalera. Cuando subes, tu rutina también cambia."
+      },
+      {
+        "title": "Tu perfil cambió de lugar",
+        "text": "Ahora se abre tocando tu foto, arriba en Inicio."
+      }
+    ]
+  },
+  {
     "id": 1,
     "title": "Pudo estudió y llegó la calistenia",
     "items": [
-      { "title": "Pregúntale a Pudo con confianza", "text": "Series, descanso, proteína, cardio, estiramientos y más. Te responde con estudios, te dice qué tan firme es la evidencia y te muestra las fuentes." },
-      { "title": "Revisión de tu rutina", "text": "Escríbele «revisa mi rutina» y la compara con lo que recomiendan la ACSM y la OMS." },
-      { "title": "Calistenia", "text": "Elige entrenar con tu propio peso en Mis datos. Hay escaleras de flexiones, dominadas, fondos, parada de manos y más." },
-      { "title": "Mejores rutinas de músculo", "text": "La de 4 días ahora trabaja piernas dos veces por semana. Vuelve a armar la tuya para tenerla." },
-      { "title": "Cambios desde el chat", "text": "Pudo te propone quitar una serie o cambiar un ejercicio, tú decides y puedes deshacer." }
+      {
+        "title": "Pregúntale a Pudo con confianza",
+        "text": "Series, descanso, proteína, cardio, estiramientos y más. Te responde con estudios, te dice qué tan firme es la evidencia y te muestra las fuentes."
+      },
+      {
+        "title": "Revisión de tu rutina",
+        "text": "Escríbele «revisa mi rutina» y la compara con lo que recomiendan la ACSM y la OMS."
+      },
+      {
+        "title": "Calistenia",
+        "text": "Elige entrenar con tu propio peso en Mis datos. Hay escaleras de flexiones, dominadas, fondos, parada de manos y más."
+      },
+      {
+        "title": "Mejores rutinas de músculo",
+        "text": "La de 4 días ahora trabaja piernas dos veces por semana. Vuelve a armar la tuya para tenerla."
+      },
+      {
+        "title": "Cambios desde el chat",
+        "text": "Pudo te propone quitar una serie o cambiar un ejercicio, tú decides y puedes deshacer."
+      }
     ]
   }
 ]

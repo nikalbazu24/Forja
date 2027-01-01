@@ -82,6 +82,8 @@ data class Profile(
     val classPlans: List<ClassPlan> = emptyList(),    // clases del gimnasio (semanales o de un solo día)
     val style: Style = Style.CLASSIC,                  // pesas, calistenia o las dos
     val skills: Map<String, Int> = emptyMap(),         // escalón de cada escalera de calistenia
+    val skillGoal: String = "",                        // la habilidad de calistenia que persigues
+    val skillsDone: Set<String> = emptySet(),          // las que ya lograste
 ) {
     val sportDays: List<Int> get() = sportPlans.flatMap { it.days }.distinct().sorted()
     /** Días de gimnasio: los elegidos, menos los días de deporte (ese día el deporte es el entrenamiento). */

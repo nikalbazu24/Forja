@@ -213,6 +213,35 @@ class ForjaRepository(
         afterChange()
     }
 
+    // ───────── Calistenia ─────────
+
+    val freeDay: Flow<RoutineDay?> = settings.freeDay
+
+    /** Deja lista una rutina suelta; se abre con «workout/-2». */
+    suspend fun startFree(day: RoutineDay) {
+        settings.setFreeDay(day)
+        settings.workout.first()?.let { if (it.index == FREE && it.title != day.title) settings.setWorkout(null) }
+    }
+
+    /** Pone una rutina lista en un día de tu semana, en lugar de la que había. */
+    suspend fun putInWeek(index: Int, day: RoutineDay) = editDay(index) { old -> day.copy(weekday = old.weekday, why = "La elegiste en Calistenia.") }
+
+    /** Cambia tu escalón y, si ese movimiento está en tu rutina, también ahí. */
+    suspend fun setStep(ladder: com.forja.app.domain.Ladder, at: Int) {
+        val cali = com.forja.app.domain.Calisthenics; val i = at.coerceIn(0, ladder.steps.lastIndex)
+        val p = settings.profile.first().let { it.copy(skills = it.skills + (ladder.id to i)) }
+        settings.saveProfile(p)
+        val plan = activeRoutine.first() ?: return
+        if (p.style != Style.CLASSIC && cali.canDo(ladder.steps[i], p)) cali.move(plan, ladder, ladder.steps[i], p).let { if (it != plan) { saveRoutine(it); afterChange() } }
+    }
+
+    suspend fun setSteps(steps: Map<String, Int>) { steps.forEach { (id, i) -> com.forja.app.domain.Calisthenics.ladder(id)?.let { setStep(it, i) } } }
+    suspend fun setSkillGoal(id: String) { settings.saveProfile(settings.profile.first().copy(skillGoal = id)) }
+    suspend fun setSkillDone(id: String, done: Boolean) {
+        val p = settings.profile.first()
+        settings.saveProfile(p.copy(skillsDone = if (done) p.skillsDone + id else p.skillsDone - id, skillGoal = if (done && p.skillGoal == id) "" else p.skillGoal))
+    }
+
     /** Edita un día del plan y recalcula su duración. */
     suspend fun editDay(index: Int, change: (RoutineDay) -> RoutineDay) {
         val plan = activeRoutine.first() ?: return
@@ -735,5 +764,10 @@ class ForjaRepository(
         }
         if (updateWidgets) WidgetUpdater.updateAll(context)
         onChanged?.invoke()
+    }
+
+    companion object {
+        /** Índice de la rutina suelta de hoy. */
+        const val FREE = -2
     }
 }

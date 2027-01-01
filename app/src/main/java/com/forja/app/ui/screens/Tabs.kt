@@ -42,7 +42,7 @@ private val tabs = listOf(
     TabItem("Comida", Icons.Rounded.Restaurant),
     TabItem("Progreso", Icons.Rounded.BarChart),
     TabItem("Coach", Icons.Rounded.ChatBubble),
-    TabItem("Perfil", Icons.Rounded.Person),
+    TabItem("Grupo", Icons.Rounded.Groups),
 )
 
 @Composable
@@ -51,6 +51,7 @@ fun MainTabs(nav: NavController) {
     LaunchedEffect(com.forja.app.work.DeepLink.tab) { com.forja.app.work.DeepLink.tab?.let { tab = it; com.forja.app.work.DeepLink.tab = null } }
     // Un enlace de invitación abre el equipo una sola vez.
     LaunchedEffect(com.forja.app.Invite.code) { com.forja.app.Invite.code?.let { if (SessionFlags.invite != it) { SessionFlags.invite = it; nav.navigate("team") } } }
+    LaunchedEffect(com.forja.app.Invite.group) { if (com.forja.app.Invite.group != null) tab = 5 }
     NewsOnOpen()
     val fresh by com.forja.app.LocalRepo.current.newTips.collectAsState(initial = 0)
     BackHandler(tab != 0) { tab = 0 }
@@ -72,7 +73,7 @@ fun MainTabs(nav: NavController) {
                         2 -> FoodScreen(nav)
                         3 -> ProgressScreen(nav)
                         4 -> CoachScreen(nav) { tab = it }
-                        else -> MeScreen(nav, null)
+                        else -> GroupScreen(nav) { tab = it }
                     }
                 }
             }
@@ -108,11 +109,11 @@ private fun BottomBar(selected: Int, news: Boolean, modifier: Modifier, onSelect
     }
 }
 
-/** Equipo: tus amigos, a pantalla completa. */
+/** Tus amigos, a pantalla completa. */
 @Composable
 fun TeamScreen(nav: NavController, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Fx.Bg).statusBarsPadding().navigationBarsPadding()) {
-        TopBar("Equipo", onBack)
+        TopBar("Amigos", onBack)
         FriendsScreen(nav)
     }
 }

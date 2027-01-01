@@ -97,17 +97,17 @@ fun PrivacyScreen(nav: NavController, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val hasTeam = account != null; val hasCloud = backup.email != null
-    val picked = listOfNotNull("tu perfil del equipo".takeIf { hasTeam && team }, "tu respaldo de Google".takeIf { hasCloud && cloud }, "todo lo de este teléfono".takeIf { here })
+    val picked = listOfNotNull("tu perfil de amigos y grupos".takeIf { hasTeam && team }, "tu respaldo de Google".takeIf { hasCloud && cloud }, "todo lo de este teléfono".takeIf { here })
 
     ScreenScaffold("Privacidad y mis datos", onBack) {
-        Text("Tus registros viven en este teléfono. Al servidor de Forja solo van tu perfil del equipo y tu respaldo, si los creaste.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+        Text("Tus registros viven en este teléfono. Al servidor de Forja solo van tu perfil para amigos y grupos, y tu respaldo, si los creaste.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
         Group {
             Entry(Icons.Rounded.Description, "Política de privacidad", "Qué se guarda, dónde y para qué", Fx.Blue) { Pages.open(context, Pages.PRIVACY) }; Hair()
-            Entry(Icons.Rounded.Handshake, "Condiciones de uso", "Lo que se permite en los equipos", Fx.Gold) { Pages.open(context, Pages.TERMS) }
+            Entry(Icons.Rounded.Handshake, "Condiciones de uso", "Lo que se permite entre amigos y grupos", Fx.Gold) { Pages.open(context, Pages.TERMS) }
         }
         if (hasTeam) {
             Text("Personas bloqueadas", style = MaterialTheme.typography.titleLarge)
-            if (blocked.isEmpty()) Text("No has bloqueado a nadie. Puedes hacerlo desde el perfil de un amigo.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
+            if (blocked.isEmpty()) Text("No has bloqueado a nadie. Puedes hacerlo desde el perfil de un amigo o de alguien de tu grupo.", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub)
             else Group {
                 blocked.forEachIndexed { i, b ->
                     if (i > 0) Hair()
@@ -122,7 +122,7 @@ fun PrivacyScreen(nav: NavController, onBack: () -> Unit) {
         Text("Borrar mis datos", style = MaterialTheme.typography.titleLarge)
         Group {
             val air = Modifier.padding(vertical = 8.dp)
-            if (hasTeam) { Column(air) { SwitchRow("Mi perfil del equipo", team, "Con tus amistades, tu actividad y tus reacciones") { team = it } }; Hair() }
+            if (hasTeam) { Column(air) { SwitchRow("Mi perfil de amigos y grupos", team, "Con tus amistades, tus grupos, tu actividad y tus reacciones") { team = it } }; Hair() }
             if (hasCloud) { Column(air) { SwitchRow("Mi respaldo de Google", cloud, "La copia guardada con ${backup.email}") { cloud = it } }; Hair() }
             Column(air) { SwitchRow("Todo lo de este teléfono", here, "Rutina, rachas, comidas y medidas. La app queda como nueva") { here = it } }
         }
@@ -184,7 +184,7 @@ internal fun TermsGate() {
     if (ok != false || later) return
     AlertDialog(
         onDismissRequest = { later = true }, containerColor = Fx.Surface,
-        title = { Text("Las reglas del equipo") },
+        title = { Text("Las reglas para compartir") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Usa un nombre, una foto y una frase que respeten a los demás: nada sexual, violento, de odio ni de otra persona.")
@@ -239,7 +239,7 @@ internal fun ReportSheet(kind: String, title: String, text: String, reasons: Lis
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(if (sent) "Recibido, gracias" else title, style = MaterialTheme.typography.headlineSmall)
             if (sent) {
-                Text(if (kind == "perfil") "Lo vamos a revisar. Si no quieres seguir viendo a esta persona, también puedes bloquearla." else "Lo vamos a revisar para arreglarlo.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+                Text(if (kind == "grupo") "Lo vamos a revisar. Si no quieres seguir ahí, puedes salir del grupo." else if (kind == "perfil") "Lo vamos a revisar. Si no quieres seguir viendo a esta persona, también puedes bloquearla." else "Lo vamos a revisar para arreglarlo.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
                 PrimaryButton("Cerrar", Modifier.fillMaxWidth(), onClick = onClose)
             } else {
                 Text(text, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
@@ -271,7 +271,7 @@ internal fun rememberReportCount(): Int? {
     return n
 }
 
-private val kinds = mapOf("perfil" to "Perfil de una persona", "comida" to "Lectura de comida", "problema" to "Problema", "error" to "La app se cerró", "datos" to "Consulta sobre datos")
+private val kinds = mapOf("perfil" to "Perfil de una persona", "grupo" to "Nombre o trato en un grupo", "comida" to "Lectura de comida", "problema" to "Problema", "error" to "La app se cerró", "datos" to "Consulta sobre datos")
 
 @Composable
 fun ReportsScreen(onBack: () -> Unit) {
@@ -300,8 +300,8 @@ fun ReportsScreen(onBack: () -> Unit) {
                     if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodyLarge)
                     if (r.contact.isNotBlank()) Text("Responder a ${r.contact}", style = MaterialTheme.typography.bodyMedium, color = Fx.Blue)
                     if (r.extra.isNotBlank()) Text(r.extra.take(700), style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-                    if (r.kind == "perfil") {
-                        if (r.hidden) Text("Tres personas lo reportaron: su nombre, foto y frase ya están ocultos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
+                    if (r.kind == "perfil" || r.kind == "grupo") {
+                        if (r.hidden) Text(if (r.kind == "grupo") "Tres personas lo reportaron: el nombre del grupo ya está oculto." else "Tres personas lo reportaron: su nombre, foto y frase ya están ocultos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Gold)
                         PrimaryButton(if (r.hidden) "Dejarlo oculto" else "Ocultar su nombre, foto y frase", Modifier.fillMaxWidth(), ink = true) { close(r, true) }
                         SecondaryButton("Está bien, dejarlo visible", Modifier.fillMaxWidth()) { close(r, false) }
                     } else SecondaryButton("Marcar como revisado", Modifier.fillMaxWidth()) { close(r, null) }

@@ -141,10 +141,10 @@ fun GymCard(team: List<FriendProfile>, meId: String?, onOpen: (FriendProfile) ->
             Modifier.fillMaxWidth().clip(Rx.Control).background(Fx.Bg).border(1.5.dp, Fx.Line, Rx.Control).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("LA BANCA", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
+            Text("La banca", style = MaterialTheme.typography.labelMedium, color = Fx.Sub)
             Spacer(Modifier.width(10.dp))
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (bench.isEmpty()) Text("¡Vacía! Todos entrenaron 💪", style = MaterialTheme.typography.bodySmall, color = Fx.Lime)
+                if (bench.isEmpty()) Text("Vacía: todos entrenaron", style = MaterialTheme.typography.bodySmall, color = Fx.Lime)
                 bench.forEach { f -> Box(Modifier.alpha(0.55f).pressable({ onOpen(f) })) { Avatar(f.name, f.photo, f.color, 36.dp, f.streak, lit = false) } }
             }
             val others = bench.filter { it.id != meId }
@@ -176,7 +176,7 @@ fun SpotterCard(me: FriendProfile, spotter: FriendProfile, onOpen: () -> Unit) {
             .border(1.5.dp, blue.copy(alpha = 0.4f), Rx.Card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("TU SPOTTER DE LA SEMANA", style = MaterialTheme.typography.labelMedium, color = blue)
+        Text("Tu dupla de la semana", style = MaterialTheme.typography.labelMedium, color = blue)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(80.dp)) {
                 Avatar(me.name, me.photo, me.color, 46.dp, me.streak)
@@ -199,44 +199,6 @@ fun SpotterCard(me: FriendProfile, spotter: FriendProfile, onOpen: () -> Unit) {
                     Text(l.toString(), style = MaterialTheme.typography.labelSmall, color = Fx.Sub)
                 }
             }
-        }
-    }
-}
-
-private data class Pact(val name: String, val done: Int, val goal: Int, val unit: String)
-
-private fun pactsFor(team: List<FriendProfile>): List<Pact> {
-    val n = team.size.coerceAtLeast(1)
-    return listOf(
-        Pact("Entre todos: ${maxOf(6, n * 3)} entrenamientos esta semana", team.sumOf { it.weekActive }, maxOf(6, n * 3), "entrenamientos"),
-        Pact("Hoy entrena todo el equipo", team.count { it.trainedToday }, n, "personas"),
-        Pact("Días perfectos hoy: entrenar y comer sano", team.count { it.perfectToday }, n, "personas"),
-        Pact("Sumar ${n * 15} días de racha entre todos", team.sumOf { it.streak }, n * 15, "días"),
-    )
-}
-
-@Composable
-fun PactCard(team: List<FriendProfile>, index: Int, onNext: () -> Unit) {
-    val all = pactsFor(team)
-    val p = all[index.mod(all.size)]
-    val pct = (p.done / p.goal.toFloat()).coerceIn(0f, 1f)
-    val daysLeft = 7 - LocalDate.now().dayOfWeek.value
-    Column(
-        Modifier.fillMaxWidth().clip(Rx.Card).background(Fx.Surface).border(1.5.dp, Fx.Line, Rx.Card).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pacto del equipo", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text(if (daysLeft == 0) "último día" else "quedan $daysLeft días", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
-        }
-        Text(p.name, style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
-        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Fx.Bg)) {
-            Box(Modifier.fillMaxWidth(pct).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Brush.horizontalGradient(listOf(Fx.Gold, Fx.Ember, Fx.Magenta))))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (p.done >= p.goal) "¡Pacto cumplido! 🔥" else "${p.done} / ${p.goal} ${p.unit}", style = MaterialTheme.typography.titleSmall,
-                color = if (p.done >= p.goal) Fx.Lime else Fx.Text, modifier = Modifier.weight(1f))
-            Text("Cambiar pacto", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, modifier = Modifier.pressable(onNext).padding(8.dp))
         }
     }
 }
@@ -282,7 +244,7 @@ fun QuickFriendSheet(f: FriendProfile, isMe: Boolean, onDismiss: () -> Unit, onC
             if (f.motto.isNotBlank()) Text("“${f.motto}”", style = MaterialTheme.typography.bodyMedium, color = Fx.Sub, textAlign = TextAlign.Center)
             Text(statusOf(f), style = MaterialTheme.typography.bodyMedium, color = Fx.Soft, textAlign = TextAlign.Center)
             if (!isMe) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton(if (f.trainedToday) "¡Pump! 🔥" else "¡Una más! 💪", Modifier.weight(1f), onClick = onCheer)
+                SecondaryButton("Dar ánimo", Modifier.weight(1f), onClick = onCheer)
                 PrimaryButton("Ver ficha", Modifier.weight(1f), onClick = onProfile)
             }
         }

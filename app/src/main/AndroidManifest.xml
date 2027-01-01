@@ -45,6 +45,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="forja" android:host="amigo" />
+                <data android:scheme="forja" android:host="grupo" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
