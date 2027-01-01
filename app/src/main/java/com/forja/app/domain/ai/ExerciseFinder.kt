@@ -30,30 +30,33 @@ object ExerciseFinder {
         return maxOf(a.length, b.length) - i - j <= 1
     }
 
+    private fun line(message: String) = " " + words(message).joinToString(" ") + " "
     private fun tokens(message: String): Set<String> {
-        val w = words(message); val line = " " + w.joinToString(" ") + " "
+        val w = words(message); val line = line(message)
         return (w + aliases.filter { (k, _) -> " $k " in line }.flatMap { it.second.split(" ") }).toSet()
     }
-    private val names by lazy { ExerciseLibrary.everything.associate { it.id to words(it.name).filter { w -> w !in noise } } }
+    private val names by lazy { ExerciseLibrary.everything.associate { it.id to words(it.name).filter { w -> w !in noise }.distinct() } }
+    private val full by lazy { ExerciseLibrary.everything.associate { it.id to words(it.name) } }
 
-    private fun score(ex: Exercise, said: Set<String>): Int {
+    private fun score(ex: Exercise, said: Set<String>, line: String): Int {
         val name = names[ex.id].orEmpty().ifEmpty { return 0 }
         val hit = name.filter { n -> said.any { near(it, n) } }
         if (hit.isEmpty() || (name.first() !in hit && hit.size < 2)) return 0
-        return hit.size * 10 - (name.size - hit.size) * 2 + (if (hit.size == name.size) 12 else 0)
+        return hit.size * 10 - (name.size - hit.size) * 2 + (if (hit.size == name.size) 12 else 0) +
+            full[ex.id].orEmpty().let { f -> if (" ${f.joinToString(" ")} " in line) f.size * 2 else 0 }   // dijiste el nombre completo: gana el más largo que calce
     }
 
     /** [boost] inclina la balanza hacia tu rutina: «la sentadilla» es la que tú haces. */
     fun find(message: String, plan: RoutinePlan? = null, boost: Int = 20): Exercise? {
-        val said = tokens(message); val mine = plan?.days.orEmpty().flatMap { it.warmup + it.main + it.cooldown }.map { it.exerciseId }.toSet(); val own = ExerciseLibrary.all.map { it.id }.toSet()
-        return ExerciseLibrary.everything.map { it to score(it, said) }.filter { it.second > 0 }
+        val said = tokens(message); val line = line(message); val mine = plan?.days.orEmpty().flatMap { it.warmup + it.main + it.cooldown }.map { it.exerciseId }.toSet(); val own = ExerciseLibrary.all.map { it.id }.toSet()
+        return ExerciseLibrary.everything.map { it to score(it, said, line) }.filter { it.second > 0 }
             .maxByOrNull { (ex, sc) -> sc + (if (ex.id in mine) boost else 0) + (if (ex.id in own) 3 else 0) }?.first
     }
 
     /** Solo entre los ejercicios dados, del que más calza al que menos. */
     fun among(message: String, ids: List<String>): List<String> {
-        val said = tokens(message)
-        return ids.mapNotNull { id -> ExerciseLibrary.get(id)?.let { id to score(it, said) } }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }.distinct()
+        val said = tokens(message); val line = line(message)
+        return ids.mapNotNull { id -> ExerciseLibrary.get(id)?.let { id to score(it, said, line) } }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }.distinct()
     }
 
     private val legs = setOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.CALVES, Muscle.ADDUCTORS)

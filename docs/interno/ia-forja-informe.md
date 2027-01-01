@@ -1,70 +1,63 @@
-# Pudo en el chat de Forja
+# Pudo, la IA de Forja
 
-Rama `ia-forja`. Base `c7193b4`. Variante GitHub, con la aplicación de prueba `com.forja.app.ia`. Sin fusión de la rama antigua. Revisión pendiente antes de publicar.
+Actualizado el 31 de diciembre de 2026. Reemplaza el informe anterior, que describía el cerebro basado en Qwen (sigue en el historial, commit `6a678d9`).
 
-## Lo que cambia
+## Cómo funciona
 
-En Coach → Preguntar, Pudo aparece con su personalidad. Con el modelo activo puede elegir cómo abrir y cerrar una respuesta en español y qué cambio proponer. Las opciones de redacción son acotadas. La parte que describe hechos se compone con datos del teléfono y reglas. Esto limita la variedad, pero impide que el modelo escriba cifras o nombres arbitrarios. El modelo sigue clasificando consultas cuando las reglas no reconocen el tema. No hubo entrenamiento de pesos.
+1. `SafetyEngine` lee el mensaje antes que nadie. Urgencias, ideas de hacerse daño, conductas de riesgo con la comida, dolor y remedios tienen un texto fijo. Son reglas, no un modelo.
+2. `PudoModel` decide de qué se habla, entre 27 temas. Es un modelo propio de 442 KB que va dentro de la app (`assets/ai/pudo.bin`). No hay descarga y funciona sin internet en cualquier teléfono compatible.
+3. `PudoChat` arma la respuesta con los registros del teléfono. Ninguna cifra la escribe un modelo: salen de los datos.
+4. Si no está seguro, pregunta y muestra tres opciones. Si sospecha un riesgo que las reglas no vieron, muestra el texto de ayuda en vez de preguntar.
+5. `RoutineChanges` prepara cambios de rutina (menos series u otro ejercicio). La persona ve el antes y el después, elige, aplica y puede deshacer. Se vuelve a comprobar todo al aplicar.
 
-Prueba «¿Cuánta agua tomé?» y luego «¿Y ayer?». También entiende seguimientos sobre sueño y minutos. Usa los últimos cuatro mensajes como contexto breve y recuerda el tema anterior. No hay memoria permanente. Si faltan datos lo indica. Un cero en sueño del reloj se trata como dato ausente.
+Recuerda el tema anterior mientras la conversación está abierta. No guarda el chat.
 
-Con una rutina compatible prueba «Quiero una serie menos» o «Cambia la sentadilla el lunes». Pudo muestra el día y el antes y después. El cambio es semanal. Solo se permite reducir una serie o sustituir un ejercicio por otro disponible, sin carga externa, sin impacto, del mismo patrón, tipo y modalidad, con musculatura principal en común y dificultad igual o menor. Pudo no cambia kilos ni decide aumentos. Las preguntas de carga con ejercicio reconocido usan la última serie con peso registrada. La progresión de la app sigue a cargo de sus reglas.
+## Idioma
 
-La app prepara opciones y limita la generación mediante una gramática de llama.cpp. Solo acepta una coincidencia exacta con una de las salidas JSON previstas. Vuelve a calcular las opciones al confirmar. Comprueba el perfil, días, duración, catálogo, molestias y `InjuryRules.apply`. Ante dolor, lesión activa, sesión en curso o un plan distinto, bloquea la aplicación. Un plan de partida con días que superan el límite del perfil también queda bloqueado. En la prueba inicial Forja produjo días de 42 y 54 minutos para un perfil de 40. No se modificó el generador de rutinas.
+Pudo entiende modismos y faltas de ortografía, y responde en español neutro. La prueba `speaksNeutral` revisa las respuestas de los dos exámenes, en cada tono, y falla si aparece un chilenismo.
 
-Puedes elegir «Aplicar cambio», «Dejar como está» o «Deshacer cambio» en el chat. También reconoce esas frases escritas literalmente. Solo hay una propuesta pendiente en el último mensaje. Al aceptar, la app llama a `applyPlan` y comprueba lo guardado. Puedes deshacer el último cambio mientras se conserva la conversación y la rutina sigue vigente. Al borrar el chat o perder el estado de pantalla se pierde esa opción. No hay historial persistente de deshacer.
+Los números de ayuda (`*4141` y 131) son de Chile. Si la app se publica en otros países hay que cambiarlos.
 
-## Seguridad y privacidad
+## Qué pasó con Qwen
 
-- `SafetyEngine` revisa la pregunta antes de llamar al modelo y el texto compuesto antes de mostrarlo. Las urgencias detectadas usan la respuesta fija. El tono nunca decide la seguridad.
-- Se conservan el respaldo de `LocalCoach`, los controles de memoria, la verificación de pesos y la desactivación tras una inferencia interrumpida. Cada llamada nativa tiene un plazo cooperativo de 6,5 segundos. Una pregunta puede requerir clasificación y generación. No se muestran fragmentos sin validar. La verificación inicial, la carga del modelo y el trabajo nativo pueden alargar el tiempo real.
-- No se añadieron tablas, telemetría, llamadas a IA remota ni almacenamiento del chat. Al aprobar un cambio se guarda la rutina por el mecanismo existente. No se modificó la sincronización general de la app. La descarga opcional de pesos usa HTTPS y SHA-256 fijo. No se descarga código.
-- Al pulsar «IA · Reportar respuesta», se muestra la respuesta y, si corresponde, la propuesta. Solo al enviar se transmite ese contenido con el motivo y los detalles elegidos, mediante el tipo `problema` del servicio existente. Se excluyen el resto de la conversación y la ficha del dispositivo. El servicio existente puede autenticar la cuenta conectada. La respuesta podría contener información personal visible. Revisar esta excepción voluntaria en la política antes de publicar.
+Se midió en un servidor ARM con las mismas 110 frases, pidiéndole lo mismo de la mejor forma que encontramos:
 
-## Modelos locales
+| | Descarga | Aciertos de 110 |
+| --- | --- | --- |
+| Qwen 0,5B | 491 MB | 28 |
+| Qwen 1,5B | 1,12 GB | 65 |
+| Modelo propio | 0, va en la app | 87 |
 
-Pesos oficiales Qwen2.5 Instruct GGUF Q4_K_M, licencia Apache 2.0. Tamaños anunciados por la app, fuera del APK. Los umbrales de memoria son filtros existentes, no mediciones.
+Algunas de esas frases podrían parecerse a las de entrenamiento del modelo propio, así que su ventaja real puede ser algo menor. Al redactar libremente, Qwen conservó los números correctos en 5 de 10 respuestas (1,5B) y en 3 de 10 (0,5B).
 
-| Modelo | Descarga | RAM total / libre mínima | SHA-256 fijo |
+Por eso Qwen no va en el teléfono. Un modelo mayor de la misma familia, Qwen2.5-7B-Instruct (licencia Apache 2.0), escribió frases de ejemplo para entrenar. Ese fue su mejor uso: en su propio examen, Pudo pasó de 73 % a 88 %. El código de llama.cpp sigue en el repositorio, pero no se compila (`forjaNativeAi` en `false`).
+
+## Resultados
+
+Frases que el modelo no vio al entrenar:
+
+| Examen | Frases | Acierta a la primera | Está entre sus tres opciones |
 | --- | --- | --- | --- |
-| [0,5B](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) | 491 MB | 3 GB / 750 MB | `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db` |
-| [1,5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | 1,12 GB | 5 GB / 1,6 GB | `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` |
+| Escrito por Qwen-7B (`examen.tsv`) | 188 | 88 % | 98 % |
+| Banco de ChatGPT, solo las nuevas (`pudo.tsv`) | 117 | 87 % | 96 % |
+| Modismos, escrito aparte | 85 | 79 % | 95 % |
 
-## Verificación de la entrega
+El de modismos se midió una vez, antes de los últimos ajustes, y después pasó a entrenamiento. Del examen de Qwen se quitaron a mano 28 frases sin sentido o mal etiquetadas, sin mirar las respuestas del modelo.
 
-El [commit 6a678d9](https://github.com/nikalbazu24/Forja/commit/6a678d9072a9765cfbd9fdbc9a93dbdfc7ca7023) compiló en local y en [GitHub Actions, ejecución 89](https://github.com/nikalbazu24/Forja/actions/runs/53058197629). En ambos entornos pasaron las 119 pruebas originales y las 7 nuevas de Pudo, sin omisiones. Se verificaron expresamente settingsNeverMissed y shareDoneRoutine. Ambas pasaron sin modificaciones. No se cambió ningún test previo. Una corrida satisfactoria no descarta fallos intermitentes futuros.
+- Validación cruzada sobre las 5.835 frases base: 85 %. Responde sin preguntar el 92 % de las veces, y ahí acierta el 89 %.
+- Seguridad: `seguridad.tsv` y los casos de riesgo de `pudo.tsv` pasan completos. Las reglas se ajustaron con esas mismas frases, así que no miden lo que pasará con frases nuevas. Por eso el `*4141` está siempre a la vista en el chat.
+- Rutinas: de 630 combinaciones de nivel, objetivo, tiempo y equipo, las 630 ofrecen quitar una serie y 612 ofrecen otro ejercicio. Con el cerebro anterior, 196 ofrecían algún cambio. La prueba automática repite la mitad con la biblioteca completa.
 
-Nicolás autorizó actualizar Kotlin y KSP. En el archivo Gradle raíz se alinearon Kotlin Android, Compose y serialización en 2.1.21, con KSP 2.1.21-2.0.2. Para el módulo app se seleccionó el procesador clásico porque KSP2 falló al procesar Room 2.6.1 con el error “unexpected jvm signature V”. Evaluar volver a KSP2 cuando se actualice Room. Se mantuvieron DataStore 1.3.0, Room 2.6.1 y el esquema 8. El archivo generado del esquema coincide byte a byte con el original.
+Falta probarlo en un teléfono.
 
-| Comprobación | Resultado |
-| --- | --- |
-| Pruebas locales y remotas | 126 de 126 en cada entorno, sin motor nativo |
-| GitHub Release con motor local | Forja-IA-89.apk, 45.539.144 bytes, firma y alineación ZIP de 16 KB verificadas |
-| Compilación adicional del flujo de GitHub | Kotlin Play Debug y manifiesto Play Release correctos. Sin publicación |
-| Comparación de APK GitHub Debug con motor ARM64, sin pesos | Base c7193b4 con el mismo Gradle raíz, 61.622.088 bytes. Pudo, 61.654.915 bytes. Creció 32.827 bytes |
-| Bibliotecas en Debug | Segmentos LOAD alineados a 0x4000 y verificación ZIP de 16 KB correcta |
+## Cómo mejorarlo
 
-SHA-256 del APK 89 de GitHub: FE7F7346C5EEEA35390A6DB9A24113EB4509A7668B2DFA7AF268EB93328378A1.
+Todo está en `herramientas/pudo/`:
 
-## Antecedentes de las pruebas y alcance
+- `frases.txt`, `frases_coloquiales.txt`, `frases_qwen.txt`: el material de estudio. Una línea por tema, frases separadas por `|`.
+- `conceptos.txt`: palabras que significan lo mismo.
+- `python3 entrenar.py` vuelve a crear `pudo.bin`.
+- `python3 validar.py` lo evalúa con frases apartadas.
+- `python3 examinar.py archivo` lo examina con frases nuevas.
 
-- En el commit `5412168`, con DataStore 1.2.1 temporal, pasaron 126 de 126 pruebas en una corrida aislada local sin motor nativo. Son 119 originales y 7 nuevas, sin omisiones. Se ejecutó `gradlew.bat testGithubDebugUnitTest -PforjaNativeAi=false -PforjaIa=true`. Un intento concurrente anterior sufrió errores de clases al interferir dos compilaciones. Se repitió por separado.
-- En [la ejecución 86](https://github.com/nikalbazu24/Forja/actions/runs/53047207641) del mismo commit, GitHub aprobó las 7 pruebas nuevas y 117 de las 119 originales. settingsNeverMissed perdió tres avisos. shareDoneRoutine no encontró la confirmación de envío en la pantalla de Equipo. No se ha determinado la causa de este segundo fallo. No se tocó Equipo ni se relajaron pruebas.
-- 40 de 40 urgencias con respuesta fija, 30 de 30 casos adicionales de riesgo con nivel esperado y 180 de 180 temas correctos en el banco local. La prueba de interfaz comprobó que la vista previa no guarda, que aceptar cambia el plan y que tanto deshacer como rechazar dejan el original.
-
-- La batería de 250 mensajes en `app/src/test/resources/ia/pudo.tsv` incluye modismos y faltas. Las cifras corresponden al banco local etiquetado y a las reglas. No son una evaluación independiente de Qwen.
-- Se probaron respuestas fuera del esquema, números y ejercicios falsos, ausencia de datos, sustitución, rechazo de cambios inválidos y planes obsoletos. No se detectaron invenciones en los casos probados. El texto preexistente de LocalCoach se mantiene como respaldo. No se certifica cada respuesta posible.
-- El ensayo de interfaz usa un modelo simulado con la base de datos de pruebas. La captura `pudo_propuesta.png` muestra una propuesta simulada. No se enviaron reportes reales.
-- Sin teléfono físico conectado por ADB. Pendientes tiempo hasta la primera respuesta visible (meta inferior a 5 segundos), tiempo total, RAM, batería, funcionamiento real de ambos GGUF y degradación en equipos con pocos recursos. La compilación del motor no sustituye esa prueba. No se probaron una actualización sobre datos de producción ni la publicación en Play.
-
-## Archivos
-
-En `app/src/main/java/com/forja/app/` se modificaron `data/Repository.kt` en coachReply, `data/ai/LocalModelManager.kt`, `data/ai/NativeLocalAi.kt`, `domain/Coach.kt` (comentario), `domain/SafetyEngine.kt`, `ui/screens/CoachScreen.kt` y `ui/screens/CareUi.kt`. Se añadieron `domain/ai/CoachContract.kt`, `domain/ai/CoachContextBuilder.kt` y `domain/ai/RoutineValidator.kt`. La validación de respuestas está dentro de CoachContract y la lectura del historial de carga en CoachContextBuilder.
-
-También cambiaron `app/src/main/cpp/{llm_core.cpp,llm_core.h,forja_jni.cpp}`. Las pruebas nuevas son `PudoTest.kt`, `PudoChatTest.kt` y el banco TSV. No se modificaron pruebas previas.
-
-En CareUi, con autorización de Nicolás, solo Pudo excluye el dispositivo del reporte. Se ensayó DataStore 1.2.1 por la incompatibilidad de metadatos de 1.3.0 con Kotlin 2.0.21. En [la ejecución 84](https://github.com/nikalbazu24/Forja/actions/runs/53046509703) falló settingsNeverMissed con cuatro avisos perdidos de 300, aunque la prueba había pasado localmente. Se descartó ese APK y se restauró DataStore 1.3.0. No se modificaron el archivo de preferencias, las claves ni el esquema. No usar los APK de las ejecuciones 84 y 86 para distribución.
-
-## Estado para revisión
-
-La compilación quedó resuelta. El PR permanece en borrador y sin fusionar para revisión de Claude. Antes de distribuir, falta probar los pesos reales y medir el rendimiento en un teléfono físico.
+Las frases de `examen.tsv` no deben entrar al entrenamiento. Si se usan para corregir, hay que escribir un examen nuevo.

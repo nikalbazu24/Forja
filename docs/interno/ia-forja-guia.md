@@ -1,5 +1,7 @@
 # Forja: ponte al día y continúa con su IA propia
 
+> **Guía histórica.** Es el encargo que recibió ChatGPT en diciembre de 2026. La IA cambió después: lo vigente está en `ia-forja-informe.md`.
+
 Retomas el desarrollo de la IA propia de **Forja**, mi app Android de entrenamiento. La última vez trabajaste el 21 de diciembre de 2026, en la rama `feature/forja-ai-offline` (PR #1, todavía en borrador). Desde entonces la app cambió casi por completo.
 
 Claude desarrolla el resto de la app. Revisará tu plan y tu código antes de que lleguen a las personas, y después preparará la versión final para Google Play. Yo soy Nicolás, no sé programar: explícame las cosas en simple.

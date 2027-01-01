@@ -608,11 +608,11 @@ class AppTest {
     }
     @Test fun food() { seed(); runBlocking { seedMeals() }; show("comida", act = {
         rule.onNodeWithText("Mi semana").performClick(); snap("comida_semana"); rule.onNodeWithText("Hoy").performClick(); snap("x")
-        rule.onNodeWithContentDescription("Agregar once").performClick(); snap("comida_agregar")
+        rule.onNodeWithContentDescription("Agregar merienda").performClick(); snap("comida_agregar")
         rule.onNodeWithText("Elegir de la lista").performClick(); snap("comida_lista")
         rule.onNodeWithContentDescription("Buscar alimento").performTextInput("platano"); snap("x"); rule.onNodeWithText("Plátano").performClick(); snap("x")
         rule.onNodeWithContentDescription("Más Plátano").performClick(); snap("x"); rule.onNodeWithText("Según lo que hay en el plato. Puedes cambiarla.").assertExists(); rule.onNodeWithText("Chatarra").performScrollTo().performClick(); snap("comida_editar")
-        rule.onNodeWithText("Guardar once").performScrollTo().performClick(); snap("x")
+        rule.onNodeWithText("Guardar merienda").performScrollTo().performClick(); snap("x")
         val m = runBlocking { repo.meals(today, today).first() }.single { it.slot == 2 }
         assertEquals("Plátano", m.name); assertEquals(1.5f, MealRules.items(m).single().count)
         assertEquals(3, runBlocking { repo.dayFlow(today).first() }!!.foodLevel)
@@ -623,9 +623,9 @@ class AppTest {
         var sent = ""; val real = FoodAi.transport
         FoodAi.transport = { sent = it; if ("falla" in it) 429 to "{\"error\":\"person\"}" else 200 to "{\"is_food\":true,\"name\":\"Marraqueta con palta\",\"items\":[{\"name\":\"Marraqueta\",\"count\":2,\"unit\":\"pan\",\"units\":\"panes\",\"grams\":100,\"kcal\":270,\"protein\":9,\"carbs\":56,\"fat\":1,\"veg\":0}],\"left\":9}" }
         try { show("comida_ia", act = {
-            rule.onNodeWithContentDescription("Agregar once").performClick(); snap("x"); rule.onNodeWithText("Escribir qué comí").performClick(); snap("comida_escribir")
+            rule.onNodeWithContentDescription("Agregar merienda").performClick(); snap("x"); rule.onNodeWithText("Escribir qué comí").performClick(); snap("comida_escribir")
             rule.onNodeWithContentDescription("Qué comiste").performTextInput("dos marraquetas"); rule.onNodeWithText("Identificar").performClick(); snap("comida_resultado")
-            rule.onNodeWithText("2 panes, 200 g").assertExists(); rule.onNodeWithText("Unas 540 kcal").assertExists(); rule.onNodeWithText("Guardar once").assertExists(); assertTrue("dos marraquetas" in sent && "who" in sent)
+            rule.onNodeWithText("2 panes, 200 g").assertExists(); rule.onNodeWithText("Unas 540 kcal").assertExists(); rule.onNodeWithText("Guardar merienda").assertExists(); assertTrue("dos marraquetas" in sent && "who" in sent)
         }) { FoodScreen(rememberNavController()) }
             val e = runCatching { runBlocking { FoodAi.text("x", "falla") } }.exceptionOrNull(); assertTrue(e is FoodException && "máximo de fotos" in e.message!!)
         } finally { FoodAi.transport = real }

@@ -79,6 +79,7 @@ class PudoTest {
         ask("quítame una serie de algo de espalda").first.changes.let { l -> assertTrue(l.isNotEmpty()); l.forEach { c -> assertTrue(c.title, ExerciseLibrary.everything.first { it.name == c.title }.primary.any { it in ExerciseFinder.muscle("espalda") }) } }
         assertEquals("2 series de 10", ask("deja la sentadilla en 2 series").first.changes.single().to)
         ask("cambia la sentadilla por prensa de piernas").first.changes.let { assertEquals("Prensa de piernas", it.first().title) }
+        ask("cambia la sentadilla por prensa de piernas a una pierna").first.changes.let { assertEquals("Prensa de Piernas a Una Pierna", it.first().title) }
         ask("cambia un ejercicio").first.let { assertTrue(it.changes.isEmpty() && it.choices.isNotEmpty()); assertTrue(ask(it.choices.first().question).first.changes.isNotEmpty()) }
         assertTrue(ask("quiero una serie menos", facts(gym, plan, training = true)).first.changes.isEmpty()); assertTrue(ask("quiero una serie menos", facts(gym, null)).first.changes.isEmpty())
         // Nunca propone algo que exija una zona lesionada.
