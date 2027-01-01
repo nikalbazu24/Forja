@@ -198,7 +198,7 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
                 SecondaryButton(if (ok) "Enviada a ${g.name}" else if (busy == g.id) "Enviando…" else "Todo el grupo: ${g.name}", Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else Icons.Rounded.Groups) {
                     if (ok || busy.isNotEmpty() || d == null) return@SecondaryButton
                     busy = g.id; error = ""
-                    scope.launch { runCatching { app.social.sendRoutine(g, d) }.onSuccess { sent = sent + g.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
+                    scope.launch { runCatching { app.social.sendRoutine(g, d, java.time.LocalDate.ofEpochDay(session.epochDay)) }.onSuccess { sent = sent + g.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
                 }
             }
             friends.sortedBy { it.away }.forEach { f ->
@@ -206,7 +206,7 @@ internal fun SendRoutineSheet(session: SessionEntry, onDismiss: () -> Unit) {
                 SecondaryButton(if (ok) "Enviada a ${f.name}" else if (busy == f.id) "Enviando…" else friendLabel(f, friends), Modifier.fillMaxWidth(), icon = if (ok) Icons.Rounded.Check else null) {
                     if (ok || busy.isNotEmpty() || d == null) return@SecondaryButton
                     busy = f.id; error = ""
-                    scope.launch { runCatching { app.social.sendRoutine(f, d) }.onSuccess { sent = sent + f.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
+                    scope.launch { runCatching { app.social.sendRoutine(f, d, java.time.LocalDate.ofEpochDay(session.epochDay)) }.onSuccess { sent = sent + f.id }.onFailure { error = it.message ?: "No se pudo enviar. Revisa tu internet." }; busy = "" }
                 }
             }
             if (sent.isNotEmpty()) Text("La verán al abrir Forja, en Inicio, y quedará 30 días en Amigos.", style = MaterialTheme.typography.bodyMedium, color = Fx.Lime)

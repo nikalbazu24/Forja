@@ -179,6 +179,19 @@ class ForjaRepository(
         }
     }
 
+    /** Anota en un día pasado una rutina que hiciste y que otra persona te compartió. Van las repeticiones; los kilos quedan sin anotar. */
+    suspend fun addDone(day: RoutineDay, date: LocalDate) {
+        val e = date.toEpochDay()
+        insertActivities(listOf(Activity(SessionType.ROUTINE, day.title, day.estimatedMinutes)), 6, "", date)
+        val there = dao.setsOn(e).map { it.exerciseId }.toSet()
+        day.main.filter { it.exerciseId !in there }.forEach { pe -> (0 until pe.sets).forEach { dao.upsertSet(SetLog(e, pe.exerciseId, it, 0f, if (pe.seconds > 0) pe.seconds else pe.reps)) } }
+        var d = dayOrNew(date).copy(trained = true); val back = d.shieldUsedTrain
+        if (back) d = d.copy(shieldUsedTrain = false)
+        dao.upsertDay(d)
+        if (back) settings.setShields(settings.shieldsNow() + 1)   // ese día sí entrenaste: el escudo vuelve
+        afterChange()
+    }
+
     suspend fun deleteSession(s: SessionEntry) {
         dao.deleteSession(s.id)
         // Sin ninguna rutina ese día, sus series tampoco se hicieron: no deben contar en tus marcas.
@@ -628,7 +641,8 @@ class ForjaRepository(
     // ───────── Checklist ─────────
 
     suspend fun setsToday() = dao.setsOn(today().toEpochDay())
-    suspend fun lastSets(ex: String) = dao.lastSets(ex, today().toEpochDay())
+    /** Tu última vez. Si esa vez quedó sin kilos, se usa la última que sí los tiene. */
+    suspend fun lastSets(ex: String): List<SetLog> = dao.lastSets(ex, today().toEpochDay()).let { l -> if (l.isNotEmpty() && l.all { it.weight == 0f }) dao.lastWeighted(ex, today().toEpochDay()).ifEmpty { l } else l }
     suspend fun bestSet(ex: String) = dao.bestSet(ex, today().toEpochDay())
     suspend fun markSet(ex: String, index: Int, weight: Float, reps: Int) = dao.upsertSet(SetLog(today().toEpochDay(), ex, index, weight, reps))
     suspend fun unmarkSet(ex: String, index: Int) = dao.deleteSet(today().toEpochDay(), ex, index)

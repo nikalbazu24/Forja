@@ -12,6 +12,8 @@ data class DuoPlan(
     val minutes: Int = 45,
     /** Ya la hizo quien la envía: no es para entrenar al mismo tiempo, sino para hacerla cuando quieras. */
     val done: Boolean = false,
+    /** Qué día la hizo (AAAA-MM-DD), para que puedas anotarla en el mismo. */
+    val day: String = "",
 )
 
 @Serializable
@@ -20,6 +22,8 @@ data class DuoInvite(val id: Long, val from: String, val title: String, val plan
 /** Una rutina que alguien ya hizo y te mandó. Queda 30 días en Amigos. */
 @Serializable
 data class SharedRoutine(val id: Long, val from: String = "", val color: String = "#FF6A2B", val title: String = "", val day: String = "", val plan: DuoPlan = DuoPlan(), val fresh: Boolean = false) {
+    /** El día en que se hizo o, si viene de una versión anterior, el día en que llegó. */
+    val madeOn: java.time.LocalDate? get() = runCatching { java.time.LocalDate.parse(plan.day.ifBlank { day }) }.getOrNull()
     fun routine() = RoutineDay(title, plan.focus, 1, plan.warmup, plan.main, plan.cooldown, plan.minutes)
 }
 

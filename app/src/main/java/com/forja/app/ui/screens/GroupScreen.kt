@@ -124,8 +124,27 @@ fun SharedScreen(id: Long, nav: NavController, onBack: () -> Unit) {
         val (day, notes) = remember(r.id, p) { com.forja.app.domain.CaliRoutines.fit(r.routine(), p, checkGear = false) }
         Text("${r.from} la hizo y te la mandó. Van los ejercicios, las series y las repeticiones, nunca los kilos.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
         Notes(notes); DayList(day, nav)
-        if (day.main.isNotEmpty()) StartOrPlace(day, nav)
+        if (day.main.isNotEmpty()) { StartOrPlace(day, nav); AlreadyDone(r, r.routine()) }
         TextButton({ scope.launch { runCatching { social.markShared(r.id, keep = false) } }; onBack() }, Modifier.fillMaxWidth()) { Text("Quitar de mi lista", color = Fx.Sub) }
+    }
+}
+
+/** «Ya la hice»: si entrenaron juntos, queda en tu registro el mismo día en que la hizo la otra persona, o en el que elijas. */
+@Composable
+private fun AlreadyDone(r: com.forja.app.data.SharedRoutine, day: com.forja.app.data.RoutineDay) {
+    val repo = LocalRepo.current; val scope = rememberCoroutineScope(); val today = repo.today()
+    var pick by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf<LocalDate?>(null) }
+    fun name(d: LocalDate) = when (d) { today -> "Hoy"; today.minusDays(1) -> "Ayer, ${com.forja.app.domain.Coaching.dayName(d.dayOfWeek.value)} ${d.dayOfMonth}"; else -> "${com.forja.app.domain.Coaching.dayName(d.dayOfWeek.value).replaceFirstChar { it.uppercase() }} ${d.dayOfMonth}" }
+    saved?.let { InfoBox("Quedó en tu registro: ${name(it).replaceFirstChar { c -> c.lowercase() }}. Si quieres cambiarla, está en Registro.", color = Fx.Lime, title = "Anotada"); return }
+    SecondaryButton("Ya la hice", Modifier.fillMaxWidth(), icon = Icons.Rounded.Check) { pick = true }
+    if (pick) Sheet({ pick = false }) {
+        Text("¿Qué día la hiciste?", style = MaterialTheme.typography.headlineSmall)
+        Text("Se anotan los ejercicios, las series y las repeticiones, sin kilos. Tu racha se recalcula.", style = MaterialTheme.typography.bodyLarge, color = Fx.Soft)
+        val made = r.madeOn?.takeIf { !it.isAfter(today) && !it.isBefore(today.minusDays(14)) }
+        Group { (listOfNotNull(made) + (0L..14L).map { today.minusDays(it) }.filter { it != made }).forEachIndexed { i, d ->
+            if (i > 0) Hair()
+            LineRow(Icons.Rounded.EditCalendar, name(d), if (d == made) "El día en que la hizo ${r.from}" else null, if (d == made) Fx.Ember else Fx.Sub, onClick = { pick = false; scope.launch { repo.addDone(day, d); saved = d } })
+        } }
     }
 }
 

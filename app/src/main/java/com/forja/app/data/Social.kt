@@ -265,19 +265,19 @@ class SocialRepository(private val context: Context, private val repo: ForjaRepo
 
     suspend fun duoUpdate(change: (DuoLink) -> DuoLink) { duo.first()?.let { saveDuo(change(it)) } }
 
-    private suspend fun sendPlan(friend: FriendProfile, day: RoutineDay, done: Boolean): String {
+    private suspend fun sendPlan(friend: FriendProfile, day: RoutineDay, done: Boolean, on: java.time.LocalDate? = null): String {
         fun clean(l: List<PlannedExercise>) = l.map { it.copy(note = "", reason = "") }
-        val plan = DuoPlan(day.focus, clean(day.warmup), clean(day.main), clean(day.cooldown), day.estimatedMinutes, done)
+        val plan = DuoPlan(day.focus, clean(day.warmup), clean(day.main), clean(day.cooldown), day.estimatedMinutes, done, on?.toString().orEmpty())
         return SocialApi.rpc("forja_duo_invite", auth(acc()).withArgs("p_friend" to JsonPrimitive(friend.id), "p_title" to JsonPrimitive(day.title), "p_plan" to ForjaJson.encodeToJsonElement(DuoPlan.serializer(), plan)))
     }
 
     /** Le manda a un amigo una rutina que ya hiciste. Le aparece en Inicio hasta que la abra, y queda en Amigos. */
-    suspend fun sendRoutine(friend: FriendProfile, day: RoutineDay) { sendPlan(friend, day, done = true) }
+    suspend fun sendRoutine(friend: FriendProfile, day: RoutineDay, on: java.time.LocalDate) { sendPlan(friend, day, done = true, on = on) }
 
     /** A todo el grupo. Devuelve a cuántas personas les llegó. */
-    suspend fun sendRoutine(group: TeamGroup, day: RoutineDay): Int {
+    suspend fun sendRoutine(group: TeamGroup, day: RoutineDay, on: java.time.LocalDate): Int {
         val to = group.members.filter { !it.me && !it.blocked }; var last: Throwable? = null
-        val ok = to.count { m -> runCatching { sendPlan(FriendProfile(m.id, name = m.name), day, done = true) }.onFailure { last = it }.isSuccess }
+        val ok = to.count { m -> runCatching { sendPlan(FriendProfile(m.id, name = m.name), day, done = true, on = on) }.onFailure { last = it }.isSuccess }
         if (ok == 0) throw last ?: SocialException("En este grupo todavía no hay nadie más.")
         return ok
     }

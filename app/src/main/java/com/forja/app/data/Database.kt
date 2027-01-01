@@ -154,6 +154,8 @@ interface ForjaDao {
     @Query("SELECT * FROM set_logs WHERE epochDay = :day") suspend fun setsOn(day: Long): List<SetLog>
     @Query("SELECT * FROM set_logs WHERE exerciseId = :ex AND epochDay = (SELECT MAX(epochDay) FROM set_logs WHERE exerciseId = :ex AND epochDay < :before) ORDER BY setIndex")
     suspend fun lastSets(ex: String, before: Long): List<SetLog>
+    @Query("SELECT * FROM set_logs WHERE exerciseId = :ex AND epochDay = (SELECT MAX(epochDay) FROM set_logs WHERE exerciseId = :ex AND epochDay < :before AND weight > 0) ORDER BY setIndex")
+    suspend fun lastWeighted(ex: String, before: Long): List<SetLog>
     @Query("SELECT * FROM set_logs WHERE exerciseId = :ex AND epochDay < :before ORDER BY weight DESC, reps DESC LIMIT 1")
     suspend fun bestSet(ex: String, before: Long): SetLog?
     @Query("SELECT * FROM set_logs ORDER BY epochDay") fun allSetsFlow(): Flow<List<SetLog>>
