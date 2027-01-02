@@ -250,6 +250,8 @@ internal class ChatState {
     var typing by mutableStateOf(false)
     /** Los mensajes cuya rutina ya se escribió en pantalla: no se repite al volver. */
     val played = mutableSetOf<Int>()
+    /** El último error al responder, para las pruebas. */
+    var failure: Exception? = null
     fun clear() { messages.clear(); played.clear() }
     /** La última vez que la viste: pasada media hora, parte de cero. */
     var left = 0L
@@ -288,7 +290,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, onExercise
         scope.launch {
             try { c.messages += block() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { c.messages += Msg(false, "No pude leer tus registros. Prueba de nuevo en un momento.") }
+            catch (e: Exception) { c.failure = e; c.messages += Msg(false, "No pude leer tus registros. Prueba de nuevo en un momento.") }
             finally { c.typing = false }
         }
     }
