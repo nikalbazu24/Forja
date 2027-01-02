@@ -78,9 +78,10 @@ fun CoachScreen(nav: NavController, goToTab: (Int) -> Unit = {}) {
     val personality by repo.settings.personality.collectAsState(initial = Personality.MOTIVATOR)
     val tips by repo.tips.collectAsState(initial = null)
     val seen by repo.settings.tipsSeen.collectAsState(initial = null)
-    var view by rememberSaveable { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(false) }
     val chat = rememberChat()
+    // Con una conversación a medias, vuelves a ella.
+    var view by rememberSaveable { mutableIntStateOf(if (chat.messages.isEmpty()) 0 else 1) }
     val keyboard = keyboardHeight() > 0.dp
     LaunchedEffect(PudoAsk.waiting) { if (PudoAsk.waiting) view = 1 }
     // Lo nuevo se marca como visto al abrirlo aquí, pero la etiqueta queda mientras estás en la pantalla.

@@ -1118,9 +1118,11 @@ class AppTest {
     @Test fun diary() { seed(); show("registro", act = {
         rule.onNodeWithText("Ponerme al día").performClick(); snap("registro_dia")
         rule.onNodeWithText("Rutina").performScrollTo().performClick(); rule.onNodeWithText("Clase").performClick(); snap("x")
-        rule.onAllNodesWithText("Zumba").onFirst().performScrollTo().performClick(); snap("registro_varias")
+        // El domingo no hay Zumba.
+        val name = listOf("Zumba", "Fit Woman").first { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(name).onFirst().performScrollTo().performClick(); snap("registro_varias")
         rule.onNodeWithText("Guardar día").performScrollTo().performClick(); snap("x")
-        val d = runBlocking { repo.sessions.first() }.groupBy { it.epochDay }.values.filter { l -> l.any { it.title == "Zumba" } && l.any { it.title == "Rutina" } }
+        val d = runBlocking { repo.sessions.first() }.groupBy { it.epochDay }.values.filter { l -> l.any { it.title == name } && l.any { it.title == "Rutina" } }
         assertEquals(1, d.size)
     }) { DiaryScreen {} } }
     @Test fun log() { seed(); show("historial", act = { rule.onNodeWithText("Clase").performClick(); rule.onNodeWithText("Rutina").performClick(); snap("historial_varias") }) { LogScreen {} } }
