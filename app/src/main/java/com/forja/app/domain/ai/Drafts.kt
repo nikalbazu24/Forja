@@ -21,6 +21,9 @@ import com.forja.app.domain.PlanBRules
 import com.forja.app.domain.RoutineEngine
 import kotlinx.serialization.Serializable
 
+/** El nombre de un ejercicio en medio de una frase: «sentadilla con pulsos», pero «flexión en T». */
+internal fun inline(name: String) = name.split(" ").joinToString(" ") { if (it.length == 1 && it != "A" && it != "Y") it else it.lowercase() }
+
 /** De qué tipo es la segunda opción de un día. */
 @Serializable
 enum class Way(val label: String, val brief: String, val tail: String, val of: String) {
@@ -175,7 +178,7 @@ class Drafts(private val engine: RoutineEngine) {
                 ?: (if (e.pattern == Pattern.PULL) listOf("superman", "r-reverse-tabletop-hold", "r-reverse-plank").firstOrNull { it !in used && it !in out && ok(it) }?.let { dose(ExerciseLibrary.get(it)!!, pe) } else null) ?: return null
             return x.copy(reason = if (x.exerciseId == e.id) "Igual que en tu rutina." else why(e))
         }
-        fun why(e: Exercise) = "En vez de ${e.name.replaceFirstChar(Char::lowercase)}."
+        fun why(e: Exercise) = "En vez de ${inline(e.name)}."
         fun step(pattern: Pattern, used: Set<String>) = if (way == Way.CALI) step(pattern, false, used) else null
         fun first(pattern: Pattern, used: Set<String>): PlannedExercise? = step(pattern, used) ?: ranked(all.filter { it.pattern == pattern && it.id !in used && it.id !in out && it.kind != ExKind.MOBILITY }).firstOrNull()?.let { dose(it, null) }
         fun forMuscles(ms: Set<Muscle>, used: Set<String>): PlannedExercise? = ranked(all.filter { it.id !in used && it.id !in out && (it.kind == ExKind.STRENGTH || it.kind == ExKind.CORE) && it.primary.firstOrNull() in ms })
@@ -244,7 +247,7 @@ class Drafts(private val engine: RoutineEngine) {
         val covers = when {
             g.isEmpty() || both.isEmpty() -> "Trabaja ${list(n.keys.map { it.label })}."
             less.isEmpty() -> "Trabaja lo mismo que tu ${dayName(d.weekday)}: ${list(both.map { it.label })}."
-            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })} y trabaja menos ${list(less.map { it.label })}." +
+            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })}. Trabaja menos ${list(less.map { it.label })}." +
                 if (PlanReview.Zone.BACK in less && !d.bar && d.way != Way.GYM) " Si tienes una barra cerca, dime y sumo espalda." else ""
         }
         return covers to "Te armé $what para el ${dayName(d.weekday)}. $covers"
@@ -356,7 +359,7 @@ class Drafts(private val engine: RoutineEngine) {
         return PudoReply(said.joinToString(" "), chips(x, f), draft = x)
     }
 
-    private fun name(id: String, cap: Boolean = false) = ExerciseLibrary.get(id)?.name.orEmpty().let { if (cap) it else it.replaceFirstChar(Char::lowercase) }
+    private fun name(id: String, cap: Boolean = false) = ExerciseLibrary.get(id)?.name.orEmpty().let { if (cap) it else inline(it) }
     /** «Sentadillas» son todas las sentadillas de la rutina, aunque cada una tenga su apellido. */
     private fun family(m: String, here: List<String>): List<String> {
         val said = ExerciseFinder.words(m).filter { it.length > 3 }.toSet()

@@ -98,7 +98,7 @@ private fun Options(d: Draft, id: String, canRemove: Boolean, busy: Boolean, onE
     val repo = LocalRepo.current
     val list by produceState<List<Exercise>?>(null, d, id) { value = runCatching { repo.draftOptions(d, id) }.getOrDefault(emptyList()) }
     FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        list.orEmpty().forEach { x -> Option("Cambiar por ${x.name.replaceFirstChar(Char::lowercase)}", true) { if (!busy) onPick(x.id) } }
+        list.orEmpty().forEach { x -> Option("Cambiar por ${com.forja.app.domain.ai.inline(x.name)}", true) { if (!busy) onPick(x.id) } }
         if (canRemove) Option("Quitar", false) { if (!busy) onPick(null) }
         Option("Cómo se hace", false) { onExercise(id) }
     }
