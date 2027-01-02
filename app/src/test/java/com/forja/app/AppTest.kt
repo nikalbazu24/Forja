@@ -389,7 +389,7 @@ class AppTest {
             runBlocking { social.acceptTerms() }; var asked = 0L; var page by mutableStateOf(0)
             show("recibir_rutina", c = { val nav = rememberNavController(); key(page) { when (page) { 0 -> Column(Modifier.padding(16.dp)) { com.forja.app.ui.screens.DuoInviteCard({ asked = it }) {} }; 1 -> { com.forja.app.ui.screens.SessionFlags.social = 1; com.forja.app.ui.screens.SocialTab(nav) {} }; else -> com.forja.app.ui.screens.SharedScreen(9, nav) { page = 1 } } } })
             rule.onNodeWithText("Ver la rutina").performClick(); snap("x"); assertEquals(9L, asked)
-            page = 1; snap("amigos_rutinas"); rule.onNodeWithText("Rutinas que te compartieron").assertExists(); rule.onNodeWithText("Nueva").assertExists(); rule.onNodeWithText("Amigos (1)").assertExists()
+            page = 1; rule.waitUntil(15000) { rule.onAllNodesWithText("Rutinas que te compartieron").fetchSemanticsNodes().isNotEmpty() }; snap("amigos_rutinas"); rule.onNodeWithText("Nueva").assertExists(); rule.onNodeWithText("Amigos (1)").assertExists()
             assertEquals(listOf("Cami", "Cami, perfil antiguo"), social.friends.value.map { com.forja.app.ui.screens.friendLabel(it, social.friends.value) })
             rule.onNodeWithContentDescription("Eliminar a Cami, perfil antiguo").performScrollTo().performClick(); snap("amigos_eliminar"); rule.onNodeWithText("Eliminar").performClick(); snap("x"); assertEquals(listOf("b"), social.friends.value.map { it.id })
             page = 2; snap("rutina_recibida"); assertTrue(seen); rule.onNodeWithText("Hacerla ahora").performScrollTo().assertExists()
