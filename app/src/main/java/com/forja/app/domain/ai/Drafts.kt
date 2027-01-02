@@ -162,7 +162,7 @@ class Drafts(private val engine: RoutineEngine) {
 
         fun replace(pe: PlannedExercise, used: Set<String>): PlannedExercise? {
             val e = ExerciseLibrary.get(pe.exerciseId) ?: return null
-            if (way == Way.GYM && e.kind == ExKind.CARDIO && e.id !in out) return pe
+            if (way == Way.GYM && e.kind == ExKind.CARDIO && e.id !in out && ok(e.id) && e.id !in used) return pe
             if (way == Way.GYM) return instead(e, used).firstOrNull()?.let { RoutineChanges.replace(pe, it).copy(note = side(it.id), reason = why(e)) }
             if (way == Way.HOME && ok(e.id) && e.id !in used && e.id !in out) return pe.copy(reason = pe.reason.ifBlank { "Igual que en el gimnasio." })
             val curl = e.pattern == Pattern.ARMS && Muscle.TRICEPS !in e.primary
@@ -263,9 +263,10 @@ class Drafts(private val engine: RoutineEngine) {
     private val no = Regex("""\b(descartala|olvidala|borrala|eliminala|ya no la quiero|no la quiero|cancelala|dejemosla)\b""")
 
     /** Nulo: el mensaje no habla de la rutina que están armando. */
-    fun edit(message: String, d: Draft, f: PudoFacts): PudoReply? {
+    fun edit(message: String, d: Draft, f: PudoFacts, last: Boolean = true): PudoReply? {
         val m = LocalCoach.plain(message).replace(Regex("[^a-z0-9 ]+"), " ").replace(Regex(" +"), " ").trim()
-        if (yes.matches(m) && m != "gracias") return PudoReply("", draft = d, save = true)
+        // Un «sí» suelto solo la guarda si era lo último de lo que hablaban.
+        if (yes.matches(m) && m != "gracias" && (last || "guard" in m)) return PudoReply("", draft = d, save = true)
         if (no.containsMatchIn(m)) return PudoReply("Listo, la descarté. Cuando quieras armamos otra.", drop = true)
         if (m.split(" ").size > 24) return null
         if (has(m, "por ?que (elegiste|esta|estos|esa|pusiste)|explica\\w*|que (trabaja|trabajo con)|analic\\w+|analiz\\w+|compar\\w+|que (te parece|opinas)|es buena")) return PudoReply(explain(d), chips(d, f).dropLast(1), draft = d.copy(fresh = emptySet()))
