@@ -61,4 +61,39 @@ class PudoChatTest {
         rule.onAllNodesWithText("Evidencia sólida").onLast().performClick(); find("ACSM"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_fuentes.png")
         type("revisa mi rutina"); find("Revisé tu rutina"); rule.waitForIdle(); captureScreenRoboImage("shots/pudo_revision.png")
     }
+
+    /** Pides otra rutina, la ajustas hablando y con toques, la guardas y queda para ese día. */
+    @Test fun buildTogether() {
+        com.forja.app.ui.components.PudoArt.moving = false
+        val repo = ApplicationProvider.getApplicationContext<ForjaApp>().repo; val today = java.time.LocalDate.now().dayOfWeek.value; val other = today % 7 + 1
+        val plan = runBlocking {
+            val p = Profile(name = "Ana", minutesPerSession = 45, trainingDays = listOf(today, other), daysPerWeek = 2, equipment = setOf(Equipment.GYM)); repo.settings.saveProfile(p); repo.settings.setWorkout(null); repo.settings.setPlanB(null); repo.settings.setSeconds(emptyList())
+            repo.routineEngine.generate(p).also { repo.applyPlan(it) }
+        }
+        val name = java.time.DayOfWeek.of(today).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "CL"))
+        val chat = ChatState(); fun draft() = chat.messages.last { it.reply?.draft != null }.reply!!.draft!!
+        rule.setContent { ForjaTheme(ThemeMode.LIGHT) { CompositionLocalProvider(LocalRepo provides repo) { androidx.compose.material3.Surface(color = com.forja.app.ui.theme.Fx.Bg) { Column(Modifier.fillMaxSize()) { Chat(chat, Personality.ZEN) } } } } }
+        fun type(message: String) { rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message); rule.onNodeWithContentDescription("Enviar").performClick() }
+        fun photo(n: String) { repeat(6) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$n.png") }
+        rule.waitForIdle(); type("quiero una rutina paralela para el $name, en vez del gym quisiera hacer calistenia")
+        rule.waitUntil(15000) { rule.onAllNodesWithText("en vez de ir", substring = true).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithText("Te armé", substring = true).fetchSemanticsNodes().isNotEmpty() }; photo("arma_inicio")
+        find("Guardar para mis"); photo("arma_guardar")
+        val first = draft(); assertEquals(today, first.weekday)
+        // Un toque en un ejercicio ofrece cambiarlo ahí mismo.
+        val ex = ExerciseLibrary.get(first.day.main.first().exerciseId)!!.name
+        rule.onAllNodesWithText(ex).onFirst().performScrollTo().performClick(); find("Cambiar por"); photo("arma_opciones"); rule.onAllNodesWithText("Cambiar por", substring = true).onFirst().performScrollTo().performClick()
+        rule.waitUntil(15000) { draft() != first }; photo("arma_cambiado"); assertEquals(first.day.main.size, draft().day.main.size)
+        type("más corta"); rule.waitUntil(15000) { rule.onAllNodesWithText("Ahora dura", substring = true).fetchSemanticsNodes().isNotEmpty() }; photo("arma_corta")
+        assertEquals(emptyList<Any>(), runBlocking { repo.seconds.first() }); assertEquals(plan, runBlocking { repo.activeRoutine.first() })
+        val last = draft(); find("Guardar y hacerla hoy").performClick(); find("lista para hoy"); photo("arma_lista")
+        runBlocking {
+            val s = repo.seconds.first().single(); assertEquals(last.day, s.day); assertEquals(plan, repo.activeRoutine.first())
+            assertEquals(com.forja.app.domain.ai.Way.CALI, repo.planBToday.first()!!.second); assertEquals(s.day.main, repo.planBToday.first()!!.home!!.main)
+            repo.undoPlanB(); assertEquals(null, repo.planBToday.first()); assertEquals(1, repo.seconds.first().size)
+        }
+        // Escrito también se guarda, y ofrece seguir con el otro día.
+        type("ármame una rutina en casa para el ${java.time.DayOfWeek.of(other).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale("es", "CL"))}")
+        rule.waitUntil(15000) { chat.messages.lastOrNull()?.reply?.draft?.weekday == other }; rule.waitForIdle(); type("me gusta, guárdala"); find("Guardada como otra opción"); photo("arma_guardada")
+        assertEquals(2, runBlocking { repo.seconds.first().size })
+    }
 }

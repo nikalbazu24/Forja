@@ -72,12 +72,18 @@ private fun dayShort(d: LocalDate) = d.format(DateTimeFormatter.ofPattern("EEE",
 // ─────────────────────────── La hoja «Cambiar lo de hoy» ───────────────────────────
 
 @Composable
-internal fun ChangeTodaySheet(routineIndex: Int, onDismiss: () -> Unit, onOtherActivity: () -> Unit, onPick: (String) -> Unit) {
+internal fun ChangeTodaySheet(
+    routineIndex: Int, onDismiss: () -> Unit, onOtherActivity: () -> Unit, seconds: List<com.forja.app.domain.ai.SecondRoutine> = emptyList(), back: Boolean = false,
+    onSecond: (com.forja.app.domain.ai.SecondRoutine?) -> Unit = {}, onBuild: () -> Unit = {}, onPick: (String) -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
-        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 28.dp)) {
             Text("Cambiar lo de hoy", style = MaterialTheme.typography.headlineMedium)
             Text("Tu racha sigue igual.", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
             if (routineIndex >= 0) {
+                if (back) ChangeOption(Icons.Rounded.Replay, "Volver a tu plan", "La rutina que tocaba hoy", Fx.Glow, Fx.Ember) { onSecond(null) }
+                seconds.forEach { s -> ChangeOption(Icons.Rounded.SwapHoriz, s.day.title, "Tu segunda opción, ${s.day.estimatedMinutes} min", Fx.Glow, Fx.Ember) { onSecond(s) } }
+                if (seconds.isEmpty() && !back) ChangeOption(Icons.Rounded.AutoAwesome, "Armar otra opción con Pudo", "Calistenia, en casa u otra de gimnasio", Fx.Glow, Fx.Ember, onBuild)
                 ChangeOption(Icons.Rounded.EditCalendar, "Hoy no puedo", "Muévelo a otro día", Fx.Glow, Fx.Ember) { onPick("mover") }
                 ChangeOption(Icons.Rounded.Home, "No puedo ir al gimnasio", "Hazlo en casa, con o sin implementos", Fx.Lime.copy(alpha = 0.18f), Fx.LimeDeep) { onPick("casa") }
                 ChangeOption(Icons.AutoMirrored.Rounded.DirectionsRun, "Prefiero salir", "Trote, caminata o bicicleta", Fx.Surface2, Fx.Text) { onPick("salir") }

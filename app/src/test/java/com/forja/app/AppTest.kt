@@ -1183,6 +1183,19 @@ class AppTest {
         rule.onNodeWithText("Ver lista").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Prefiero que me guíes paso a paso").performScrollTo().performClick(); snap("guia_paso")
     }) { WorkoutScreen(idx) {} } }
     @Test fun friends() { seed(); show("equipo") { TeamScreen(rememberNavController()) {} } }
+    /** Tus otras rutinas: se eligen en Inicio con un toque y se ven en Entrenar. */
+    @Test fun secondOptions() {
+        seed(); val wd = today.dayOfWeek.value
+        runBlocking { repo.ask("hazme una rutina de calistenia para el ${com.forja.app.domain.Coaching.dayName(wd)}", Personality.ZEN); assertTrue(repo.ask("guárdala", Personality.ZEN).saved) }
+        show("segunda_inicio", act = {
+            rule.onNodeWithText("Calistenia").performScrollTo().performClick(); snap("segunda_elegida"); assertEquals(com.forja.app.domain.ai.Way.CALI, runBlocking { repo.planBToday.first() }!!.second)
+            rule.onNodeWithText("Cambiar lo de hoy").performScrollTo().performClick(); snap("segunda_hoja"); rule.onNodeWithText("Volver a tu plan").performClick(); snap("segunda_vuelta"); assertNull(runBlocking { repo.planBToday.first() })
+            rule.onNodeWithContentDescription("Entrenar").performClick(); snap("x"); rule.onNodeWithText("Armar otra con Pudo").performScrollTo(); snap("segunda_entrenar")
+            rule.onAllNodesWithText("en calistenia", substring = true).onFirst().performScrollTo().performClick(); snap("segunda_ver")
+            rule.onNodeWithText("Ajustarla con Pudo").performScrollTo().performClick(); snap("segunda_chat"); rule.onNodeWithText("¿Qué le cambiamos?", substring = true).assertExists()
+            rule.onNodeWithContentDescription("Inicio").performClick(); snap("x"); rule.onNodeWithContentDescription("Coach").performClick(); snap("segunda_sigue"); rule.onNodeWithText("¿Qué le cambiamos?", substring = true).assertExists()
+        }) { MainTabs(rememberNavController()) }
+    }
     @Test fun tabs() { seed(); show("pestanas") { MainTabs(rememberNavController()) } }
     @Test fun exercise() { show("ejercicio") { ExerciseDetailScreen("squat") {} } }
 

@@ -15,10 +15,10 @@ import com.forja.app.domain.Snapshot
 import com.forja.app.domain.WaterPrefs
 
 /** Lo justo para seguir el hilo («¿y ayer?», «¿y en press?»). Vive solo mientras la conversación está abierta. */
-data class PudoMemory(val topic: String? = null)
+data class PudoMemory(val topic: String? = null, val draft: Draft? = null)
 
 /** Todo lo que Pudo necesita saber para responder. Sale de tus registros y no deja el teléfono. */
-class PudoFacts(val context: CoachContext, val snapshot: Snapshot, val water: WaterPrefs = WaterPrefs(), val waterGoal: Int = 2000, val training: Boolean = false)
+class PudoFacts(val context: CoachContext, val snapshot: Snapshot, val water: WaterPrefs = WaterPrefs(), val waterGoal: Int = 2000, val training: Boolean = false, val gear: List<com.forja.app.domain.GearItem> = emptyList())
 
 /**
  * La conversación de Pudo: primero la seguridad, luego entiende el tema con su modelo y responde con reglas y tus registros.
@@ -26,9 +26,20 @@ class PudoFacts(val context: CoachContext, val snapshot: Snapshot, val water: Wa
  */
 class PudoChat(private val model: PudoModel, private val coach: CoachEngine, private val engine: RoutineEngine) {
 
+    val drafts = Drafts(engine)
+
     fun answer(message: String, tone: Personality, f: PudoFacts, memory: PudoMemory = PudoMemory()): Pair<PudoReply, PudoMemory> {
+        val (r, next) = think(message, tone, f, memory)
+        // La rutina que están armando sigue en la mesa aunque preguntes otra cosa entremedio.
+        return r to next.copy(draft = if (r.drop) null else r.draft ?: memory.draft)
+    }
+
+    private fun think(message: String, tone: Personality, f: PudoFacts, memory: PudoMemory): Pair<PudoReply, PudoMemory> {
         val risk = SafetyEngine.assessMessage(message)
         if (risk.level != SafetyLevel.NONE) return PudoReply(risk.message) to PudoMemory()
+        val asks = drafts.wants(message)
+        memory.draft?.let { d -> if (!asks) drafts.edit(message, d, f)?.let { return it to memory } }
+        if (asks && care(model.read(withoutHello(message))) == null) return drafts.start(message, f) to PudoMemory("DRAFT")
         val plain = LocalCoach.plain(message).replace(Regex("[^a-z0-9]+"), " ").trim()
         if (plain.isEmpty()) return unsure(emptyList()) to memory
         follow(plain, message, memory)?.let { topic -> return reply(topic, message, tone, f) to PudoMemory(topic) }
@@ -159,7 +170,7 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
                 has(m, "ia", "inteligencia", "robot", "persona", "humano", "chatgpt", "real", "bot", "maquina", "equivoc", "doctor", "profesor", "trainer").let { it && Regex("""\b(ia|inteligencia|robot|persona|humano|chatgpt|real|bot|maquina|equivocarte|equivocas|doctor|profesor|trainer)\b""").containsMatchIn(m) } ->
                     "Soy Pudo, un programa. Entiendo tu pregunta con un modelo pequeño hecho para Forja y respondo con reglas y tus registros. Puedo equivocarme, y no reemplazo a un profesional de salud."
                 has(m, "pudu", "animal", "ciervo", "te llamas", "nombre") -> "Soy Pudo, un pudú: el ciervo más pequeño del mundo, y vive en el sur de Chile."
-                else -> "Soy Pudo, el pudú de Forja. Sé de gimnasio y preparación física: respondo con estudios y te muestro las fuentes. También te digo qué toca hoy, cómo vas y cuánto peso usar, reviso tu rutina y la cambio si tú lo apruebas."
+                else -> "Soy Pudo, el pudú de Forja. Sé de gimnasio y preparación física: respondo con estudios y te muestro las fuentes. También te digo qué toca hoy, cómo vas y cuánto peso usar, reviso tu rutina y te armo una segunda opción para los días sin gimnasio. Tú apruebas cada cambio."
             }
             "WATER" -> {
                 val ml = entry?.waterMl ?: 0

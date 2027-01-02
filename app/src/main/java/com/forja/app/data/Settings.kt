@@ -59,6 +59,7 @@ class Settings(private val context: Context) {
         val health = stringPreferencesKey("health_prefs")
         val foodWho = stringPreferencesKey("food_who")
         val planB = stringPreferencesKey("plan_b")            // el cambio de hoy (moverlo, en casa o salir)
+        val seconds = stringPreferencesKey("second_routines") // otras rutinas para los días de tu semana
         val gear = stringPreferencesKey("home_gear")          // implementos que tienes en casa
         val reasons = stringPreferencesKey("plan_b_reasons")  // "día|motivo" por línea: queda solo en el teléfono
         val waterLog = stringPreferencesKey("water_log")        // "día|250|500|…"
@@ -129,6 +130,8 @@ class Settings(private val context: Context) {
     /** El cambio de hoy. Uno de otro día ya no vale. */
     val planB: Flow<com.forja.app.domain.PlanB?> = ds.data.map { p -> p[K.planB]?.let { runCatching { ForjaJson.decodeFromString<com.forja.app.domain.PlanB>(it) }.getOrNull() } }
     suspend fun setPlanB(b: com.forja.app.domain.PlanB?) = ds.edit { p -> if (b == null) p.remove(K.planB) else p[K.planB] = ForjaJson.encodeToString(b) }
+    val seconds: Flow<List<com.forja.app.domain.ai.SecondRoutine>> = ds.data.map { p -> p[K.seconds]?.let { runCatching { ForjaJson.decodeFromString<List<com.forja.app.domain.ai.SecondRoutine>>(it) }.getOrNull() }.orEmpty() }
+    suspend fun setSeconds(l: List<com.forja.app.domain.ai.SecondRoutine>) = ds.edit { it[K.seconds] = ForjaJson.encodeToString(l) }
     val gear: Flow<List<com.forja.app.domain.GearItem>> = ds.data.map { p -> p[K.gear]?.let { runCatching { ForjaJson.decodeFromString<List<com.forja.app.domain.GearItem>>(it) }.getOrNull() }.orEmpty() }
     suspend fun setGear(g: List<com.forja.app.domain.GearItem>) = ds.edit { it[K.gear] = ForjaJson.encodeToString(g) }
     suspend fun addReason(day: Long, reason: String) = ds.edit { p ->

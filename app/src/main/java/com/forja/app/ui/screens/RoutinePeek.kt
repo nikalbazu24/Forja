@@ -22,11 +22,11 @@ import com.forja.app.ui.theme.Fx
 /** Ver la rutina de hoy sin abrir la sesión: el reloj no parte. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RoutinePeek(day: RoutineDay, onExercise: (String) -> Unit, onStart: () -> Unit, onDismiss: () -> Unit) {
+internal fun RoutinePeek(day: RoutineDay, onExercise: (String) -> Unit, onStart: () -> Unit, start: String? = "Empezar", sub: String? = null, more: @Composable ColumnScope.() -> Unit = {}, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Fx.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(day.title, style = MaterialTheme.typography.headlineMedium)
-            Text("${day.estimatedMinutes} min. Solo para mirar: el reloj no parte.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
+            Text(sub ?: "${day.estimatedMinutes} min. Solo para mirar: el reloj no parte.", style = MaterialTheme.typography.bodySmall, color = Fx.Sub)
             listOf("Calentar" to day.warmup, "Principal" to day.main, "Calma" to day.cooldown).forEach { (block, list) ->
                 if (list.isNotEmpty()) Text(block, style = MaterialTheme.typography.titleMedium, color = Fx.Soft, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
                 list.forEach { pe ->
@@ -39,7 +39,8 @@ internal fun RoutinePeek(day: RoutineDay, onExercise: (String) -> Unit, onStart:
                     }
                 }
             }
-            PrimaryButton("Empezar", Modifier.fillMaxWidth().padding(top = 14.dp), onClick = onStart)
+            start?.let { PrimaryButton(it, Modifier.fillMaxWidth().padding(top = 14.dp), onClick = onStart) }
+            more()
         }
     }
 }

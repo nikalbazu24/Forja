@@ -157,6 +157,8 @@ fun RoutineScreen(nav: NavController) {
     val today = remember { LocalDate.now() }
     var selected by rememberSaveable { mutableIntStateOf(today.dayOfWeek.value) }
     val daySwaps by repo.daySwaps.collectAsState(initial = -1 to emptyMap<String, String>())
+    val seconds by repo.seconds.collectAsState(initial = emptyList())
+    val changed by repo.planBToday.collectAsState(initial = null)
     var sheet by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) } // día, bloque, posición
     var toast by remember { mutableStateOf<String?>(null) }
 
@@ -238,6 +240,7 @@ fun RoutineScreen(nav: NavController) {
                     InfoBox("Cambié los ejercicios que exigen ${com.forja.app.domain.InjuryRules.label(i)}.", color = Fx.Gold, title = "Rutina ajustada por tu molestia")
                 }
                 if (s.kind == 1 && s.day != null) ExerciseTabs(if (s.date == today && daySwaps.first == s.index) applySwaps(s.day, daySwaps.second) else s.day) { block, pos -> sheet = Triple(s.index, block, pos) }
+                if (s.kind == 1 && s.day != null) SecondOptions(s.day.weekday, seconds.filter { it.weekday == s.day.weekday }, s.date == today, changed?.second, { nav.navigate("exercise/$it") }) { com.forja.app.work.DeepLink.tab = 4 }
             }
         }
 

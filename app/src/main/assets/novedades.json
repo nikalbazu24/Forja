@@ -1,5 +1,27 @@
 [
   {
+    "id": 4,
+    "title": "Arma tu rutina conversando con Pudo",
+    "items": [
+      {
+        "title": "Otra opción para cada día",
+        "text": "Pídele a Pudo, por ejemplo, «el martes quiero calistenia en vez del gym». Te la arma en el chat, en calistenia, en casa o en el gimnasio."
+      },
+      {
+        "title": "La ajustan juntos",
+        "text": "Escríbele «más corta», «sin sentadillas» o «tengo una barra», o toca un ejercicio para cambiarlo."
+      },
+      {
+        "title": "Eliges el mismo día",
+        "text": "Guárdala y en Inicio pasas de tu plan a la otra opción con un toque. También las ves en Entrenar."
+      },
+      {
+        "title": "El chat ya no queda tapado",
+        "text": "El cuadro para escribir sube con el teclado, y la conversación sigue ahí si cambias de pestaña."
+      }
+    ]
+  },
+  {
     "id": 3,
     "title": "Forja con tus colores",
     "items": [

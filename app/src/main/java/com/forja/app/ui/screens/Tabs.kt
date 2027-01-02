@@ -58,6 +58,7 @@ fun MainTabs(nav: NavController) {
     NewsOnOpen()
     val fresh by com.forja.app.LocalRepo.current.newTips.collectAsState(initial = 0)
     BackHandler(tab != 0) { tab = 0 }
+    val keyboard = com.forja.app.ui.components.keyboardHeight()
     CompositionLocalProvider(LocalBarSpace provides 84.dp) {
         Box(Modifier.fillMaxSize().background(Fx.Bg)) {
             AnimatedContent(
@@ -80,7 +81,7 @@ fun MainTabs(nav: NavController) {
                     }
                 }
             }
-            if (!(tab == 4 && SessionFlags.typing && WindowInsets.isImeVisible)) BottomBar(tab, setOfNotNull(4.takeIf { fresh > 0 }, 5.takeIf { shared.any { it.fresh } }), Modifier.align(Alignment.BottomCenter)) { tab = it }
+            if (!(tab == 4 && keyboard > 0.dp)) BottomBar(tab, setOfNotNull(4.takeIf { fresh > 0 }, 5.takeIf { shared.any { it.fresh } }), Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
     }
 }
