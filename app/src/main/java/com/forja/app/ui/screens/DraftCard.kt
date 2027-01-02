@@ -24,7 +24,7 @@ import com.forja.app.LocalRepo
 import com.forja.app.data.Exercise
 import com.forja.app.data.ExerciseLibrary
 import com.forja.app.data.PlannedExercise
-import com.forja.app.data.dayName
+import com.forja.app.domain.ai.dayName
 import com.forja.app.domain.ai.Draft
 import com.forja.app.domain.ai.SecondRoutine
 import com.forja.app.ui.components.*
