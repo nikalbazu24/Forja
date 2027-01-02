@@ -121,6 +121,9 @@ class Drafts(private val engine: RoutineEngine) {
         Way.GYM -> p.copy(equipment = p.equipment + Equipment.GYM)
     }
 
+    /** Ejercicios de cuello: no reemplazan un trabajo de espalda. */
+    private val neck = setOf("r-chin-tuck-hold", "r-isometric-neck-side")
+
     /** Todo lo que se puede usar en esta opción, ya sin lo que pediste sacar. */
     private inner class Kit(val way: Way, val bar: Boolean, noJump: Boolean, val out: Set<String>, val f: PudoFacts, extra: Set<Equipment>) {
         val p = profile(f.context.profile, way, bar, f.gear, extra); private val hurt = f.snapshot.injuries; private val rank = p.level.rank
@@ -130,7 +133,7 @@ class Drafts(private val engine: RoutineEngine) {
         private fun fine(e: Exercise, jump: Boolean) = ExerciseLibrary.available(p, listOf(e)).isNotEmpty() && InjuryRules.conflicts(e, hurt) == null && (!strict || e.id in own) && (jump || !e.impact) &&
             e.difficulty <= rank + 1 && (way == Way.GYM || PlanBRules.needs[e.id].let { n -> n == null || n in things || (way == Way.CALI && n != com.forja.app.domain.Gear.ROPE) })
         private val noJump = noJump
-        val all: List<Exercise> = (if (way == Way.HOME) ExerciseLibrary.all + ExerciseLibrary.everything.filter { bar && it.id in Calisthenics.barMoves } else ExerciseLibrary.everything).distinctBy { it.id }.filter { fine(it, !noJump) }
+        val all: List<Exercise> = (if (way == Way.HOME) ExerciseLibrary.all + ExerciseLibrary.everything.filter { bar && it.id in Calisthenics.barMoves } else ExerciseLibrary.everything).distinctBy { it.id }.filter { it.id !in neck && fine(it, !noJump) }
         private val ids = all.map { it.id }.toSet()
         fun ok(id: String) = id in ids
         private val blocked = Calisthenics.ladders.flatMap { l -> l.steps.map { it.id } }.filter { it !in ids || it in out }.toSet()
@@ -241,7 +244,7 @@ class Drafts(private val engine: RoutineEngine) {
         val covers = when {
             g.isEmpty() || both.isEmpty() -> "Trabaja ${list(n.keys.map { it.label })}."
             less.isEmpty() -> "Trabaja lo mismo que tu ${dayName(d.weekday)}: ${list(both.map { it.label })}."
-            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })}; ${list(less.map { it.label })} ${if (less.size == 1) "queda más corto" else "quedan más cortos"}." +
+            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })} y trabaja menos ${list(less.map { it.label })}." +
                 if (PlanReview.Zone.BACK in less && !d.bar && d.way != Way.GYM) " Si tienes una barra cerca, dime y sumo espalda." else ""
         }
         return covers to "Te armé $what para el ${dayName(d.weekday)}. $covers"
