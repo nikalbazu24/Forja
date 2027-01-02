@@ -276,6 +276,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, onExercise
             listOf("El dato está mal", "No entendió mi pregunta", "El consejo es inseguro"), extra = answer, includeDevice = false) { report = null }
     }
     val list = rememberLazyListState()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = keyboardHeight()
     LaunchedEffect(c.messages.size, c.typing, keyboard > 0.dp) { if (c.messages.isNotEmpty()) list.animateScrollToItem((c.messages.size - 1).coerceAtLeast(0)) }
     // Al salir en medio de una respuesta, el campo no queda bloqueado.
@@ -301,6 +302,8 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, onExercise
         work {
             repo.ask(text, personality).let {
                 if (it.saved || it.drop || "*4141" in it.text || "131" in it.text) close(it.saved)
+                // La rutina necesita la pantalla completa: el teclado vuelve cuando quieras escribir.
+                if (it.draft != null) focus.clearFocus()
                 Msg(false, it.text, it)
             }
         }
