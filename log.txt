@@ -1,0 +1,15 @@
+animaciones=1
+   cuadro: bounds="[67,1330][875,1468]"
+   teclado: type=ime frame=[0,1507][1080,2340] visibleFrame=[0,1507][1080,2340] visible=true flags= insetsRoundedCornerFrame=false mInputShown=true
+   cuadro: bounds="[67,1866][875,2004]"
+   teclado: type=ime frame=[0,0][0,0] visibleFrame=[0,2208][1080,2340] visible=false flags= insetsRoundedCornerFrame=false mInputShown=false
+   cuadro: bounds="[67,1302][875,1468]"
+   teclado: type=ime frame=[0,1507][1080,2340] visibleFrame=[0,1507][1080,2340] visible=true flags= insetsRoundedCornerFrame=false mInputShown=true
+   profile con foco: ninguno
+   type=ime frame=[0,0][0,0] visibleFrame=[0,2208][1080,2340] visible=false flags= insetsRoundedCornerFrame=false
+   log con foco: bounds="[105,1089][975,1265]"
+   type=ime frame=[0,1507][1080,2340] visibleFrame=[0,1507][1080,2340] visible=true flags= insetsRoundedCornerFrame=false
+animaciones=0
+   cuadro: bounds="[67,1330][875,1468]"
+   teclado: type=ime frame=[0,1507][1080,2340] visibleFrame=[0,1507][1080,2340] visible=true flags= insetsRoundedCornerFrame=false mInputShown=true
+caídas: 0
