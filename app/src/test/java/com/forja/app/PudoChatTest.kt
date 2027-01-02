@@ -76,7 +76,7 @@ class PudoChatTest {
         fun type(message: String) { rule.onNodeWithContentDescription("Escribe tu pregunta").performTextInput(message); rule.onNodeWithContentDescription("Enviar").performClick() }
         fun photo(n: String) { repeat(6) { Thread.sleep(80); rule.waitForIdle() }; captureScreenRoboImage("shots/$n.png") }
         rule.waitForIdle(); type("quiero una rutina paralela para el $name, en vez del gym quisiera hacer calistenia")
-        runCatching { rule.waitUntil(20000) { chat.messages.lastOrNull()?.reply?.draft != null } }.onFailure { photo("arma_inicio"); throw AssertionError("${chat.typing} " + chat.messages.map { it.text }, it) }; photo("arma_inicio")
+        runCatching { rule.waitUntil(20000) { chat.messages.lastOrNull()?.reply?.draft != null } }.onFailure { photo("arma_inicio"); throw AssertionError("${chat.typing} " + chat.messages.map { it.text } + chat.failure?.stackTraceToString(), chat.failure ?: it) }; photo("arma_inicio")
         find("Guardar para mis"); photo("arma_guardar")
         val first = draft(); assertEquals(today, first.weekday)
         // Un toque en un ejercicio ofrece cambiarlo ahí mismo.
