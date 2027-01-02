@@ -951,7 +951,7 @@ class AppTest {
         listOf("Sueño" to "reloj_sueno", "Pasos" to "reloj_pasos", "Pulso" to "reloj_pulso", "Peso" to "reloj_peso").forEach { (n, f) -> rule.onAllNodesWithText(n)[0].performScrollTo().performClick(); snap(f) }
         rule.onNodeWithContentDescription("Ajustes de la conexión").performClick(); snap("reloj_conexion")
         rule.onNodeWithText("Desconectar").performScrollTo().performClick(); snap("x"); rule.onNodeWithText("Desconectar y borrar").performClick(); snap("x")
-        runBlocking { assertFalse(repo.settings.health.first().on); assertTrue(repo.healthDays.first().isEmpty()); assertEquals(0f, repo.dayFlow(today).first()!!.sleepHours) }
+        rule.waitUntil(10000) { runBlocking { !repo.settings.health.first().on && repo.healthDays.first().isEmpty() && repo.dayFlow(today).first()!!.sleepHours == 0f } }
     }) { HealthScreen(rememberNavController()) {} } }
     @Test fun watchDark() { seed(); wear(); show("reloj_noche", dark = true) { HealthScreen(rememberNavController()) {} } }
     @Test fun watchEmpty() { seed(); repo.health.source = FakeWatch(); runBlocking { repo.health.connect() }; show("reloj_vacio") { HealthScreen(rememberNavController()) {} } }
