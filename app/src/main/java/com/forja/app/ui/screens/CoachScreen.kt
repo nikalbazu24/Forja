@@ -55,6 +55,7 @@ import com.forja.app.ui.theme.Fx
 import com.forja.app.ui.theme.LocalBarSpace
 import com.forja.app.ui.theme.Rx
 import com.forja.app.domain.ai.*
+import com.forja.app.domain.ai.Draft
 import com.forja.app.domain.PudoMood
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
