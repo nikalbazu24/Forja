@@ -17,8 +17,8 @@ if [ "$A" = 1 ]; then
   adb shell input keyevent 67 67 67 67; adb shell input keyevent 4; sleep 2; caja; foto cerrado
   tocar Entrenar 3; tocar "Generar mi rutina" 12; foto entrenar; tocar Coach 4; foto volver
   tocar Preguntar 3; tocar "Escribe tu pregunta" 4
-  adb shell input text "quiero%suna%srutina%sparalela%sen%svez%sdel%sgym%shacer%scalistenia"; sleep 2; caja; foto escribe; tocar Enviar 9; foto arma; adb shell input keyevent 4; sleep 3; foto arma_sin_teclado
-  for r in profile measures log; do
+  adb shell input text "quiero%suna%srutina%sparalela%sen%svez%sdel%sgym%shacer%scalistenia"; sleep 2; caja; foto escribe; tocar Enviar 9; foto arma; adb shell input swipe 540 1700 540 700 400; sleep 2; foto arma_abajo; tocar "Escribe tu pregunta" 3; adb shell input text "mas%scorta"; tocar Enviar 7; foto arma_corta
+  for r in profile log; do
     adb shell am start -n $P/$P.ForjaActivity --es forja_route $r >/dev/null; sleep 6
     [ $r = measures ] && { ver; grep -oE 'text="[^"]+"' u.xml | head -20 | tr '\n' ' ' >> $L; tocar "Registrar medidas" 4; }
     adb shell input swipe 540 1800 540 900 300; sleep 2; ultimo; campo $r; echo "   $(adb shell dumpsys window | grep -m1 -oE 'mImeShowing=[a-z]+|type=ime[^}]*')" >> $L; foto otra_$r; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
