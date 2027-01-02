@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,7 +59,8 @@ import com.forja.app.domain.PudoMood
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-internal data class Msg(val fromUser: Boolean, val text: String, val reply: PudoReply? = null, val undo: PlanChange? = null)
+/** [closed]: la rutina de este mensaje ya se guardó (verdadero) o se descartó (falso). */
+internal data class Msg(val fromUser: Boolean, val text: String, val reply: PudoReply? = null, val undo: PlanChange? = null, val closed: Boolean? = null)
 
 private fun areaColor(a: TipArea): Color = when (a) { TipArea.TRAIN -> Fx.Ember; TipArea.PROGRESS -> Fx.Violet; TipArea.RECOVER -> Fx.Sky; TipArea.FOOD -> Fx.Lime; TipArea.CARE -> Fx.Danger }
 
@@ -80,6 +80,8 @@ fun CoachScreen(nav: NavController, goToTab: (Int) -> Unit = {}) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(false) }
     val chat = rememberChat()
+    val keyboard = keyboardHeight() > 0.dp
+    LaunchedEffect(PudoAsk.waiting) { if (PudoAsk.waiting) view = 1 }
     // Lo nuevo se marca como visto al abrirlo aquí, pero la etiqueta queda mientras estás en la pantalla.
     var fresh by remember { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(tips, view) {
@@ -93,12 +95,13 @@ fun CoachScreen(nav: NavController, goToTab: (Int) -> Unit = {}) {
     val pending = tips?.let { l -> seen?.let { s -> l.count { it.key !in s } } } ?: 0
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Con el teclado abierto, todo el espacio es para la conversación.
+        if (!(view == 1 && keyboard)) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tu coach", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
             RoundButton(Icons.Rounded.Tune, "Ajustes del coach") { settings = true }
         }
-        Segmented(listOf(if (view == 1 && pending > 0) "Consejos, ${if (pending == 1) "1 nuevo" else "$pending nuevos"}" else "Consejos", "Preguntar"), view, Modifier.padding(horizontal = 18.dp)) { view = it }
-        if (view == 0) tips?.let { Tips(it, fresh.orEmpty(), nav, goToTab) } else Chat(chat, personality)
+        if (!(view == 1 && keyboard)) Segmented(listOf(if (view == 1 && pending > 0) "Consejos, ${if (pending == 1) "1 nuevo" else "$pending nuevos"}" else "Consejos", "Preguntar"), view, Modifier.padding(horizontal = 18.dp)) { view = it }
+        if (view == 0) tips?.let { Tips(it, fresh.orEmpty(), nav, goToTab) } else Chat(chat, personality) { nav.navigate("exercise/$it") }
     }
     if (settings) CoachSettings(personality) { settings = false }
 }
@@ -243,17 +246,26 @@ internal class ChatState {
     val messages = mutableStateListOf<Msg>()
     var input by mutableStateOf("")
     var typing by mutableStateOf(false)
+    /** Los mensajes cuya rutina ya se escribió en pantalla: no se repite al volver. */
+    val played = mutableSetOf<Int>()
+    fun clear() { messages.clear(); played.clear() }
+    /** La última vez que la viste: pasada media hora, parte de cero. */
+    var left = 0L
 }
 
-@Composable private fun rememberChat() = remember { ChatState() }
+/** La conversación sigue ahí si cambias de pestaña. Vive en la memoria del teléfono y nunca se guarda en disco. */
+@Composable private fun rememberChat(): ChatState {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? com.forja.app.ForjaApp; val repo = LocalRepo.current
+    return remember { (app?.chat ?: ChatState()).also { c -> if (c.left > 0 && System.currentTimeMillis() - c.left > 30 * 60_000L) { c.clear(); c.input = ""; repo.resetCoach() }; c.left = 0 } }
+}
 
 private val questions = listOf(
     Triple("¿Qué me toca hoy?", "gym", TipArea.TRAIN), Triple("¿Cómo voy?", "up", TipArea.PROGRESS), Triple("¿Cuándo subo el peso?", "chart", TipArea.PROGRESS),
-    Triple("Cambia un ejercicio", "gym", TipArea.TRAIN), Triple("Estoy cansado", "moon", TipArea.RECOVER), Triple("Quiero una serie menos", "gym", TipArea.TRAIN), Triple("Quiero retomar", "spa", TipArea.CARE),
+    Triple("Ármame otra rutina para cuando no pueda ir al gimnasio", "up", TipArea.TRAIN), Triple("Cambia un ejercicio", "gym", TipArea.TRAIN), Triple("Estoy cansado", "moon", TipArea.RECOVER), Triple("Quiero una serie menos", "gym", TipArea.TRAIN), Triple("Quiero retomar", "spa", TipArea.CARE),
 )
 
 @Composable
-internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
+internal fun ColumnScope.Chat(c: ChatState, personality: Personality, onExercise: (String) -> Unit = {}) {
     val repo = LocalRepo.current
     val scope = rememberCoroutineScope()
     val profile by repo.profile.collectAsState(initial = null)
@@ -263,9 +275,10 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             listOf("El dato está mal", "No entendió mi pregunta", "El consejo es inseguro"), extra = answer, includeDevice = false) { report = null }
     }
     val list = rememberLazyListState()
-    LaunchedEffect(c.messages.size, c.typing) { if (c.messages.isNotEmpty()) list.animateScrollToItem((c.messages.size - 1).coerceAtLeast(0)) }
+    val keyboard = keyboardHeight()
+    LaunchedEffect(c.messages.size, c.typing, keyboard > 0.dp) { if (c.messages.isNotEmpty()) list.animateScrollToItem((c.messages.size - 1).coerceAtLeast(0)) }
     // Al salir en medio de una respuesta, el campo no queda bloqueado.
-    DisposableEffect(Unit) { onDispose { c.typing = false; SessionFlags.typing = false } }
+    DisposableEffect(Unit) { onDispose { c.typing = false; c.left = System.currentTimeMillis() } }
 
     fun work(block: suspend () -> Msg) {
         c.typing = true
@@ -276,10 +289,33 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             finally { c.typing = false }
         }
     }
+    /** La rutina del chat ya quedó resuelta: se ve, pero no se toca más. */
+    fun close(saved: Boolean) {
+        val now = c.messages.indexOfLast { it.reply?.draft != null }
+        for (i in c.messages.indices) { val m = c.messages[i]; if (m.reply?.draft != null && m.closed == null) c.messages[i] = m.copy(closed = saved && i == now) }
+    }
     fun send(t: String) {
         val text = t.trim(); if (text.isEmpty() || c.typing) return
         c.messages += Msg(true, text); c.input = ""
-        work { repo.ask(text, personality).let { Msg(false, it.text, it) } }
+        work {
+            repo.ask(text, personality).let {
+                if (it.saved || it.drop) close(it.saved)
+                Msg(false, it.text, it)
+            }
+        }
+    }
+    fun save(d: Draft, now: Boolean) {
+        if (c.typing) return
+        c.messages += Msg(true, if (now) "Guárdala y la hago hoy" else "Guárdala")
+        work { repo.saveDraft(d, now).let { close(true); Msg(false, it.text, it) } }
+    }
+    fun touch(i: Int, d: Draft, id: String, to: String?) {
+        if (c.typing) return
+        scope.launch { val x = repo.touchDraft(d, id, to); c.messages.getOrNull(i)?.let { m -> c.messages[i] = m.copy(reply = m.reply?.copy(draft = x)) } }
+    }
+    LaunchedEffect(PudoAsk.waiting) {
+        PudoAsk.text?.let { PudoAsk.text = null; send(it) }
+        PudoAsk.second?.let { s -> PudoAsk.second = null; c.messages += Msg(true, "Ajustemos ${s.day.title.replaceFirstChar(Char::lowercase)}"); work { repo.reopenSecond(s).let { Msg(false, it.text, it) } } }
     }
     /** Solo un toque tuyo guarda un cambio: el modelo nunca lo hace por su cuenta. */
     fun apply(change: PlanChange, undo: Boolean) {
@@ -294,8 +330,8 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
         }
     }
 
-    Column(Modifier.weight(1f).then(if (SessionFlags.typing && WindowInsets.isImeVisible) Modifier.imePadding() else Modifier.navigationBarsPadding().padding(bottom = LocalBarSpace.current))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).then(if (keyboard > 0.dp) Modifier.padding(bottom = keyboard) else Modifier.navigationBarsPadding().padding(bottom = LocalBarSpace.current))) {
+        if (keyboard == 0.dp) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Pudo(if (c.typing) PudoMood.CARE else PudoMood.READY, Modifier.size(56.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text("Pudo", style = MaterialTheme.typography.titleMedium)
@@ -308,9 +344,16 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
                 val m = c.messages[i]; val last = i == c.messages.lastIndex && !c.typing
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Bubble(m)
+                    m.reply?.draft?.let { d ->
+                        if (m.closed == null && i == c.messages.indexOfLast { it.reply?.draft != null }) {
+                            val today by produceState(false, d.weekday) { value = repo.canUseToday(d.weekday) }
+                            DraftCard(d, play = remember { c.played.add(i) }, live = !c.typing, today = today, busy = c.typing, onTouch = { id, to -> touch(i, d, id, to) }, onExercise) { save(d, it) }
+                        } else DraftPast(d, m.closed == true)
+                    }
                     if (last) m.reply?.let { r ->
                         if (r.changes.isNotEmpty()) Changes(r.changes) { apply(it, false) }
-                        r.choices.forEach { x -> AskRow(x.label, null, Fx.Ember) { send(x.question) } }
+                        if (r.draft == null) r.choices.forEach { x -> AskRow(x.label, null, Fx.Ember) { send(x.question) } }
+                        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { r.choices.forEach { x -> Tap(x.label) { send(x.question) } } }
                     }
                     if (last) m.undo?.let { u -> TextButton({ apply(u, true) }) { Text("Deshacer", color = Fx.Ember) } }
                 }
@@ -324,14 +367,14 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality) {
             if (!helping) item(key = "ayuda") { HelpLine() }
             if (c.messages.isNotEmpty() && !c.typing) item(key = "pie") {
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.messages.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp))
+                    Text("Borrar conversación", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ c.clear(); repo.resetCoach() }).padding(vertical = 12.dp, horizontal = 4.dp))
                     if (answer != null) Text("Reportar respuesta", style = MaterialTheme.typography.labelLarge, color = Fx.Sub, modifier = Modifier.pressable({ report = answer.text }).padding(vertical = 12.dp, horizontal = 4.dp))
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(Fx.Surface).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
-                c.input, { c.input = it.take(1000) }, Modifier.weight(1f).onFocusChanged { SessionFlags.typing = it.isFocused }.semantics { contentDescription = "Escribe tu pregunta" }, maxLines = 4,
+                c.input, { c.input = it.take(1000) }, Modifier.weight(1f).semantics { contentDescription = "Escribe tu pregunta" }, maxLines = 4,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Fx.Text), cursorBrush = SolidColor(Fx.Ember), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send(c.input) }),
                 decorationBox = { inner -> Box(Modifier.heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { if (c.input.isEmpty()) Text("Escribe tu pregunta", style = MaterialTheme.typography.bodyLarge, color = Fx.Sub); inner() } },
             )
@@ -350,7 +393,7 @@ private fun CoachSettings(personality: Personality, onDismiss: () -> Unit) {
             Text("¿Cómo quieres que te hable?", style = MaterialTheme.typography.headlineSmall)
             Personality.entries.forEach { p -> ChoiceCard(p.label, p.sub, personality == p, Modifier.fillMaxWidth()) { scope.launch { repo.settings.setPersonality(p) } } }
             Text("Cómo funciona", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-            Text("Pudo entiende tu pregunta con un modelo pequeño hecho para Forja y responde con reglas y tus registros. Todo pasa en tu teléfono, sin internet, y lo que escribes no se guarda. Puede equivocarse y no reemplaza a un profesional de salud.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
+            Text("Pudo entiende tu pregunta con un modelo pequeño hecho para Forja y responde con reglas y tus registros. Todo pasa en tu teléfono, sin internet, y la conversación no se guarda: se borra sola. Puede equivocarse y no reemplaza a un profesional de salud.", style = MaterialTheme.typography.bodyMedium, color = Fx.Soft)
             ModelSection()
         }
     }
@@ -381,6 +424,9 @@ private fun Bubble(m: Msg) {
         }
     }
 }
+
+@Composable
+private fun Tap(text: String, onClick: () -> Unit) = Box(Modifier.pressable(onClick).clip(Rx.Round).background(Fx.Surface).heightIn(min = 48.dp).padding(horizontal = 17.dp), contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelLarge) }
 
 @Composable
 private fun AskRow(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, color: Color, onClick: () -> Unit) {

@@ -57,8 +57,6 @@ object SessionFlags {
     var invite: String? = null
     /** Qué se ve en la pestaña Amigos: 0 el grupo, 1 tus amigos, 2 tu perfil. */
     var social by mutableStateOf(0)
-    /** Hay un campo de texto con el cursor puesto: la barra flotante deja espacio al teclado. */
-    var typing by mutableStateOf(false)
     /** Lo que una notificación pidió abrir en Inicio: "comida" o "cambiar". */
     var openOnHome by mutableStateOf<String?>(null)
     /** Inicio pidió sacar una foto de la comida. */
@@ -88,6 +86,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val tourDone by repo.settings.tourDone.collectAsState(initial = true)
     val photo by repo.settings.photo.collectAsState(initial = "")
     val planB by repo.planBToday.collectAsState(initial = null)
+    val allSeconds by repo.seconds.collectAsState(initial = emptyList())
     val week by remember { repo.weekFlow() }.collectAsState(initial = emptyList())
     var showFood by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
@@ -130,6 +129,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     val b = planB
     val homeDay = b?.takeIf { it.kind == PlanB.HOME && it.index == routineIndex && routineIndex >= 0 }?.home
     val undo = { scope.launch { repo.undoPlanB() }; Unit }
+    // Tus otras rutinas para el día de tu plan que toca hoy.
+    val seconds = if (routineIndex >= 0) allSeconds.filter { it.weekday == resolved.day!!.weekday } else emptyList()
     val now: Today = when {
         InjuryRules.stopsAll(s.injuries) -> Today("Hoy no se entrena", "Marcaste presión en el pecho o falta de aire. Primero que te vea un médico. Tu racha queda en pausa.", "Ver mi registro", { nav.navigate("injury") })
         w != null && !trained -> Today("Tienes una sesión abierta", "${w.title}. Todo lo que marcaste está guardado.", "Continuar donde quedé", { nav.navigate("workout/${w.index}?adapt=${w.adapt}") }, "Cancelar la rutina", { cancel = true })
@@ -142,7 +143,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             (plan?.days?.getOrNull(b.index)?.title?.let { "$it queda para el ${dayLabel(java.time.LocalDate.ofEpochDay(b.target))}. " } ?: "Moviste tu entrenamiento a otro día. ") + "Tu racha sigue.",
             null, {}, "Deshacer el cambio", undo)
         homeDay != null -> MoodRules.apply(homeDay, version).let { d ->
-            Today("Hoy toca ${homeDay.title.replaceFirstChar { it.lowercase() }}", (if (b?.withGear == true) "Con tus implementos" else "Sin implementos") + ". ${d.main.size} ejercicios", "Empezar", { startRoutine() }, "Deshacer el cambio", undo, version = true, note = "${d.estimatedMinutes} min")
+            Today("Hoy toca ${homeDay.title.replaceFirstChar { it.lowercase() }}", (if (b?.second != null) "Tu segunda opción" else if (b?.withGear == true) "Con tus implementos" else "Sin implementos") + ". ${d.main.size} ejercicios", "Empezar", { startRoutine() }, if (b?.second != null) "Cambiar lo de hoy" else "Deshacer el cambio", if (b?.second != null) ({ showChange = true }) else undo, version = true, note = "${d.estimatedMinutes} min")
         }
         b != null && b.kind == PlanB.OUT && b.outing != null -> Today("Hoy sales a moverte", "${b.outing.kind.label}. Cuenta como tu entrenamiento de hoy.", "Ya fui", {
             scope.launch { repo.logSession(SessionType.CARDIO, b.outing.kind.label, b.outing.minutes, 6, "") }
@@ -237,6 +238,12 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
                 val look = if (now.version && routineIndex >= 0) (homeDay ?: resolved.day)?.let { d ->
                     MoodRules.apply(d, version).let { x -> daySwaps?.takeIf { it.first == routineIndex }?.let { applySwaps(x, it.second) } ?: x }
                 } else null
+                if (seconds.isNotEmpty() && now.version) {
+                    val names = listOf(if (com.forja.app.data.Equipment.GYM in profile.equipment) "Gimnasio" else "Tu plan") + seconds.map { it.way.brief }
+                    Segmented(names, seconds.indexOfFirst { it.way == b?.second && homeDay != null } + 1, Modifier.padding(bottom = 10.dp)) { i ->
+                        scope.launch { if (i == 0) { if (homeDay != null) repo.undoPlanB() } else repo.useSecond(seconds[i - 1]) }
+                    }
+                }
                 now.action?.let { a ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.weight(1.35f).pressable(now.run).clip(Rx.Round).background(Fx.Action).heightIn(min = 68.dp).padding(start = 24.dp, end = 9.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +270,7 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
             if (trained && mine != null) Text("Compartir mi rutina de hoy", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().pressable({ sendMine = mine }).heightIn(min = 48.dp).wrapContentHeight())
             // La rutina de hoy usa máquinas: si no hay, se arma con lo propio.
-            if (homeDay == null && routineIndex >= 0 && !trained && now.version && resolved.day?.main.orEmpty().any { ExerciseLibrary.get(it.exerciseId)?.equipment == com.forja.app.data.Equipment.GYM })
+            if (homeDay == null && seconds.isEmpty() && routineIndex >= 0 && !trained && now.version && resolved.day?.main.orEmpty().any { ExerciseLibrary.get(it.exerciseId)?.equipment == com.forja.app.data.Equipment.GYM })
                 Text("¿No tienes máquinas?", style = MaterialTheme.typography.labelLarge, color = Fx.Ember, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().pressable({ nav.navigate("planb/casa") }).heightIn(min = 48.dp).wrapContentHeight())
             Column(Modifier.padding(horizontal = 18.dp).padding(top = if (now.other == null && !now.version) 16.dp else 4.dp, bottom = 28.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -330,7 +337,8 @@ fun HomeScreen(nav: NavController, goToTab: (Int) -> Unit) {
     }
     if (showFood) FoodSheet(today) { showFood = false }
     if (showCheckin) CheckinSheet(today) { showCheckin = false }
-    if (showChange) ChangeTodaySheet(routineIndex, { showChange = false }, { showChange = false; showLog = true }) { showChange = false; nav.navigate("planb/$it") }
+    if (showChange) ChangeTodaySheet(routineIndex, { showChange = false }, { showChange = false; showLog = true }, seconds.filter { it.way != b?.second || homeDay == null }, back = homeDay != null, { s -> showChange = false; scope.launch { if (s == null) repo.undoPlanB() else repo.useSecond(s) } },
+        { showChange = false; PudoAsk.open(resolved.day!!.weekday); goToTab(4) }) { showChange = false; nav.navigate("planb/$it") }
     if (showAdapt) AdaptSheet(today, personality, profile.name, version, { showAdapt = false }) { a -> scope.launch { repo.setAdaptation(a) } }
 
     sendMine?.let { x -> SendRoutineSheet(x) { sendMine = null } }

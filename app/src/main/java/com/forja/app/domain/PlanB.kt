@@ -61,6 +61,7 @@ data class PlanB(
     val withGear: Boolean = false,
     val outing: OutingPlan? = null,
     val undo: List<DayUndo> = emptyList(),
+    val second: com.forja.app.domain.ai.Way? = null,   // la segunda opción que elegiste para hoy
 ) {
     companion object { const val MOVE = "MOVE"; const val HOME = "HOME"; const val OUT = "OUT" }
 }
@@ -78,11 +79,11 @@ object PlanBRules {
     // ───────────── En casa ─────────────
 
     /** Ejercicios que piden un mueble o un implemento que no todos tienen. */
-    private val needs = mapOf(
+    internal val needs = mapOf(
         "chair_dips" to Gear.CHAIR, "bulgarian_split" to Gear.CHAIR, "step_up" to Gear.STEP, "jump_rope" to Gear.ROPE,
     )
 
-    private fun equipment(gear: List<GearItem>): Set<Equipment> = buildSet {
+    internal fun equipment(gear: List<GearItem>): Set<Equipment> = buildSet {
         add(Equipment.NONE)
         if (gear.any { it.load }) add(Equipment.DUMBBELLS)
         if (gear.any { it.gear == Gear.BAND }) add(Equipment.BANDS)

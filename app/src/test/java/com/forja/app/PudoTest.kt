@@ -170,4 +170,64 @@ class PudoTest {
         (rows("examen.tsv") + rows("pudo.tsv") + rows("ciencia.tsv") + Science.facts.map { "x\t${it.question}" }).map { it.substringAfter('\t') }.forEach { q -> Personality.entries.forEach { t -> chat.answer(q, t, facts(gym, plan)).first.let { r -> assertNull("$q -> ${r.text}", local.find(r.text)) } } }
     }
     private companion object { const val MIN_EXAM = 0.8 }
+
+    // ───────── La segunda rutina que arman juntos en el chat ─────────
+
+    private val weekly = gym.copy(trainingDays = listOf(1, 2, 3, 5), daysPerWeek = 4)
+    private val weeklyPlan by lazy { runBlocking { engine.generate(weekly) } }
+
+    /** La frase tal como la escribió una persona: antes respondía con el horario y ahora arma la rutina. */
+    @Test fun secondRoutineFromChat() {
+        val f = facts(weekly, weeklyPlan)
+        val (r, m) = ask("hola amigo, quisiera que me pudieses crear una rutina paralela para los dias que tengo agendado ejercicios, por ejemplo, el martes en vez de ir al gym, quisiera hacer calistenia de vez en cuando", f)
+        val d = r.draft!!; assertEquals(2, d.weekday); assertEquals(Way.CALI, d.way); assertTrue(d.day.main.size >= 4); assertEquals(d, m.draft)
+        assertTrue(d.day.main.all { ExerciseLibrary.get(it.exerciseId)!!.equipment == Equipment.NONE })
+        // Lo demás se ajusta conversando, y otra pregunta entremedio no la bota.
+        fun say(q: String, mem: PudoMemory) = ask(q, f, mem)
+        val (short, m1) = say("más corta", m); assertTrue(short.draft!!.day.estimatedMinutes < d.day.estimatedMinutes)
+        val (water, m2) = say("¿cuánta agua llevo?", m1); assertNull(water.draft); assertEquals(m1.draft, m2.draft)
+        val (bar, m3) = say("tengo una barra", m2); assertTrue(bar.draft!!.bar); assertTrue(bar.draft!!.day.main.any { ExerciseLibrary.get(it.exerciseId)!!.pattern == Pattern.PULL })
+        val (abs, m4) = say("más abdomen", m3); assertEquals(bar.draft!!.day.main.size + 1, abs.draft!!.day.main.size)
+        val (why, _) = say("¿por qué elegiste estos ejercicios?", m4); assertEquals(abs.draft!!.day, why.draft!!.day); assertTrue("equivalente" in why.text)
+        val (push, _) = say("no me gustan las flexiones", m4); assertTrue(push.draft!!.day.main.none { ExerciseLibrary.get(it.exerciseId)!!.name.startsWith("Flexi") })
+        val (fri, _) = say("mejor para el viernes", m4); assertEquals(5, fri.draft!!.weekday)
+        listOf("me gusta, guárdala", "dale", "listo", "guarda esa").forEach { q -> say(q, m4).first.let { assertTrue(q, it.save); assertEquals(m4.draft, it.draft) } }
+        say("descártala", m4).let { (x, left) -> assertTrue(x.drop); assertNull(left.draft) }
+        // El peligro siempre va primero, también a mitad de una rutina.
+        say("me duele el pecho", m4).let { (x, left) -> assertTrue("131" in x.text); assertNull(x.draft); assertNull(left.draft) }
+    }
+
+    @Test fun secondRoutineAsks() {
+        val f = facts(weekly, weeklyPlan)
+        assertEquals(listOf("Calistenia", "En casa"), ask("hoy no puedo ir al gym", f).first.choices.map { it.label })
+        ask("Ármame otra opción para el martes", f).first.choices.let { c -> assertEquals(3, c.size); c.forEach { x -> assertEquals(x.label, 2, ask(x.question, f).first.draft!!.weekday) } }
+        assertEquals(listOf("Lunes", "Martes", "Miércoles", "Viernes"), ask("hazme una rutina para el jueves", f).first.choices.map { it.label })
+        assertNull(ask("hazme una rutina de calistenia para el martes", facts(weekly, null)).first.draft)
+        assertNull(ask("hazme una rutina de calistenia para el martes", facts(weekly, weeklyPlan, listOf(Injury(flags = listOf("Presión en el pecho o me falta el aire"))))).first.draft)
+        // Estas siguen yendo donde siempre.
+        listOf("¿qué me toca hoy?", "cambia un ejercicio", "quiero una serie menos", "revisa mi rutina", "¿cuándo subo el peso?", "qué me toca el martes").forEach { assertNull(it, ask(it, f).first.draft) }
+    }
+
+    /** Con cualquier perfil, lo que arma se puede hacer: con lo que tienes, sin chocar con tus molestias y sin repetir. */
+    @Test fun secondRoutinesAreSafe() = runBlocking {
+        val hurts = listOf(emptyList(), listOf(Injury(groups = listOf("rodilla"), names = listOf("Rodilla"), level = 1)), listOf(Injury(groups = listOf("hombro"), names = listOf("Hombro"), level = 1)))
+        var n = 0; var few = 0
+        for (lv in Level.entries) for (g in Goal.entries) for (min in listOf(20, 45, 75)) for (cond in listOf(emptySet(), setOf(Condition.HEART))) {
+            val p = Profile(level = lv, goal = g, goals = listOf(g), minutesPerSession = min, trainingDays = listOf(1, 3, 5), daysPerWeek = 3, equipment = setOf(Equipment.GYM), conditions = cond); val pl = engine.generate(p)
+            for (hurt in hurts) for (gear in listOf(emptyList(), listOf(GearItem(Gear.DUMBBELLS, 8f)))) for (q in listOf("calistenia para el miércoles", "calistenia en la plaza para el miércoles", "rutina en casa para el miércoles", "otra rutina de gimnasio para el miércoles")) {
+                val f = facts(p, pl, hurt).copy(gear = gear); val tag = "$lv $g $min $cond ${hurt.size} $q"
+                var (r, m) = ask("hazme una $q", f); val d = r.draft; if (d == null) { few++; continue }
+                n++
+                fun check(x: Draft, step: String) {
+                    val own = chat.drafts.profile(p, x.way, x.bar, gear, x.extra); val ids = x.day.main.map { it.exerciseId }
+                    assertEquals("$tag $step", ids.size, ids.toSet().size); assertTrue("$tag $step", ids.size >= 2 && x.day.main.all { it.sets in 1..5 && (it.reps > 0 || it.seconds > 0) })
+                    (x.day.warmup + x.day.main + x.day.cooldown).forEach { pe -> val e = ExerciseLibrary.get(pe.exerciseId)!!
+                        assertTrue("$tag $step ${e.name}", ExerciseLibrary.available(own, listOf(e)).isNotEmpty()); assertNull("$tag $step ${e.name}", InjuryRules.conflicts(e, hurt)) }
+                }
+                check(d, "inicio")
+                if (gear.isEmpty()) for (step in listOf("más corta", "más difícil", "más abdomen", "otra distinta", "sin saltos", "más fácil", "más larga")) { val (x, y) = ask(step, f, m); x.draft?.let { check(it, step) }; m = y }
+            }
+        }
+        println("AVISO SEGUNDAS $n armadas, $few sin suficientes ejercicios"); assertTrue("$few de ${n + few}", few <= (n + few) * 0.1)
+    }
 }

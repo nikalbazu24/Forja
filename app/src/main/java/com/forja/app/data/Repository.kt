@@ -342,6 +342,14 @@ class ForjaRepository(
 
     /** Le preguntas a Pudo. Todo pasa en el teléfono y no cambia nada: los cambios de rutina vuelven como propuestas. */
     suspend fun ask(message: String, personality: Personality): PudoReply = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val facts = pudoFacts()
+        val (reply, memory) = pudo.answer(message, personality, facts, pudoMemory)
+        pudoMemory = memory
+        val d = reply.draft
+        if (reply.save && d != null) saveDraft(d, false) else reply
+    }
+
+    private suspend fun pudoFacts(): PudoFacts {
         val s = snapshot.first(); val info = todayInfo(); val now = s.today.toEpochDay(); val water = settings.water.first()
         val recent = s.sessions.filter { it.epochDay in now - 13..now }
         val about = com.forja.app.domain.CoachContext(
@@ -350,9 +358,59 @@ class ForjaRepository(
             sports14 = recent.count { it.type.startsWith("SPORT") }, minutes14 = recent.sumOf { it.minutes }, days14 = recent.map { it.epochDay }.distinct().size,
             daysSinceLast = s.daysSinceLast, sets = s.sets, injuries = s.injuries, insights = com.forja.app.domain.Insights.all(s),
         )
-        val (reply, memory) = pudo.answer(message, personality, PudoFacts(about, s, water, water.goal(s.profile), workout.first() != null), pudoMemory)
-        pudoMemory = memory
-        reply
+        return PudoFacts(about, s, water, water.goal(s.profile), workout.first() != null, settings.gear.first())
+    }
+
+    // ───────── Segundas opciones: otra rutina para un mismo día ─────────
+
+    val seconds: Flow<List<SecondRoutine>> = settings.seconds
+    /** Con qué cambiar un ejercicio de la rutina que están armando. */
+    suspend fun draftOptions(d: Draft, id: String): List<com.forja.app.data.Exercise> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { pudo.drafts.options(d, id, pudoFacts()) }
+    /** Un toque tuyo en el borrador: cambiar un ejercicio, o sacarlo si [to] es nulo. */
+    suspend fun touchDraft(d: Draft, id: String, to: String?): Draft = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        (if (to == null) pudo.drafts.remove(d, id) else pudo.drafts.swap(d, id, to, pudoFacts())).also { pudoMemory = pudoMemory.copy(draft = it) }
+    }
+
+    /** ¿Hoy toca ese día de tu plan y aún puedes elegir? */
+    suspend fun canUseToday(weekday: Int): Boolean {
+        val r = resolvedToday(); val e = dao.day(today().toEpochDay())
+        return r.day != null && r.day.sport == null && r.day.weekday == weekday && e?.trained != true && e?.swappedRest != true && workout.first() == null && !com.forja.app.domain.InjuryRules.stopsAll(activeInjuries.first())
+    }
+
+    /** Guarda la rutina del chat como segunda opción de ese día. Tu plan no cambia. */
+    suspend fun saveDraft(d: Draft, now: Boolean): PudoReply {
+        val facts = pudoFacts(); val second = d.second
+        val list = (settings.seconds.first().filterNot { it.weekday == d.weekday && it.way == d.way } + second).sortedWith(compareBy({ it.weekday }, { it.way }))
+        settings.setSeconds(list)
+        pudoMemory = pudoMemory.copy(draft = null)
+        val day = dayName(d.weekday); val used = now && canUseToday(d.weekday)
+        if (used) useSecond(second) else onChanged?.invoke()
+        val more = pudo.drafts.next(d, facts, list)
+        val said = if (used) "Guardada y lista para hoy: la encuentras en Inicio." else "Guardada como otra opción para tus $day${if (day.endsWith("s")) "" else "s"}. Cuando toque, en Inicio eliges entre tu plan y esta con un toque."
+        return PudoReply(said + " Tu plan sigue igual." + if (more.isNotEmpty()) " ¿Armamos la de otro día?" else "", more, saved = true)
+    }
+
+    /** Vuelve a poner en la mesa una opción guardada, para seguir ajustándola en el chat. */
+    suspend fun reopenSecond(s: SecondRoutine): PudoReply {
+        val r = pudo.drafts.reopen(s, pudoFacts())
+        pudoMemory = PudoMemory("DRAFT", r.draft)
+        return r
+    }
+
+    suspend fun deleteSecond(s: SecondRoutine) {
+        settings.setSeconds(settings.seconds.first().filterNot { it.weekday == s.weekday && it.way == s.way })
+        val b = planBToday.first()
+        if (b?.second == s.way && canUseToday(s.weekday)) undoPlanB() else onChanged?.invoke()
+    }
+
+    /** Hoy haces tu segunda opción. Se vuelve a revisar con tus molestias de hoy. */
+    suspend fun useSecond(s: SecondRoutine): Boolean {
+        val r = resolvedToday(); if (!canUseToday(s.weekday)) return false
+        val p = pudo.drafts.profile(settings.profile.first(), s.way, s.bar, settings.gear.first(), s.extra)
+        val day = com.forja.app.domain.DayResolver.adjust(s.day, r.classes, activeInjuries.first(), p)
+        settings.setPlanB(com.forja.app.domain.PlanB(today().toEpochDay(), com.forja.app.domain.PlanB.HOME, r.index, home = day, second = s.way))
+        afterChange()
+        return true
     }
     suspend fun coachReply(message: String, personality: Personality): String = ask(message, personality).text
 

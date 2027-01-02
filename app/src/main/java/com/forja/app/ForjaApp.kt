@@ -15,6 +15,8 @@ open class ForjaApp : Application() {
         private set
     lateinit var backup: com.forja.app.backup.GoogleBackup
         private set
+    /** La conversación con Pudo, mientras la app siga abierta. */
+    internal val chat by lazy { com.forja.app.ui.screens.ChatState() }
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     override fun onCreate() {
