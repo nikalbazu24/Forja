@@ -1,0 +1,15 @@
+animaciones=1
+   cuadro: bounds="[67,1346][875,1484]"
+   teclado:  mInputShown=true
+   cuadro: bounds="[67,1800][875,1938]"
+   teclado:  mInputShown=false
+   cuadro: bounds="[67,1318][875,1484]"
+   teclado:  mInputShown=true
+   profile con foco: ninguno
+   
+   log con foco: bounds="[105,1023][975,1199]"
+   
+animaciones=0
+   cuadro: bounds="[67,1346][875,1484]"
+   teclado:  mInputShown=true
+caídas: 0
