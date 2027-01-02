@@ -18,7 +18,7 @@ import com.forja.app.domain.WaterPrefs
 data class PudoMemory(val topic: String? = null, val draft: Draft? = null)
 
 /** Todo lo que Pudo necesita saber para responder. Sale de tus registros y no deja el teléfono. */
-class PudoFacts(val context: CoachContext, val snapshot: Snapshot, val water: WaterPrefs = WaterPrefs(), val waterGoal: Int = 2000, val training: Boolean = false, val gear: List<com.forja.app.domain.GearItem> = emptyList())
+data class PudoFacts(val context: CoachContext, val snapshot: Snapshot, val water: WaterPrefs = WaterPrefs(), val waterGoal: Int = 2000, val training: Boolean = false, val gear: List<com.forja.app.domain.GearItem> = emptyList())
 
 /**
  * La conversación de Pudo: primero la seguridad, luego entiende el tema con su modelo y responde con reglas y tus registros.
@@ -31,25 +31,28 @@ class PudoChat(private val model: PudoModel, private val coach: CoachEngine, pri
     fun answer(message: String, tone: Personality, f: PudoFacts, memory: PudoMemory = PudoMemory()): Pair<PudoReply, PudoMemory> {
         val (r, next) = think(message, tone, f, memory)
         // La rutina que están armando sigue en la mesa aunque preguntes otra cosa entremedio.
+        // Ante un peligro se deja de lado: un «dale» de después no puede guardar nada.
+        if (next.topic == STOP) return r to PudoMemory()
         return r to next.copy(draft = if (r.drop) null else r.draft ?: memory.draft)
     }
 
     private fun think(message: String, tone: Personality, f: PudoFacts, memory: PudoMemory): Pair<PudoReply, PudoMemory> {
         val risk = SafetyEngine.assessMessage(message)
-        if (risk.level != SafetyLevel.NONE) return PudoReply(risk.message) to PudoMemory()
+        if (risk.level != SafetyLevel.NONE) return PudoReply(risk.message) to PudoMemory(STOP)
         val asks = drafts.wants(message)
-        memory.draft?.let { d -> if (!asks) drafts.edit(message, d, f)?.let { return it to memory } }
+        memory.draft?.let { d -> if (!asks) drafts.edit(message, d, f, memory.topic == "DRAFT")?.let { return it to memory.copy(topic = "DRAFT") } }
         if (asks && care(model.read(withoutHello(message))) == null) return drafts.start(message, f) to PudoMemory("DRAFT")
         val plain = LocalCoach.plain(message).replace(Regex("[^a-z0-9]+"), " ").trim()
         if (plain.isEmpty()) return unsure(emptyList()) to memory
         follow(plain, message, memory)?.let { topic -> return reply(topic, message, tone, f) to PudoMemory(topic) }
         val guesses = model.read(withoutHello(message)); val top = guesses.first(); val second = guesses[1]
         // El modelo suma a las reglas de seguridad, nunca las reemplaza: aquí basta una sospecha.
-        care(guesses)?.let { return PudoReply(it) to PudoMemory() }
+        care(guesses)?.let { return PudoReply(it) to PudoMemory(STOP) }
         if (top.p < SURE && (top.p < MAYBE || top.p < second.p * 2)) return unsure(guesses) to memory
         return reply(top.topic, message, tone, f) to PudoMemory(top.topic.takeIf { it !in small } ?: memory.topic)
     }
 
+    private val STOP = "STOP"
     private val hello = Regex("""^[¡!\s]*((hola+|holi|wena|hey|oye|ola)[\s,.!¡]+)?((muy )?buen[oa]?s? (d[ií]as?|tardes?|noches?)[\s,.!¡]+)?(pud(it)?[oú][\s,.!¡]+)?""", RegexOption.IGNORE_CASE)
     /** «Hola, buenos días, ¿qué me toca?» pregunta por hoy: el saludo se aparta si después viene algo más. */
     private fun withoutHello(message: String) = message.replaceFirst(hello, "").takeIf { it.trim().split(Regex("\\s+")).size >= 2 } ?: message

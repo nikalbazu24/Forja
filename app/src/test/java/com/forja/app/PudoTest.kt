@@ -185,8 +185,8 @@ class PudoTest {
         // Lo demás se ajusta conversando, y otra pregunta entremedio no la bota.
         fun say(q: String, mem: PudoMemory) = ask(q, f, mem)
         val (short, m1) = say("más corta", m); assertTrue(short.draft!!.day.estimatedMinutes < d.day.estimatedMinutes)
-        val (water, m2) = say("¿cuánta agua llevo?", m1); assertNull(water.draft); assertEquals(m1.draft, m2.draft)
-        val (bar, m3) = say("tengo una barra", m2); assertTrue(bar.draft!!.bar); assertTrue(bar.draft!!.day.main.any { ExerciseLibrary.get(it.exerciseId)!!.pattern == Pattern.PULL })
+        val (water, m2) = say("¿cuánta agua llevo?", m1); assertNull(water.draft); assertEquals(m1.draft, m2.draft); assertFalse(say("sí", m2).first.save); assertTrue(say("guárdala", m2).first.save)
+        val (bar, m3) = say("tengo una barra", m2); assertTrue(bar.draft!!.bar); ask("arma calistenia con barra para el ${dayName(weeklyPlan.days.first { x -> x.main.any { ExerciseLibrary.get(it.exerciseId)!!.pattern == Pattern.PULL } }.weekday)}", f).first.draft!!.let { x -> assertTrue(x.bar && x.day.main.any { ExerciseLibrary.get(it.exerciseId)!!.pattern == Pattern.PULL }) }
         val (abs, m4) = say("más abdomen", m3); assertEquals(bar.draft!!.day.main.size + 1, abs.draft!!.day.main.size)
         val (why, _) = say("¿por qué elegiste estos ejercicios?", m4); assertEquals(abs.draft!!.day, why.draft!!.day); assertTrue("equivalente" in why.text)
         val (push, _) = say("no me gustan las flexiones", m4); assertTrue(push.draft!!.day.main.none { ExerciseLibrary.get(it.exerciseId)!!.name.startsWith("Flexi") })

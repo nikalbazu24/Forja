@@ -299,7 +299,7 @@ internal fun ColumnScope.Chat(c: ChatState, personality: Personality, onExercise
         c.messages += Msg(true, text); c.input = ""
         work {
             repo.ask(text, personality).let {
-                if (it.saved || it.drop) close(it.saved)
+                if (it.saved || it.drop || "*4141" in it.text || "131" in it.text) close(it.saved)
                 Msg(false, it.text, it)
             }
         }
