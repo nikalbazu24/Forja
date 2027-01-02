@@ -90,7 +90,7 @@ class Drafts(private val engine: RoutineEngine) {
         val d = build(day, way, bar, minutes, has(m, noJumpWords), emptySet(), f, things(m))
         if (d.day.main.size < 2) return PudoReply("Con lo que marcaste en tu salud y tus molestias no encuentro suficientes ejercicios para esa opción. Prueba con una caminata suave, o cuéntame si la quieres en casa o en el gimnasio.")
         val more = if (said.isEmpty() && gym.size > 1) "Partí por el ${dayName(day.weekday)}. " else ""
-        return PudoReply("$more${compare(d)} Mírala y la ajustamos: toca un ejercicio o escríbeme, por ejemplo «más corta» o «sin sentadillas».", chips(d, f), draft = d)
+        return PudoReply("$more${compare(d)} Toca un ejercicio para cambiarlo, o dime qué ajustamos.", chips(d, f), draft = d)
     }
 
     private fun ask(w: Way, d: Int) = "Ármame una rutina ${if (w == Way.GYM) "nueva: otra rutina de gimnasio" else w.of} para el ${dayName(d)}"
@@ -234,23 +234,24 @@ class Drafts(private val engine: RoutineEngine) {
 
     private fun list(l: List<String>) = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString(", ") + " y " + l.last()
 
-    private fun compare(d: Draft): String {
+    private fun compare(d: Draft) = judge(d).second
+    private fun judge(d: Draft): Pair<String, String> {
         val g = zones(d.gym); val n = zones(d.day); val both = g.keys.filter { it in n }; val less = g.keys.filter { it !in n || n.getValue(it) < g.getValue(it) * .4f }
         val what = when (d.way) { Way.CALI -> if (d.bar) "calistenia con barra" else "calistenia sin barra"; Way.HOME -> "una rutina en casa"; Way.GYM -> "otra rutina de gimnasio" }
         val covers = when {
             g.isEmpty() || both.isEmpty() -> "Trabaja ${list(n.keys.map { it.label })}."
             less.isEmpty() -> "Trabaja lo mismo que tu ${dayName(d.weekday)}: ${list(both.map { it.label })}."
-            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })}. Lo que queda más corto: ${list(less.map { it.label })}." +
-                if (PlanReview.Zone.BACK in less && !d.bar && d.way != Way.GYM) " Sin una barra casi no hay cómo trabajar la espalda; si tienes una cerca, dime y la sumo." else ""
+            else -> "Cubre ${list((both - less.toSet()).ifEmpty { both }.map { it.label })}; ${list(less.map { it.label })} ${if (less.size == 1) "queda más corto" else "quedan más cortos"}." +
+                if (PlanReview.Zone.BACK in less && !d.bar && d.way != Way.GYM) " Si tienes una barra cerca, dime y sumo espalda." else ""
         }
-        return "Te armé $what para el ${dayName(d.weekday)}, de unos ${d.day.estimatedMinutes} minutos. $covers"
+        return covers to "Te armé $what para el ${dayName(d.weekday)}. $covers"
     }
 
     /** Ejercicio por ejercicio: qué reemplaza y para qué está. */
     private fun explain(d: Draft): String = buildString {
         append("Miré qué movimientos tiene tu ${dayName(d.weekday)} y busqué uno equivalente para cada uno.\n")
         d.day.main.forEach { pe -> ExerciseLibrary.get(pe.exerciseId)?.let { e -> append("\n• ${e.name}: ${list(e.primary.take(2).map { it.label.lowercase() })}. ${pe.reason}".trimEnd()) } }
-        append("\n\n" + compare(d).substringAfter("minutos. "))
+        append("\n\n" + judge(d).first)
         if (d.way == Way.CALI) append(" En calistenia avanzas pasando a una versión más difícil, no agregando kilos.")
     }
 
